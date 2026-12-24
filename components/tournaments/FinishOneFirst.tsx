@@ -57,6 +57,7 @@ export function FinishOneFirst({ places }: { places: Places }) {
 function whereItIs(p: Progress): string {
   const phase = derivePhase(p);
   if (phase === 'completed') return 'Every match played';
-  if (phase === 'live') return `${p.finalsCount} of ${p.playableCount} matches played`;
+  if (phase === 'live')
+    return `${p.finalsCount} of ${p.playableCount} ${p.playableCount === 1 ? 'match' : 'matches'} played`;
   return PHASE_LABEL[phase];
 }

@@ -14,9 +14,19 @@ import { cn } from '@/lib/utils';
 
 /**
  * How much room the score gets. `board` fills a wide screen with one match.
- * `page` is one match across an organizer's page. `several` is for two or three at once.
+ * `page` is one match across an organizer's page. `several` is for two or three at once,
+ * and `many` for four or more.
  */
-type Size = 'board' | 'page' | 'several';
+type Size = 'board' | 'page' | 'several' | 'many';
+const isSeveral = (size: Size) => size === 'several' || size === 'many';
+
+/** Columns for each number of matches. More than three wrap on a laptop, and more than four on a projector. */
+const COLUMNS: Record<number, string> = {
+  2: 'lg:grid-cols-2',
+  3: 'lg:grid-cols-3',
+  4: 'lg:grid-cols-2 tv:grid-cols-4',
+};
+const MANY_COLUMNS = 'lg:grid-cols-2 tv:grid-cols-3';
 
 /**
  * The blue top of a match day: its title, and every match being played.
@@ -42,17 +52,12 @@ export function MatchBand({
 }) {
   const live = matches.filter((m) => m.isLive);
   const on = live.length > 0;
-  const size: Size = live.length > 1 ? 'several' : stage ? 'board' : 'page';
+  const size: Size = live.length > 3 ? 'many' : live.length > 1 ? 'several' : stage ? 'board' : 'page';
   return (
     <Band
       // Scores and champions run to both edges, so there is no clear corner for the court lines.
       art={on ? (size === 'board' ? 'centre' : 'none') : stage && children ? 'none' : 'lines'}
-      className={cn(
-        'flex flex-col',
-        on && size === 'several' ? 'gap-4' : 'gap-6',
-        on && !stage && 'lg:gap-8',
-        className,
-      )}
+      className={cn('flex flex-col', on && isSeveral(size) ? 'gap-4' : 'gap-6', on && !stage && 'lg:gap-8', className)}
     >
       {/* On the public page the header has the name whenever a score or a champion fills the band. */}
       <div
@@ -75,21 +80,34 @@ export function MatchBand({
           {title}
         </h1>
         {/* Several scores need the line more than the count does. */}
-        <p className={cn('mt-2 text-lg text-white/90 sm:mt-3', stage && size === 'several' && 'hidden')}>{detail}</p>
+        <p className={cn('mt-2 text-lg text-white/90 sm:mt-3', stage && isSeveral(size) && 'hidden')}>{detail}</p>
       </div>
       {on && (
         <section aria-label="On now">
           <div
             className={cn(
-              size === 'several' &&
-                // Six shared rows, so names, digits and buttons line up from match to match.
-                'divide-y divide-white/40 lg:grid lg:auto-cols-fr lg:grid-flow-col lg:grid-rows-[repeat(6,auto)] lg:divide-x-2 lg:divide-y-0',
-              // The outer edges hang past the page, which leaves every match the same width inside.
-              size === 'several' && 'lg:-mx-8 tv:-mx-14',
+              isSeveral(size) && [
+                'max-lg:divide-y max-lg:divide-white/40 lg:grid',
+                COLUMNS[live.length] ?? MANY_COLUMNS,
+                // The outer edges hang past the page, which leaves every match the same width inside.
+                // Clipping hides the rule on the left of each row's first match.
+                size === 'many' ? 'lg:-mx-8' : 'lg:-mx-8 tv:-mx-14',
+                'lg:overflow-x-clip',
+              ],
             )}
           >
-            {live.map((m) => (
-              <LiveScore key={m._id} match={m} matches={matches} onSelect={onSelect} size={size} />
+            {live.map((m, i) => (
+              <LiveScore
+                key={m._id}
+                match={m}
+                matches={matches}
+                onSelect={onSelect}
+                size={size}
+                className={cn(
+                  size === 'many' && i > 1 && 'lg:pt-10',
+                  size === 'many' && (live.length === 4 || i === 2) && 'tv:pt-0',
+                )}
+              />
             ))}
           </div>
           <p className="sr-only" aria-live="polite" aria-atomic>
@@ -108,14 +126,16 @@ function LiveScore({
   matches,
   onSelect,
   size,
+  className,
 }: {
   match: Match;
   matches: Match[];
   onSelect?: SelectMatch;
   size: Size;
+  className?: string;
 }) {
   const board = size === 'board';
-  const several = size === 'several';
+  const several = isSeveral(size);
   // One match: a team on each side, with the sets between them from `lg` up.
   const single = !several;
   const set = match.sets?.length;
@@ -131,7 +151,13 @@ function LiveScore({
       className={cn(
         'grid grid-cols-2 gap-x-4',
         single && 'lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-12',
-        several && 'py-5 first:pt-0 last:pb-0 lg:row-span-6 lg:grid-rows-subgrid lg:px-8 lg:py-0 tv:px-14',
+        several && [
+          'py-5 first:pt-0 last:pb-0',
+          // Six shared rows, so names, digits and buttons line up from match to match.
+          'lg:-ml-0.5 lg:row-span-6 lg:grid-rows-subgrid lg:border-l-2 lg:border-white/40 lg:px-8 lg:py-0',
+          size === 'several' && 'tv:px-14',
+        ],
+        className,
       )}
     >
       {heading(
@@ -191,7 +217,7 @@ function LiveScore({
  */
 function FinishedSets({ sets, size }: { sets: SetScore[]; size: Size }) {
   const board = size === 'board';
-  const several = size === 'several';
+  const several = isSeveral(size);
   const single = !several;
   const rows = [{ label: 'Sets won', ...setsWon(sets) }, ...sets.map((s, i) => ({ label: `Set ${i + 1}`, ...s }))];
   const cell = (won: boolean) => cn('figure', won ? 'font-black!' : 'font-medium! text-white/80');
@@ -236,18 +262,23 @@ function FinishedSets({ sets, size }: { sets: SetScore[]; size: Size }) {
 const DIGITS: Record<Size, [string, string, string]> = {
   board: [
     'text-[6.5rem] sm:text-[9rem] lg:text-[13rem] tv:text-[19rem]',
-    'text-[5.25rem] sm:text-[9rem] lg:text-[min(12rem,15vw)] tv:text-[17rem]',
-    'text-[4rem] sm:text-[8rem] lg:text-[min(8rem,10vw)] tv:text-[12rem]',
+    'text-[min(5.25rem,20vw)] sm:text-[9rem] lg:text-[min(12rem,15vw)] tv:text-[17rem]',
+    'text-[min(4rem,15.5vw)] sm:text-[min(8rem,15vw)] lg:text-[min(8rem,10vw)] tv:text-[12rem]',
   ],
   page: [
     'text-[6.5rem] sm:text-[9rem] lg:text-[11rem]',
-    'text-[5.25rem] sm:text-[9rem] lg:text-[10rem]',
-    'text-[4rem] sm:text-[8rem] lg:text-[min(7rem,10vw)]',
+    'text-[min(5.25rem,20vw)] sm:text-[9rem] lg:text-[10rem]',
+    'text-[min(4rem,15.5vw)] sm:text-[min(8rem,15vw)] lg:text-[min(7rem,10vw)]',
   ],
   several: [
     'text-[4.5rem] lg:text-[min(6.5rem,8.5vw)] tv:text-[12rem]',
     'text-[4.25rem] lg:text-[min(5rem,6.4vw)] tv:text-[8.5rem]',
-    'text-[3.75rem] lg:text-[min(3rem,3.9vw)] tv:text-[min(5.25rem,4.2vw)]',
+    'text-[min(3.75rem,15vw)] lg:text-[min(3rem,3.9vw)] tv:text-[min(5.25rem,4.2vw)]',
+  ],
+  many: [
+    'text-[4.5rem] lg:text-[6.5rem] tv:text-[min(9rem,7.5vw)]',
+    'text-[4.25rem] lg:text-[5rem] tv:text-[min(6rem,5vw)]',
+    'text-[min(3.75rem,15vw)] lg:text-[min(4rem,6vw)] tv:text-[min(4rem,3.3vw)]',
   ],
 };
 const digitsFor = (text: string, size: Size) => DIGITS[size][text.length <= 2 ? 0 : text.length === 3 ? 1 : 2];
@@ -259,7 +290,7 @@ function LiveSide({ match, side, matches, size }: { match: Match; side: Side; ma
   const name = sideName(match, side, matches);
   const longest = score.main.length >= other.main.length ? score.main : other.main;
   const board = size === 'board';
-  const several = size === 'several';
+  const several = isSeveral(size);
   const single = !several;
   const right = side === 'B';
   const batting = !!match.cricket && battingSide(match.cricket) === side;
@@ -295,7 +326,7 @@ function LiveSide({ match, side, matches, size }: { match: Match; side: Side; ma
         <span
           className={cn(
             'line-clamp-2 min-w-0 text-[1.0625rem] leading-tight font-bold wrap-break-word sm:text-2xl',
-            several && 'lg:text-lg tv:text-[2rem]',
+            several && ['lg:text-lg', size === 'many' ? 'tv:text-2xl' : 'tv:text-[2rem]'],
             single && 'lg:heading lg:text-2xl',
             board && 'lg:text-3xl tv:text-[3.25rem]',
           )}

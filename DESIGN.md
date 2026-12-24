@@ -57,7 +57,8 @@ tournament name moves into the header and the result fills the band. Digits are 
 match and 12rem for several. Everything below is 1.3 times its normal size, which fits a four-team
 table on the first screen. A longer league splits into two halves side by side, with
 the next matches on one line above it, because nobody can scroll a projector. During an auction the squads scale up too, and SOLD, the price and the
-buyer are the largest things in the room.
+buyer are the largest things in the room. The stage stays the height of the window, so the call bar is always in
+view, and seven squads or more get tighter rows.
 
 ## Rules
 
@@ -75,7 +76,7 @@ buyer are the largest things in the room.
 4. **Touch targets are 44px or taller.** The main action sits at the bottom of the screen on phones.
 5. **Never rely on colour alone.** Bibs always have the team name beside them. States also have words.
    On blue, bibs get a white edge from `--bib-edge`, so a blue or navy team still stands out. A
-   disabled control is grey, never a faded colour. If a button can't be used for a while, leave it out.
+   disabled control is grey, never a faded colour. On blue it is a deeper blue instead. If a button can't be used for a while, leave it out.
 6. **Say what happens.** Buttons name the action ("Draw matches", not "Submit"). Errors say what to
    do next. Confirm only when something is lost.
 7. **Motion marks a change.** The bid pops, the SOLD stamp lands, the live dot blinks. Nothing else

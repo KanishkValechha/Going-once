@@ -78,7 +78,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="dialog-footer"
       className={cn(
-        'sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-5 -mb-[max(1.25rem,env(safe-area-inset-bottom))] flex gap-2 bg-popover px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] *:flex-1 sm:static sm:m-0 sm:justify-end sm:p-0 sm:*:flex-none',
+        'sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-5 -mb-[max(1.25rem,env(safe-area-inset-bottom))] flex gap-2 border-t border-border bg-popover px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] *:flex-1 sm:static sm:m-0 sm:justify-end sm:border-0 sm:p-0 sm:*:flex-none',
         className,
       )}
       {...props}

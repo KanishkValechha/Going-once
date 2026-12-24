@@ -22,8 +22,12 @@ export const nameWidth = (text: string) => [...text].reduce((sum, c) => sum + ch
 /**
  * Keeps a name in `.display` from ever breaking inside a word. Put the name in
  * an `@container` and cap its size: `text-[min(9rem,var(--name-fit))]`.
+ * `--line-fit` is the size that puts the whole name on one line.
  */
 export function nameFit(name: string): CSSProperties {
   const longest = Math.max(1, ...name.split(/\s+/).map(nameWidth));
-  return { '--name-fit': `calc(98cqi / ${longest.toFixed(2)})` } as CSSProperties;
+  return {
+    '--name-fit': `calc(98cqi / ${longest.toFixed(2)})`,
+    '--line-fit': `calc(98cqi / ${Math.max(1, nameWidth(name)).toFixed(2)})`,
+  } as CSSProperties;
 }

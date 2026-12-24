@@ -154,10 +154,12 @@ const TILE: Record<Sport, ReactNode> = {
       <circle cx="150" cy="200" r="92" />
     </>
   ),
+  // The key and the three-point arc at each end.
   basketball: (
     <>
-      <path d="M-200 200H500M95-200V84H205V-200M95 600V316H205V600" />
-      <circle cx="150" cy="200" r="72" />
+      <path d="M-200 200H500M95-200V74H205V-200M95 600V326H205V600" />
+      <path d="M34-200V62A122 122 0 0 0 266 62V-200M34 600V338A122 122 0 0 1 266 338V600" />
+      <circle cx="150" cy="200" r="44" />
     </>
   ),
   // The mid line, with a baulk line and a bonus line on each side.

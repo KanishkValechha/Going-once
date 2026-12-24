@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
 import { Spinner } from '@/components/ui/spinner';
 import { attempt } from '@/helpers/errors';
-import { matchTally, type BracketView } from '@/helpers/matches';
+import { matchTally, playedLine, type BracketView } from '@/helpers/matches';
 import { FORMAT_LABEL } from '@/helpers/tournament';
 
 export default function MatchesPage() {
@@ -43,13 +43,9 @@ function NotDrawn() {
 
 function Progress({ data }: { data: BracketView }) {
   const { done, total, complete } = matchTally(data.matches);
-  if (complete) return <>All {total} matches played.</>;
+  if (complete) return <>{playedLine(done, total)}</>;
   if (done === 0) return <>Tap a match when it kicks off to keep the score.</>;
-  return (
-    <>
-      {done} of {total} matches played.
-    </>
-  );
+  return <>{playedLine(done, total)}</>;
 }
 
 function MatchDay({ data }: { data: BracketView }) {
@@ -129,7 +125,7 @@ function ManageMatches({ data }: { data: BracketView }) {
     <section aria-label="Manage matches" className="flex flex-wrap gap-2 border-t border-border pt-6">
       <SaveImageButton
         title={tournament.name}
-        detail={`${done} of ${total} matches played.`}
+        detail={playedLine(done, total)}
         filename={`${tournament.name} matches`}
         narrow={narrow ? 'list' : undefined}
       >

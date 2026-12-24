@@ -74,20 +74,25 @@ export function ResultConsole({
         </div>
         <ResultStamp key={player._id} sold={sold} className="lg:text-8xl" />
         {sold ? (
-          <div className="flex flex-col items-center gap-4 lg:gap-6">
+          <div className="@container flex w-full flex-col items-center gap-4 lg:gap-6">
             <p
               style={figureFit(formatAmount(player.soldPrice))}
               className="figure text-[calc(6rem*var(--fit))] leading-[0.85]! font-black! lg:text-[calc(clamp(8rem,25dvh,14rem)*var(--fit))]"
             >
               {formatAmount(player.soldPrice)}
             </p>
-            <p className="flex items-center gap-3 lg:gap-5">
+            <p className="flex items-center justify-center gap-3 lg:gap-5">
               <TeamBib
                 id={player.soldToTeamId}
                 name={team?.name}
                 className="lg:size-20 lg:rounded-xl lg:pt-2 lg:text-2xl"
               />
-              <span className="heading text-left text-2xl lg:text-5xl">{team?.name ?? 'Team removed'}</span>
+              <span
+                style={nameFit(team?.name ?? 'Team removed')}
+                className="heading text-left text-[min(1.5rem,calc(var(--name-fit)*0.8))] lg:text-[min(3rem,calc(var(--name-fit)*0.8),max(2rem,calc(var(--line-fit)*0.85)))]"
+              >
+                {team?.name ?? 'Team removed'}
+              </span>
             </p>
           </div>
         ) : (

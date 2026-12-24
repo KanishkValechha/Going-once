@@ -22,13 +22,23 @@ export type { Side };
 /**
  * What to show as up next: the rest of the round that starts next, so nothing
  * drops off the list just because another court finished. A nearly finished
- * round borrows from the one after it, and a very big one is cut short.
+ * round borrows from the one after it. A very big one is cut short, and `more`
+ * says by how many.
  */
-export function upNext(matches: Match[]): Match[] {
+export function upNext(matches: Match[], limit = 4): { next: Match[]; more: number; round: string | null } {
   const rounds = groupByRound(matches.filter(isPlayable)).map((r) => r.matches.filter(isUpcoming));
   const waiting = rounds.flat();
-  const round = rounds.find((r) => r.length > 0)?.length ?? 0;
-  return waiting.slice(0, round > 4 ? 3 : Math.max(2, round));
+  const size = rounds.find((r) => r.length > 0)?.length ?? 0;
+  const next = waiting.slice(0, size > limit ? 3 : Math.max(2, size));
+  const [group] = groupByRound(next);
+  const sameRound = next.every((m) => m.round === next[0].round && m.stage === next[0].stage);
+  return { next, more: Math.max(0, size - next.length), round: group && sameRound ? group.title : null };
+}
+
+/** "3 of 6 matches played." */
+export function playedLine(done: number, total: number): string {
+  if (total === 1) return done === 1 ? 'The match is over.' : 'Just one match.';
+  return done === total ? `All ${total} matches played.` : `${done} of ${total} matches played.`;
 }
 
 /** A real fixture: byes are walkovers nobody plays. */
@@ -252,7 +262,11 @@ export function scoreNote(m: Match, matches: Match[], sport: Sport): string | nu
     const winner = sideName(m, last.a > last.b ? 'A' : 'B', matches);
     return `Set ${m.sets.length}. ${winner} won set ${before.length}, ${Math.max(last.a, last.b)}\u2060–\u2060${Math.min(last.a, last.b)}`;
   }
-  if (m.isLive && m.cricket) return chaseLine(m.cricket);
+  if (m.isLive && m.cricket) {
+    // On a card nothing else says who is batting.
+    const line = chaseLine(m.cricket);
+    return line.startsWith('Need') ? `${sideName(m, battingSide(m.cricket), matches)} n${line.slice(1)}` : line;
+  }
   if (m.status !== 'done') return null;
   if (m.cricket || m.decidedFor) {
     return resultLine(sideName(m, 'A', matches), sideName(m, 'B', matches), m, sport);

@@ -288,7 +288,7 @@ function ScorePanel({
             disabled={d < 0 && score === 0}
             onClick={() => onAdjust(d)}
             aria-label={d < 0 ? `Take 1 from ${name}` : `Add ${d} to ${name}`}
-            className="figure h-12 flex-1 rounded-lg border border-input bg-surface text-xl select-none active:bg-surface-2 disabled:border-transparent disabled:bg-surface-2 disabled:text-muted-foreground"
+            className="figure h-12 flex-1 rounded-lg border border-muted-foreground bg-surface text-xl select-none active:bg-surface-2 disabled:border-transparent disabled:bg-surface-2 disabled:text-muted-foreground"
           >
             {d < 0 ? '−1' : `+${d}`}
           </button>

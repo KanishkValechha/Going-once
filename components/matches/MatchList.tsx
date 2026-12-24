@@ -5,7 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { MatchCard, type SelectMatch } from '@/components/matches/MatchCard';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
-import { groupByRound, isPlayable, sideName, upNext, type Match, type MatchRound } from '@/helpers/matches';
+import { groupByRound, isPlayable, matchLabel, sideName, upNext, type Match, type MatchRound } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
 /**
@@ -26,19 +26,27 @@ export function MatchList({
 }) {
   const playable = matches.filter(isPlayable);
   const rounds = groupByRound(playable);
-  const next = upNext(matches);
+  const { next, more, round } = upNext(matches);
+  const grouped = next.some((m) => (m.groupIndex ?? 0) > 0);
   const current = rounds.find((r) => r.matches.some((m) => m.status !== 'done')) ?? rounds[rounds.length - 1];
 
   return (
     <div className="@container flex flex-col gap-8">
       {next.length > 0 && (
         <section aria-label="Up next" className={cn(stripAbove && 'tv:hidden')}>
-          <h2 className="heading mb-3 text-2xl">Up next</h2>
+          <h2 className="heading mb-3 flex items-baseline gap-2.5 text-2xl">
+            Up next
+            {round && (
+              <span className="font-sans text-base font-normal tracking-normal text-muted-foreground">{round}</span>
+            )}
+          </h2>
           <div className={cn('grid grid-cols-1 gap-3 @xl:grid-cols-2', next.length === 3 && '@3xl:grid-cols-3')}>
             {next.map((m) => (
-              <MatchCard key={m._id} match={m} matches={matches} onSelect={onSelect} />
+              // The heading already names the round, unless there are two of them or a group to tell apart.
+              <MatchCard key={m._id} match={m} matches={matches} onSelect={onSelect} showLabel={!round || grouped} />
             ))}
           </div>
+          {more > 0 && <p className="mt-3 text-muted-foreground">And {more} more in this round.</p>}
         </section>
       )}
 
@@ -63,14 +71,15 @@ export function MatchList({
 
 /** The next matches on a single line, for a projector whose table takes up the rest of the screen. */
 export function UpNextStrip({ matches }: { matches: Match[] }) {
-  const next = upNext(matches).slice(0, 3);
+  const { next, more, round } = upNext(matches, 3);
   if (next.length === 0) return null;
   return (
     <section aria-label="Up next" className="hidden items-center gap-8 tv:flex">
-      <h2 className="heading shrink-0 text-xl">Up next</h2>
+      <h2 className="heading shrink-0 text-xl">Up next{round && <span className="sr-only">, {round}</span>}</h2>
       <ul className="flex min-w-0 flex-1 justify-between gap-8">
         {next.map((m) => (
           <li key={m._id} className="flex min-w-0 items-center gap-2 text-lg font-semibold">
+            {!round && <span className="shrink-0 font-normal text-muted-foreground">{matchLabel(m, matches)}</span>}
             <TeamBib id={m.teamAId} name={sideName(m, 'A', matches)} size="xs" />
             <span className="truncate">{sideName(m, 'A', matches)}</span>
             <span className="font-normal text-muted-foreground">v</span>
@@ -78,6 +87,7 @@ export function UpNextStrip({ matches }: { matches: Match[] }) {
             <span className="truncate">{sideName(m, 'B', matches)}</span>
           </li>
         ))}
+        {more > 0 && <li className="shrink-0 text-lg text-muted-foreground">and {more} more</li>}
       </ul>
     </section>
   );
@@ -118,7 +128,13 @@ function RoundSection({
         </button>
       </h3>
       {open && (
-        <div className="grid grid-cols-1 gap-2 py-2 @xl:grid-cols-2">
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-2 py-2',
+            // Cricket scores need the overs beside them, so their cards wait for more room.
+            round.matches.some((m) => m.cricket) ? '@3xl:grid-cols-2' : '@xl:grid-cols-2',
+          )}
+        >
           {round.matches.map((m) => (
             <MatchCard key={m._id} match={m} matches={matches} onSelect={onSelect} showLabel={grouped} />
           ))}

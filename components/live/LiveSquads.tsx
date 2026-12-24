@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useQuery } from 'convex/react';
 import { ChevronRight } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
@@ -21,11 +21,13 @@ export function LiveSquads({ token, stage = false }: { token: string; stage?: bo
   if (board === undefined) return <Spinner label="Loading squads" />;
   if (!board.valid) return null;
 
+  // Seven squads or more get tighter rows, so a projector still shows every one of them.
+  const roomy = stage && board.teams.length <= 6;
   const open = board.teams.find((t) => t._id === openId) ?? null;
 
   return (
     <>
-      <ul className="ruled">
+      <ul className="ruled" style={{ '--squads': board.teams.length } as CSSProperties}>
         {board.teams.map((t) => (
           <li key={t._id}>
             <button
@@ -33,20 +35,24 @@ export function LiveSquads({ token, stage = false }: { token: string; stage?: bo
               onClick={() => setOpenId(t._id)}
               className={cn(
                 'flex min-h-16 w-full items-center gap-3 ruled-row py-2.5 text-left transition-colors -outline-offset-3 hover:bg-court-tint',
-                stage && '2xl:min-h-24 2xl:gap-4',
+                roomy && '2xl:min-h-24 2xl:gap-4',
+                // The window without the header and the title, shared out. The list is zoomed 1.4 times there.
+                stage && 'tv:min-h-[min(6rem,calc((100dvh-14rem)/var(--squads)/1.4))] tv:py-1',
               )}
             >
               <TeamBib
                 id={t._id}
                 name={t.name}
-                className={cn(stage && '2xl:size-14 2xl:rounded-lg 2xl:pt-1.5 2xl:text-lg')}
+                className={cn(roomy && '2xl:size-14 2xl:rounded-lg 2xl:pt-1.5 2xl:text-lg')}
               />
               <span className="min-w-0 flex-1">
-                <span className={cn('block truncate font-semibold lg:text-lg', stage && '2xl:text-2xl')}>{t.name}</span>
+                <span className={cn('block truncate leading-tight font-semibold lg:text-lg', roomy && '2xl:text-2xl')}>
+                  {t.name}
+                </span>
                 <SquadFill won={t.playersWon} size={board.rosterSize} />
               </span>
               <span className="shrink-0 text-right">
-                <span className={cn('figure block text-xl lg:text-2xl', stage && '2xl:text-4xl')}>
+                <span className={cn('figure block text-xl lg:text-2xl', roomy && '2xl:text-4xl')}>
                   {formatAmount(t.remainingBudget)}
                 </span>
                 <span className="block text-[0.8125rem] text-muted-foreground">points left</span>
@@ -74,7 +80,7 @@ export function LiveSquads({ token, stage = false }: { token: string; stage?: bo
 
 function SquadFill({ won, size }: { won: number; size: number }) {
   return (
-    <span className="mt-1 flex items-center gap-2 text-[0.9375rem] text-muted-foreground tabular-nums">
+    <span className="mt-1 flex items-center gap-2 text-[0.9375rem] leading-tight text-muted-foreground tabular-nums">
       <span aria-hidden className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-2">
         <span
           className="block h-full rounded-full bg-court"

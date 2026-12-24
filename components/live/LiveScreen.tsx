@@ -20,7 +20,7 @@ import { TeamsProvider } from '@/components/teams/TeamsProvider';
 import { LiveBadge } from '@/components/ui/badge';
 import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
-import { findChampion, matchTally, type BracketView } from '@/helpers/matches';
+import { findChampion, matchTally, playedLine, type BracketView } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
 /** What everyone with the link sees: the auction, then the matches, then who won. */
@@ -142,7 +142,7 @@ function MatchPhase({ token, name, final }: { token: string; name: string; final
       <MatchBand
         stage
         title={name}
-        detail={final ? `All ${total} matches played.` : `${done} of ${total} matches played.`}
+        detail={playedLine(final ? total : done, total)}
         matches={data.matches}
         onSelect={onSelect}
         className="max-w-none pt-2! lg:px-10 lg:pt-4! tv:pb-11"
@@ -207,7 +207,9 @@ function Scores({
   over: boolean;
 }) {
   const knockoutOnly = data.standings.length === 0;
-  const hasBracket = data.matches.some((m) => m.stage === 'knockout');
+  const knockout = data.matches.filter((m) => m.stage === 'knockout');
+  const hasBracket = knockout.length > 0;
+  const justFinal = knockout.length === 1;
   const fullWidth = over && hasBracket;
   const wideTable = !over && !knockoutOnly && isWideTable(data);
 
@@ -230,10 +232,10 @@ function Scores({
     </section>
   );
   const bracket = hasBracket && (
-    // Bigger once it's over, with the scores close to the names, and short enough for one projector screen.
-    <section aria-label="Knockout bracket" className={cn(over && 'tv:max-w-6xl tv:[zoom:1.1]')}>
+    // Once it's over the scores sit close to the names, and the last two rounds fit one projector screen.
+    <section aria-label="Knockout bracket" className={cn(over && 'tv:max-w-6xl', over && justFinal && 'tv:[zoom:1.1]')}>
       <h2 className={cn('heading mb-3 text-2xl', over && 'tv:sr-only')}>{knockoutOnly ? 'Bracket' : 'Knockout'}</h2>
-      <BracketTree matches={data.matches} onSelect={onSelect} />
+      <BracketTree matches={data.matches} onSelect={onSelect} stage={over} />
     </section>
   );
 

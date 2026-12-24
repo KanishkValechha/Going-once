@@ -31,6 +31,8 @@ export function Standings({
   const rows = groups[0].rows.length;
   const split = stage && groups.length === 1 && rows > PROJECTOR_ROWS;
   const half = Math.ceil(rows / 2);
+  // Several scores leave a projector less room underneath.
+  const dense = stage && data.matches.filter((m) => m.isLive).length > 1;
   return (
     <div className="@container flex flex-col gap-6">
       {split && (
@@ -53,6 +55,7 @@ export function Standings({
             title={groups.length > 1 ? g.label : null}
             qualify={qualify}
             data={data}
+            dense={dense}
           />
         ))}
       </div>
@@ -101,6 +104,7 @@ function StandingsTable({
   /** Show only some of the rows. */
   from?: number;
   to?: number;
+  /** Shorter rows on a projector. */
   dense?: boolean;
 }) {
   const inSets = rules.kind === 'sets' && rules.bestOf > 1;
@@ -146,7 +150,8 @@ function StandingsTable({
                 key={r.teamId}
                 className={cn(
                   'border-b border-border @lg:text-lg',
-                  dense ? 'h-11' : 'h-14 @lg:h-16',
+                  'h-14 @lg:h-16',
+                  dense && 'tv:h-11!',
                   // The cut-off between going through and going home.
                   qualify > 0 && i === qualify - 1 && 'border-b-2 border-b-court',
                 )}

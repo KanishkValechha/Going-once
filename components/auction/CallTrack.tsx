@@ -35,7 +35,8 @@ export function CallTrack({
               'flex items-center justify-center gap-1.5 rounded-sm text-center transition-colors duration-200',
               size === 'sm' && 'h-7 text-[0.875rem] font-semibold',
               size === 'md' && 'heading h-10 text-sm sm:text-base',
-              size === 'lg' && 'heading h-12 text-sm sm:text-lg lg:h-20 lg:text-3xl xl:h-24 xl:text-4xl',
+              size === 'lg' &&
+                'heading h-12 text-sm sm:text-lg lg:h-[min(5rem,10dvh)] lg:text-3xl xl:h-[min(6rem,10dvh)] xl:text-4xl',
               on ? (quiet ? 'bg-white text-ink' : 'bg-ball text-ink') : 'bg-court-deep text-white/80',
               i === step - 1 && 'animate-bid-pop',
             )}

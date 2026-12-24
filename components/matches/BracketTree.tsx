@@ -14,9 +14,12 @@ export function BracketTree({
   matches,
   onSelect,
   onSheet = false,
+  stage = false,
 }: {
   matches: Match[];
   onSelect?: SelectMatch;
+  /** On a projector, show only the last two rounds, which is what fits under a champion. */
+  stage?: boolean;
   /** Full tree regardless of screen size, for the exported image. */
   onSheet?: boolean;
 }) {
@@ -44,7 +47,7 @@ export function BracketTree({
           ))}
         </div>
       )}
-      <Tree rounds={rounds} matches={matches} onSelect={onSelect} onSheet={onSheet} />
+      <Tree rounds={rounds} matches={matches} onSelect={onSelect} onSheet={onSheet} stage={stage} />
     </>
   );
 }
@@ -67,12 +70,15 @@ function Tree({
   matches,
   onSelect,
   onSheet,
+  stage,
 }: {
   rounds: MatchRound[];
   matches: Match[];
   onSelect?: SelectMatch;
   onSheet: boolean;
+  stage: boolean;
 }) {
+  const firstOnStage = stage ? rounds.length - 2 : 0;
   return (
     <div className={cn('pb-2', onSheet ? 'flex' : 'hidden overflow-x-auto md:flex')}>
       {rounds.map((r, ri) => {
@@ -81,7 +87,12 @@ function Tree({
           <section
             key={r.key}
             aria-label={r.title}
-            className={cn('flex flex-1 flex-col', onSheet ? 'min-w-0' : 'min-w-68', !last && 'pr-8')}
+            className={cn(
+              'flex flex-1 flex-col',
+              onSheet ? 'min-w-0' : 'min-w-68',
+              !last && 'pr-8',
+              ri < firstOnStage && 'tv:hidden',
+            )}
           >
             <RoundTitle round={r} />
             <div className="flex flex-1 flex-col">
@@ -104,7 +115,13 @@ function Tree({
                     />
                   )}
                   {ri > 0 && (
-                    <span aria-hidden className={cn('absolute top-1/2 -left-4 w-4 border-t-2 border-input/70')} />
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'absolute top-1/2 -left-4 w-4 border-t-2 border-input/70',
+                        ri === firstOnStage && 'tv:hidden',
+                      )}
+                    />
                   )}
                 </div>
               ))}
