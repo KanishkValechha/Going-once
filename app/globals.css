@@ -3,6 +3,8 @@
 
 /* A projector or TV, read from across the room. */
 @custom-variant tv (@media (min-width: 1700px));
+/* A small phone, or one with the browser's bars showing. */
+@custom-variant short (@media (max-width: 639px) and (max-height: 740px));
 
 /*
   Going Once design system: "Hard court".

@@ -101,7 +101,7 @@ function CardSide({ match, side, matches }: { match: Match; side: Side; matches:
   const leader = match.isLive && !match.cricket ? sideOnTop(match) : null;
   const behind = lost || (leader !== null && leader !== side);
   return (
-    <span className="flex h-10 items-center gap-2.5">
+    <span className="flex min-h-10 items-center gap-2.5">
       {id ? (
         <TeamBib id={id} name={sideName(match, side, matches)} size="sm" />
       ) : (
@@ -109,7 +109,7 @@ function CardSide({ match, side, matches }: { match: Match; side: Side; matches:
       )}
       <span
         className={cn(
-          'min-w-0 flex-1 truncate font-semibold lg:text-lg',
+          'line-clamp-2 min-w-0 flex-1 leading-tight font-semibold wrap-break-word lg:text-lg',
           (lost || !id) && 'text-muted-foreground',
           !id && 'font-normal',
         )}

@@ -229,16 +229,21 @@ function ScorePanel({
 
   return (
     <section aria-label={name} className="flex min-w-0 flex-col items-center gap-2 rounded-xl bg-surface-2 p-2.5">
-      <TeamBib id={teamId} name={name} />
-      <h3 className="flex min-h-[2.6em] w-full items-center justify-center text-center leading-[1.3] font-semibold">
-        <span className="line-clamp-2 min-w-0 wrap-anywhere">{name}</span>
-      </h3>
+      <div className="flex w-full flex-col items-center gap-2 short:flex-row">
+        <TeamBib id={teamId} name={name} />
+        <h3 className="flex min-h-[2.6em] w-full min-w-0 items-center justify-center text-center leading-[1.3] font-semibold short:justify-start short:text-left">
+          <span className="line-clamp-2 min-w-0 wrap-break-word">{name}</span>
+        </h3>
+      </div>
       {draft === null ? (
         <button
           type="button"
           onClick={() => setDraft(String(score))}
           aria-label={`${name} score ${score}. Type a score`}
-          className={cn('figure flex h-20 w-full items-center justify-center rounded-lg hover:bg-surface', scoreSize)}
+          className={cn(
+            'figure flex h-20 w-full items-center justify-center rounded-lg hover:bg-surface short:h-16',
+            scoreSize,
+          )}
         >
           <span
             key={score}
@@ -265,7 +270,7 @@ function ScorePanel({
               setDraft(null);
             }
           }}
-          className="figure h-20 w-full rounded-lg border-2 border-court bg-surface text-center text-6xl focus-visible:outline-none"
+          className="figure h-20 w-full rounded-lg border-2 short:h-16 border-court bg-surface text-center text-6xl focus-visible:outline-none"
         />
       )}
       <button
@@ -275,7 +280,7 @@ function ScorePanel({
         style={{ backgroundColor: bib.bg, color: bib.fg }}
         className={cn(
           'figure w-full rounded-lg text-4xl select-none active:brightness-90',
-          steps.length > 0 ? 'h-20' : 'h-24',
+          steps.length > 0 ? 'h-20 short:h-16' : 'h-24 short:h-18',
         )}
       >
         +1

@@ -260,7 +260,7 @@ export function scoreNote(m: Match, matches: Match[], sport: Sport): string | nu
     // The word joiners keep 25–21 on one line.
     const last = before[before.length - 1];
     const winner = sideName(m, last.a > last.b ? 'A' : 'B', matches);
-    return `Set ${m.sets.length}. ${winner} won set ${before.length}, ${Math.max(last.a, last.b)}\u2060–\u2060${Math.min(last.a, last.b)}`;
+    return `${winner} won set ${before.length}, ${Math.max(last.a, last.b)}\u2060–\u2060${Math.min(last.a, last.b)}`;
   }
   if (m.isLive && m.cricket) {
     // On a card nothing else says who is batting.

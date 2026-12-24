@@ -155,6 +155,6 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
     });
   }
 
-  const safeName = summary.tournamentName.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '');
+  const safeName = summary.tournamentName.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
   doc.save(`${safeName || 'auction'}-results.pdf`);
 }

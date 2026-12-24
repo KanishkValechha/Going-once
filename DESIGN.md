@@ -58,7 +58,9 @@ match and 12rem for several. Everything below is 1.3 times its normal size, whic
 table on the first screen. A longer league splits into two halves side by side, with
 the next matches on one line above it, because nobody can scroll a projector. During an auction the squads scale up too, and SOLD, the price and the
 buyer are the largest things in the room. The stage stays the height of the window, so the call bar is always in
-view, and seven squads or more get tighter rows.
+view, and seven squads or more get tighter rows. More than ten go down to one line each. `short:` is a
+phone with little height, such as a small one with the browser's bars showing. The scoring sheets use it to keep every
+button in reach without scrolling.
 
 ## Rules
 

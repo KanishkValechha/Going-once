@@ -72,14 +72,25 @@ export function MatchList({
 /** The next matches on a single line, for a projector whose table takes up the rest of the screen. */
 export function UpNextStrip({ matches }: { matches: Match[] }) {
   const { next, more, round } = upNext(matches, 3);
+  const grouped = next.some((m) => (m.groupIndex ?? 0) > 0);
   if (next.length === 0) return null;
   return (
     <section aria-label="Up next" className="hidden items-center gap-8 tv:flex">
-      <h2 className="heading shrink-0 text-xl">Up next{round && <span className="sr-only">, {round}</span>}</h2>
+      <h2 className="heading shrink-0 text-xl">
+        Up next
+        {round && (
+          <span className="ml-2 font-sans text-base font-normal tracking-normal text-muted-foreground">{round}</span>
+        )}
+      </h2>
       <ul className="flex min-w-0 flex-1 justify-between gap-8">
         {next.map((m) => (
           <li key={m._id} className="flex min-w-0 items-center gap-2 text-lg font-semibold">
-            {!round && <span className="shrink-0 font-normal text-muted-foreground">{matchLabel(m, matches)}</span>}
+            {(!round || grouped) && (
+              <span className="shrink-0 font-normal text-muted-foreground">
+                {/* The heading has the round, so only the group is left to say. */}
+                {round ? matchLabel(m, matches).split(',')[0] : matchLabel(m, matches)}
+              </span>
+            )}
             <TeamBib id={m.teamAId} name={sideName(m, 'A', matches)} size="xs" />
             <span className="truncate">{sideName(m, 'A', matches)}</span>
             <span className="font-normal text-muted-foreground">v</span>

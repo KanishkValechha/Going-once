@@ -79,8 +79,10 @@ export function MatchBand({
         >
           {title}
         </h1>
-        {/* Several scores need the line more than the count does. */}
-        <p className={cn('mt-2 text-lg text-white/90 sm:mt-3', stage && isSeveral(size) && 'hidden')}>{detail}</p>
+        {/* Two or three scores need the line more than the count does. More than that run off a phone, so it says how many. */}
+        <p className={cn('mt-2 text-lg text-white/90 sm:mt-3', stage && size === 'several' && 'hidden')}>
+          {stage && size === 'many' ? `${live.length} matches on now.` : detail}
+        </p>
       </div>
       {on && (
         <section aria-label="On now">
@@ -182,6 +184,8 @@ function LiveScore({
           <p
             className={cn(
               'mt-4 text-lg font-semibold',
+              // On a phone it sits under the team it is about.
+              battingSide(match.cricket) === 'B' && 'max-lg:text-right',
               single && 'lg:mt-0 lg:text-2xl xl:text-3xl',
               board && 'tv:text-5xl',
               several && 'lg:text-center tv:text-3xl',
@@ -225,7 +229,7 @@ function FinishedSets({ sets, size }: { sets: SetScore[]; size: Size }) {
     <ul
       className={cn(
         'w-full divide-y divide-white/25',
-        single ? 'mt-5 lg:mt-0' : 'mt-1.5 max-lg:divide-y-0 lg:mt-5 tv:mt-8',
+        single ? 'mt-5 lg:mt-0' : 'mt-1.5 max-lg:divide-y-0 lg:mt-5 tv:divide-y-0',
       )}
     >
       {rows.map((s, i) => (

@@ -49,7 +49,8 @@ export function ChampionBanner({ id, name, how, detail, figure, stage = false }:
             stage && 'lg:mt-4 tv:mt-6',
             stage &&
               (long
-                ? 'tv:text-[min(7.5rem,var(--name-fit))]'
+                ? // One line on a shorter window, which leaves room for the bracket underneath.
+                  'tv:text-[min(7.5rem,10dvh,var(--name-fit))] tv:[@media(max-height:1000px)]:text-[min(7.5rem,var(--name-fit),max(4.5rem,var(--line-fit)))]'
                 : 'lg:text-[min(6rem,var(--name-fit))] tv:text-[min(9rem,var(--name-fit))]'),
           )}
         >

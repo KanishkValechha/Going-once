@@ -15,6 +15,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** Where a tournament has got to, in a few words. */
 function standing(t: Item): string {
   const played = derivePhase(t);
+  if (played === 'completed' && t.playableCount === 1) return 'Match played';
   if (played === 'completed') return `All ${plural(t.playableCount, 'match', 'matches')} played`;
   if (isFinished(t)) return `Ended after ${plural(t.finalsCount, 'match', 'matches')}`;
   if (played === 'live') return `${t.finalsCount} of ${plural(t.playableCount, 'match', 'matches')} played`;

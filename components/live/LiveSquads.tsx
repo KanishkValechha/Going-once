@@ -23,6 +23,14 @@ export function LiveSquads({ token, stage = false }: { token: string; stage?: bo
 
   // Seven squads or more get tighter rows, so a projector still shows every one of them.
   const roomy = stage && board.teams.length <= 6;
+  // More than that go down to one line each, sooner on a shorter window.
+  const oneLine = !stage
+    ? null
+    : board.teams.length > 10
+      ? { hide: 'tv:hidden', show: 'tv:inline' }
+      : board.teams.length > 8
+        ? { hide: 'tv:[@media(max-height:1000px)]:hidden', show: 'tv:[@media(max-height:1000px)]:inline' }
+        : null;
   const open = board.teams.find((t) => t._id === openId) ?? null;
 
   return (
@@ -38,24 +46,33 @@ export function LiveSquads({ token, stage = false }: { token: string; stage?: bo
                 roomy && '2xl:min-h-24 2xl:gap-4',
                 // The window without the header and the title, shared out. The list is zoomed 1.4 times there.
                 stage && 'tv:min-h-[min(6rem,calc((100dvh-14rem)/var(--squads)/1.4))] tv:py-1',
+                board.teams.length > 10 && stage && 'tv:py-0',
               )}
             >
               <TeamBib
                 id={t._id}
                 name={t.name}
-                className={cn(roomy && '2xl:size-14 2xl:rounded-lg 2xl:pt-1.5 2xl:text-lg')}
+                className={cn(
+                  roomy && '2xl:size-14 2xl:rounded-lg 2xl:pt-1.5 2xl:text-lg',
+                  stage && board.teams.length > 10 && 'tv:size-7 tv:text-[0.625rem]',
+                )}
               />
               <span className="min-w-0 flex-1">
                 <span className={cn('block truncate leading-tight font-semibold lg:text-lg', roomy && '2xl:text-2xl')}>
                   {t.name}
                 </span>
-                <SquadFill won={t.playersWon} size={board.rosterSize} />
+                <SquadFill won={t.playersWon} size={board.rosterSize} className={oneLine?.hide} />
               </span>
+              {oneLine && (
+                <span className={cn('hidden shrink-0 text-muted-foreground tabular-nums', oneLine.show)}>
+                  {t.playersWon}/{board.rosterSize}
+                </span>
+              )}
               <span className="shrink-0 text-right">
                 <span className={cn('figure block text-xl lg:text-2xl', roomy && '2xl:text-4xl')}>
                   {formatAmount(t.remainingBudget)}
                 </span>
-                <span className="block text-[0.8125rem] text-muted-foreground">points left</span>
+                <span className={cn('block text-[0.8125rem] text-muted-foreground', oneLine?.hide)}>points left</span>
               </span>
               <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
             </button>
@@ -78,9 +95,14 @@ export function LiveSquads({ token, stage = false }: { token: string; stage?: bo
   );
 }
 
-function SquadFill({ won, size }: { won: number; size: number }) {
+function SquadFill({ won, size, className }: { won: number; size: number; className?: string }) {
   return (
-    <span className="mt-1 flex items-center gap-2 text-[0.9375rem] leading-tight text-muted-foreground tabular-nums">
+    <span
+      className={cn(
+        'mt-1 flex items-center gap-2 text-[0.9375rem] leading-tight text-muted-foreground tabular-nums',
+        className,
+      )}
+    >
       <span aria-hidden className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-2">
         <span
           className="block h-full rounded-full bg-court"

@@ -49,7 +49,7 @@ export function useScorePad(data: BracketView | null | undefined) {
     pad: (
       <Dialog open={open && !!match} onOpenChange={setOpen}>
         {data && match && (
-          <DialogContent>
+          <DialogContent className="short:gap-3">
             <ScorePad key={match._id} match={match} data={data} onClose={() => setOpen(false)} />
           </DialogContent>
         )}
@@ -109,12 +109,15 @@ function ScorePad({ match, data, onClose }: { match: Match; data: BracketView; o
     if (ok) setMode('main');
   }
 
+  const scoringNow = match.isLive && mode === 'main';
   const header = (title: string, detail?: ReactNode) => (
     <DialogHeader>
       <DialogTitle className="flex items-center gap-2.5">
-        {title} {match.isLive && mode === 'main' && <LiveBadge />}
+        {title} {scoringNow && <LiveBadge />}
       </DialogTitle>
-      <DialogDescription>{detail ?? matchLabel(match, data.matches)}</DialogDescription>
+      <DialogDescription className={cn(scoringNow && 'short:sr-only')}>
+        {detail ?? matchLabel(match, data.matches)}
+      </DialogDescription>
     </DialogHeader>
   );
 

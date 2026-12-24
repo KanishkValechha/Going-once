@@ -114,7 +114,7 @@ function TapDemo({ heading, start }: { heading: string; start: { a: number; b: n
               type="button"
               aria-label={`Take one off ${s.name}`}
               onClick={() => setScore((v) => ({ ...v, [s.key]: Math.max(0, v[s.key] - 1) }))}
-              className="flex size-11 items-center justify-center rounded-lg border border-input bg-surface text-muted-foreground"
+              className="flex size-11 items-center justify-center rounded-lg border border-muted-foreground bg-surface text-muted-foreground"
             >
               <Minus className="size-5" />
             </button>

@@ -58,7 +58,9 @@ function tableDetail(data: BracketView): string {
   const { done, total } = matchTally(data.matches);
   return done === 0
     ? 'Fills in after the first result.'
-    : `After ${done} of ${total} ${total === 1 ? 'match' : 'matches'}.`;
+    : done === total
+      ? 'Final standings.'
+      : `After ${done} of ${total} matches.`;
 }
 
 /** Who is top right now, one line per group. */

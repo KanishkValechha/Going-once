@@ -94,7 +94,7 @@ export function CricketPad({
   const first = sideScore(match, other);
   return (
     <>
-      <div className="court rounded-xl p-4">
+      <div className="court shrink-0 rounded-xl p-4 short:p-3">
         <div className="flex items-center gap-3">
           <TeamBib id={side === 'A' ? match.teamAId : match.teamBId} name={names[side]} />
           <p className="heading min-w-0 flex-1 text-lg wrap-anywhere">{names[side]}</p>
@@ -107,21 +107,23 @@ export function CricketPad({
             <Pencil className="size-5" />
           </button>
         </div>
-        <p className="mt-2 flex items-baseline gap-3" aria-live="polite">
-          <span key={`${inn.runs}/${inn.wickets}`} className="figure animate-bid-pop text-7xl text-ball">
+        <p className="mt-2 flex items-baseline gap-3 short:mt-1" aria-live="polite">
+          <span key={`${inn.runs}/${inn.wickets}`} className="figure animate-bid-pop text-7xl text-ball short:text-5xl">
             {inn.runs}/{inn.wickets}
           </span>
           <span className="text-lg text-white/90 tabular-nums">
             {formatOvers(inn.balls)} of {c.overs} overs
           </span>
         </p>
-        <p className="mt-2 font-semibold">{chaseLine(c)}</p>
-        {c.innings === 2 && (
-          <p className="text-white/85">
-            {names[other]} {first.main} ({first.note})
-          </p>
-        )}
-        <ThisOver innings={inn} />
+        <div className="mt-2 short:mt-1 short:flex short:flex-wrap short:justify-between short:gap-x-3">
+          <p className="font-semibold">{chaseLine(c)}</p>
+          {c.innings === 2 && (
+            <p className="text-white/85">
+              {names[other]} {first.main} <span className="short:hidden">({first.note})</span>
+            </p>
+          )}
+        </div>
+        <ThisOver innings={inn} className="short:mt-1.5" />
       </div>
 
       {over ? (
@@ -147,7 +149,7 @@ export function CricketPad({
               </PadKey>
             ))}
             {noBall ? (
-              <Button variant="secondary" className="col-span-3 h-13" onClick={() => setNoBall(false)}>
+              <Button variant="secondary" className="col-span-3 h-13 short:h-12" onClick={() => setNoBall(false)}>
                 Not a no ball
               </Button>
             ) : (
@@ -173,7 +175,7 @@ export function CricketPad({
 
       <div className="flex flex-col gap-1">
         {/* Undo is the one people reach for. Ending something sits apart from it, and quiet until it's time. */}
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 short:gap-1">
           <Button
             variant="secondary"
             size="lg"
@@ -232,7 +234,7 @@ function PadKey({
       onClick={onClick}
       className={cn(
         'rounded-lg border border-input bg-surface select-none active:brightness-95',
-        small ? 'h-13 text-lg font-semibold' : 'figure h-16 text-3xl',
+        small ? 'h-13 text-lg font-semibold short:h-12' : 'figure h-16 text-3xl short:h-13',
         className,
       )}
     >
