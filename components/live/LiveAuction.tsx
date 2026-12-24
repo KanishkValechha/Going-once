@@ -4,7 +4,6 @@ import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { api } from '@/convex/_generated/api';
 import { CallTrack } from '@/components/auction/CallTrack';
-import { figureFit } from '@/components/auction/figureFit';
 import { ResultStamp } from '@/components/auction/ResultStamp';
 import { CourtLines } from '@/components/brand/CourtLines';
 import { Watermark } from '@/components/brand/Logo';
@@ -12,6 +11,7 @@ import { LiveSquads } from '@/components/live/LiveSquads';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Spinner } from '@/components/ui/spinner';
+import { figureFit, nameFit } from '@/helpers/fit';
 import { formatAmount } from '@/helpers/format';
 import { cn } from '@/lib/utils';
 
@@ -73,15 +73,20 @@ function Stage({ ticker }: { ticker: Ticker }) {
 
   if (ticker.phase === 'result') {
     return (
-      <section className={`${STAGE} items-center justify-center gap-7 py-10! text-center lg:gap-10`}>
-        <CourtLines className="max-lg:hidden lg:size-60" />
-        <div className="flex flex-col items-center gap-3 lg:gap-5">
+      <section className={`${STAGE} items-center justify-center gap-7 py-10! text-center lg:gap-8 tv:gap-10`}>
+        <CourtLines className="size-60 xl:size-60" />
+        <div className="@container flex w-full flex-col items-center gap-3 lg:gap-5">
           <AvatarImage
             src={player.imageUrl}
             name={player.name}
-            className="size-24 rounded-xl text-4xl lg:size-36 lg:text-6xl tv:hidden"
+            className="size-24 rounded-xl text-4xl lg:size-28 lg:text-5xl lg:[@media(max-height:880px)]:hidden tv:hidden"
           />
-          <h2 className="display text-4xl lg:text-6xl tv:text-8xl">{player.name}</h2>
+          <h2
+            style={nameFit(player.name)}
+            className="display text-[min(2.25rem,var(--name-fit))] lg:text-[min(3.75rem,var(--name-fit))] tv:text-[min(6rem,var(--name-fit))]"
+          >
+            {player.name}
+          </h2>
         </div>
         <ResultStamp
           key={player.name}
@@ -89,21 +94,24 @@ function Stage({ ticker }: { ticker: Ticker }) {
           className={
             ticker.sold
               ? 'text-7xl lg:text-9xl tv:text-[12rem]'
-              : 'text-[clamp(2.5rem,13.5vw,4.5rem)] lg:text-8xl 2xl:text-9xl'
+              : 'text-[clamp(2.5rem,13.5vw,4.5rem)] lg:text-8xl 2xl:text-9xl tv:text-[11rem]'
           }
         />
         {ticker.sold && (
-          <div className="flex flex-col items-center gap-3 lg:gap-5">
-            <p className="figure text-7xl font-black! text-ball lg:text-9xl tv:text-[17rem] tv:leading-[0.85]">
+          <div className="flex flex-col items-center gap-4 lg:gap-6">
+            <p
+              style={figureFit(formatAmount(ticker.soldPrice))}
+              className="figure text-[calc(6rem*var(--fit))] leading-[0.85]! font-black! text-ball lg:text-[calc(clamp(9rem,27dvh,16rem)*var(--fit))] tv:text-[calc(17rem*var(--fit))]"
+            >
               {formatAmount(ticker.soldPrice)}
             </p>
             <p className="flex items-center gap-3 lg:gap-4 tv:gap-6">
               <TeamBib
                 name={ticker.soldTeam?.name}
                 size="lg"
-                className="tv:size-24 tv:rounded-2xl tv:pt-3 tv:text-3xl"
+                className="lg:size-20 lg:rounded-xl lg:pt-2 lg:text-2xl tv:size-24 tv:rounded-2xl tv:pt-3 tv:text-3xl"
               />
-              <span className="heading text-left text-2xl lg:text-4xl tv:text-7xl">{ticker.soldTeam?.name}</span>
+              <span className="heading text-left text-2xl lg:text-5xl tv:text-7xl">{ticker.soldTeam?.name}</span>
             </p>
           </div>
         )}
@@ -115,15 +123,20 @@ function Stage({ ticker }: { ticker: Ticker }) {
 
   return (
     <section className={STAGE}>
-      <CourtLines className="max-lg:hidden" />
+      <CourtLines />
       <div className="flex items-center gap-4 lg:gap-7">
         <AvatarImage
           src={player.imageUrl}
           name={player.name}
           className="size-20 rounded-xl text-3xl lg:size-40 lg:text-6xl"
         />
-        <div className="min-w-0">
-          <h2 className="display text-3xl break-words lg:text-6xl xl:text-7xl">{player.name}</h2>
+        <div className="@container min-w-0 flex-1">
+          <h2
+            style={nameFit(player.name)}
+            className="display text-[min(1.875rem,var(--name-fit))] lg:text-[min(3.75rem,var(--name-fit))] xl:text-[min(4.5rem,var(--name-fit))]"
+          >
+            {player.name}
+          </h2>
           {player.role && <p className="mt-2 text-lg text-white/90 lg:mt-3 lg:text-2xl tv:text-4xl">{player.role}</p>}
         </div>
       </div>

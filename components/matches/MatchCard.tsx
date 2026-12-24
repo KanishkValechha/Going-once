@@ -66,7 +66,8 @@ export function MatchCard({
       label={`${action}: ${describe(match, matches)}`}
       onSelect={selectable}
       className={cn(
-        'flex w-full items-center gap-2 rounded-xl border bg-surface px-3 py-2.5',
+        // From the top, so teams line up with the card beside it when only one has a longer note.
+        'flex w-full items-start gap-2 rounded-xl border bg-surface px-3 py-2.5',
         selectable ? 'border-input transition-colors hover:border-court' : 'border-border',
         className,
       )}
@@ -79,14 +80,14 @@ export function MatchCard({
         )}
         <CardSide match={match} side="A" matches={matches} />
         <CardSide match={match} side="B" matches={matches} />
-        {/* The badge sits down here so the teams line up with the card beside it. */}
+        {/* The badge sits down here for the same reason. */}
         {(note || match.isLive) && (
-          <span className="mt-1 flex items-start gap-2 text-[0.9375rem] text-muted-foreground tabular-nums">
+          <span className="mt-1 flex min-h-6 items-start gap-2 text-[0.9375rem] leading-6 text-muted-foreground tabular-nums">
             {match.isLive && <LiveBadge />} {note}
           </span>
         )}
       </span>
-      {selectable && <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
+      {selectable && <ChevronRight aria-hidden className="size-5 shrink-0 self-center text-muted-foreground" />}
     </Tappable>
   );
 }

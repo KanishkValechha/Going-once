@@ -17,7 +17,7 @@ type Sheet = {
   filename: string;
   /** Goes in the blue heading, under the title. */
   top?: ReactNode;
-  /** For a single table. People open these on a phone, so less width means bigger text. */
+  /** For a single table or a short list. People open these on a phone, so less width means bigger text. */
   narrow?: boolean;
   children: ReactNode;
 };

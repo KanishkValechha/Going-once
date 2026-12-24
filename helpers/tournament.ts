@@ -83,10 +83,7 @@ export function nextStep(p: Progress, tournamentId: string, rosterSize: number):
     if (left > 0) {
       return {
         title: p.liveMatchCount > 0 ? 'Keep the score' : 'Play the matches',
-        detail:
-          p.liveMatchCount > 0
-            ? `${plural(p.liveMatchCount, 'match', 'matches')} on now, ${left} still to finish.`
-            : `${plural(left, 'match', 'matches')} still to play.`,
+        detail: `${plural(left, 'match', 'matches')} still to ${p.liveMatchCount > 0 ? 'finish' : 'play'}.`,
         cta: 'Open matches',
         href: `${base}/matches`,
       };

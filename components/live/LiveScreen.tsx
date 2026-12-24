@@ -13,7 +13,7 @@ import { ChampionBanner } from '@/components/matches/ChampionBanner';
 import { MatchBand } from '@/components/matches/LiveScore';
 import { MatchList } from '@/components/matches/MatchList';
 import { useScorePad } from '@/components/matches/ScorePad';
-import { Standings } from '@/components/matches/StandingsTable';
+import { isWideTable, Standings } from '@/components/matches/StandingsTable';
 import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
 import { SportProvider } from '@/components/sport/SportProvider';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
@@ -223,11 +223,12 @@ function Scores({
   const table = !knockoutOnly && (
     <section aria-label="Table">
       <h2 className="heading mb-2 text-2xl">{data.standings.length > 1 ? 'Groups' : 'Table'}</h2>
-      <Standings data={data} />
+      <Standings data={data} stage />
     </section>
   );
   const bracket = hasBracket && (
-    <section aria-label="Knockout bracket">
+    // Once it's over the bracket has a projector to itself, so it grows to fill it.
+    <section aria-label="Knockout bracket" className={cn(over && 'tv:[zoom:1.25]')}>
       <h2 className="heading mb-3 text-2xl">{knockoutOnly ? 'Bracket' : 'Knockout'}</h2>
       <BracketTree matches={data.matches} onSelect={onSelect} />
     </section>
@@ -241,7 +242,7 @@ function Scores({
           ? 'grid-cols-1'
           : knockoutOnly
             ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
-            : 'lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]',
+            : ['lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]', isWideTable(data) && 'tv:grid-cols-1 tv:gap-10'],
       )}
     >
       <div className={cn('flex min-w-0 flex-col gap-10', tab !== 'table' && 'max-lg:hidden')}>

@@ -242,7 +242,7 @@ function ScorePanel({
         >
           <span
             key={score}
-            className="animate-bid-pop underline decoration-input decoration-dotted decoration-2 underline-offset-[0.14em]"
+            className="animate-bid-pop underline decoration-muted-foreground decoration-dotted decoration-2 underline-offset-[0.14em]"
           >
             {score}
           </span>

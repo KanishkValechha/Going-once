@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useQuery } from 'convex/react';
 import { ArrowRight, Check, ChevronRight } from 'lucide-react';
+import { api } from '@/convex/_generated/api';
 import { Band, PageBody } from '@/components/shell/Band';
 import { ShareLink } from '@/components/shell/LiveLink';
 import { useTournament } from '@/components/shell/TournamentContext';
@@ -9,6 +11,7 @@ import { FinishTournament } from '@/components/settings/FinishTournament';
 import { LiveBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatAmount } from '@/helpers/format';
+import { liveLine } from '@/helpers/matches';
 import { derivePhase, isAuctionDone, nextStep, type Progress } from '@/helpers/tournament';
 import { cn } from '@/lib/utils';
 
@@ -20,12 +23,8 @@ export default function TournamentHome() {
   return (
     <>
       <Band className="pt-6 pb-9 sm:pt-12 sm:pb-16">
-        {progress.liveMatchCount > 0 && (
-          <LiveBadge onCourt className="mb-3">
-            On now
-          </LiveBadge>
-        )}
         <h1 className="display text-4xl sm:text-6xl">{next.title}</h1>
+        {progress.liveMatchCount > 0 && <LiveMatches />}
         <p className="mt-3 max-w-md text-lg text-white/90">{next.detail}</p>
         <Button variant="ball" size="lg" asChild className="mt-6 max-sm:w-full">
           <Link href={next.href}>
@@ -47,6 +46,24 @@ export default function TournamentHome() {
         </div>
       </PageBody>
     </>
+  );
+}
+
+/** Every match being played, with its score. */
+function LiveMatches() {
+  const { id, progress } = useTournament();
+  const matches = useQuery(api.bracket.view, { tournamentId: id })?.matches;
+  const live = matches?.filter((m) => m.isLive);
+  return (
+    <ul aria-label="On now" className="mt-4 flex flex-col gap-2 text-lg font-semibold sm:text-xl">
+      {/* Holds its place while the scores load. */}
+      {(live ?? Array.from({ length: progress.liveMatchCount }, () => null)).map((m, i) => (
+        <li key={m?._id ?? i} className="flex items-start gap-2.5 leading-snug">
+          <LiveBadge onCourt className="mt-0.5" />
+          {m && matches && <span className="min-w-0 tabular-nums">{liveLine(m, matches)}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -33,7 +33,7 @@ function SelectTrigger({
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="opacity-60" />
+        <ChevronDownIcon />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -80,7 +80,7 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
       data-slot="select-item"
       className={cn(
         'relative flex w-full cursor-default items-center gap-2 rounded-sm py-2.5 pr-8 pl-2.5 text-base outline-none select-none',
-        'focus:bg-court-tint focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'focus:bg-court-tint focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:text-muted-foreground',
         className,
       )}
       {...props}

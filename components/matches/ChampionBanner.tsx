@@ -2,6 +2,7 @@
 
 import { LogoOne } from '@/components/brand/Logo';
 import { TeamBib } from '@/components/teams/TeamBib';
+import { nameFit } from '@/helpers/fit';
 import type { Champion } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
@@ -11,6 +12,7 @@ import { cn } from '@/lib/utils';
  */
 export function ChampionBanner({ id, name, how, detail, figure, stage = false }: Champion & { stage?: boolean }) {
   const long = name.length > 12;
+  const score = figure.main + (figure.against ?? '');
   return (
     <div className="flex animate-rise items-stretch gap-4 sm:gap-7 tv:gap-12">
       <span
@@ -21,7 +23,7 @@ export function ChampionBanner({ id, name, how, detail, figure, stage = false }:
       >
         <LogoOne className={cn('h-14 sm:h-28', stage && 'lg:h-40 tv:h-60')} />
       </span>
-      <div className={cn('min-w-0 flex-1 py-0.5 sm:py-2', stage && 'lg:self-center lg:py-6')}>
+      <div className={cn('@container min-w-0 flex-1 py-0.5 sm:py-2', stage && 'lg:self-center lg:py-6')}>
         <p
           className={cn(
             'flex items-center gap-2.5 text-lg font-semibold text-white/90 sm:text-2xl',
@@ -39,10 +41,14 @@ export function ChampionBanner({ id, name, how, detail, figure, stage = false }:
           Champions
         </p>
         <p
+          style={nameFit(name)}
           className={cn(
-            'display mt-2 text-[2.125rem] break-words text-ball sm:text-7xl',
+            'display mt-2 text-[min(2.125rem,var(--name-fit))] text-ball sm:text-[min(4.5rem,var(--name-fit))]',
             stage && 'lg:mt-4 tv:mt-6',
-            stage && (long ? 'tv:text-[6.5rem]' : 'lg:text-8xl tv:text-[9rem]'),
+            stage &&
+              (long
+                ? 'tv:text-[min(7.5rem,var(--name-fit))]'
+                : 'lg:text-[min(6rem,var(--name-fit))] tv:text-[min(9rem,var(--name-fit))]'),
           )}
         >
           {name}
@@ -53,23 +59,37 @@ export function ChampionBanner({ id, name, how, detail, figure, stage = false }:
             stage && 'tv:mt-6 tv:text-4xl',
           )}
         >
-          {how}
+          {stage ? (
+            <>
+              <span className="lg:hidden">{how.full}</span>
+              <span className="max-lg:hidden">{how.short}</span>
+            </>
+          ) : (
+            how.full
+          )}
         </p>
         {detail && <p className={cn('mt-1 text-white/90 tabular-nums sm:text-xl', stage && 'lg:hidden')}>{detail}</p>}
       </div>
       {stage && (
-        // The sentence beside it already says the score.
-        <div aria-hidden className="flex shrink-0 flex-col items-end justify-center text-right max-lg:hidden">
+        <div className="flex shrink-0 flex-col items-end justify-center text-right max-lg:hidden">
           <p className="text-2xl font-semibold text-white/90 tv:text-4xl">{figure.label}</p>
           <p
             className={cn(
               'figure mt-2 font-black! proportional-nums!',
-              figure.main.length > 5 ? 'text-7xl tv:text-9xl' : 'text-[9rem] tv:text-[15rem]',
+              score.length > 2 ? 'text-8xl tv:text-[10rem]' : 'text-[9rem] tv:text-[15rem]',
             )}
           >
             {figure.main}
+            {figure.against !== undefined && (
+              <>
+                <span className="mx-[0.12em]">–</span>
+                {figure.against}
+              </>
+            )}
           </p>
-          {detail && <p className="mt-3 text-2xl font-semibold tabular-nums tv:mt-5 tv:text-5xl">{detail}</p>}
+          {figure.under && (
+            <p className="mt-3 text-2xl font-semibold tabular-nums tv:mt-5 tv:text-5xl">{figure.under}</p>
+          )}
         </div>
       )}
     </div>

@@ -91,6 +91,8 @@ function ManageMatches({ data }: { data: BracketView }) {
 
   const { done, total } = matchTally(data.matches);
   const { format, groupCount, advancePerGroup } = data.bracket;
+  // One column on a narrow image reads better on a phone, until the list gets long.
+  const narrow = total <= 10 && !data.matches.some((m) => m.stage === 'knockout');
   const started = data.matches.some((m) => !m.isBye && (m.isLive || m.status === 'done'));
   const loss = started ? 'Every score so far will be lost. This can’t be undone.' : 'No scores have been entered yet.';
 
@@ -129,8 +131,9 @@ function ManageMatches({ data }: { data: BracketView }) {
         title={tournament.name}
         detail={`${done} of ${total} matches played.`}
         filename={`${tournament.name} matches`}
+        narrow={narrow}
       >
-        <FixtureSheet data={data} />
+        <FixtureSheet data={data} narrow={narrow} />
       </SaveImageButton>
       <Button variant="ghost" onClick={() => void drawAgain()}>
         <Shuffle /> Draw again

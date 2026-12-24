@@ -33,12 +33,12 @@ export function matchTally(matches: Match[]) {
 export type Champion = {
   id: string;
   name: string;
-  /** How they won it: "Beat Strikers 2–1 in the final". */
-  how: string;
+  /** How they won it: "Beat Strikers 2–1 in the final". `short` leaves out the score, for beside `figure`. */
+  how: { full: string; short: string };
   /** The final's set scores or small print, when there is any. The champion's number comes first. */
   detail: string | null;
-  /** The same result in as few characters as possible, for a projector. */
-  figure: { label: string; main: string };
+  /** The result as one big number, or two, for a wide screen. */
+  figure: { label: string; main: string; against?: string; under: string | null };
 };
 
 /** Winner of the final, or the top of a league once every match is in. */
@@ -54,16 +54,19 @@ export function findChampion(data: BracketView): Champion | null {
     // The sentence above it puts the champion first, so the set scores have to as well.
     const championSets =
       final.sets && final.sets.length > 1 && final.sets.map((s) => (side === 'A' ? s : { a: s.b, b: s.a }));
+    const setsOrNote = championSets ? setLine(championSets) : scoreNote(final, data.matches, data.sport);
     return {
       id: final.winnerTeamId,
       name: final.winnerName,
-      figure: { label: 'Final', main: `${won.main}–${lost.main}` },
-      how: final.cricket ? `Beat ${loser} in the final` : `Beat ${loser} ${won.main}–${lost.main} in the final`,
-      detail: final.cricket
-        ? `${won.main} to ${lost.main}`
-        : championSets
-          ? setLine(championSets)
-          : scoreNote(final, data.matches, data.sport),
+      figure: final.cricket
+        ? // Side by side, two cricket scores leave no room for the name.
+          { label: 'Final', main: won.main, under: `to ${lost.main}` }
+        : { label: 'Final', main: won.main, against: lost.main, under: setsOrNote },
+      how: {
+        full: final.cricket ? `Beat ${loser} in the final` : `Beat ${loser} ${won.main}–${lost.main} in the final`,
+        short: `Beat ${loser} in the final`,
+      },
+      detail: final.cricket ? `${won.main} to ${lost.main}` : setsOrNote,
     };
   }
   const top = data.standings[0]?.rows[0];
@@ -71,9 +74,9 @@ export function findChampion(data: BracketView): Champion | null {
     ? {
         id: top.teamId,
         name: top.name,
-        how: `Top of the table on ${top.points} points`,
+        how: { full: `Top of the table on ${top.points} points`, short: 'Top of the table' },
         detail: null,
-        figure: { label: 'Points', main: String(top.points) },
+        figure: { label: 'Points', main: String(top.points), under: null },
       }
     : null;
 }
@@ -130,6 +133,19 @@ export function sideName(m: Match, side: Side, matches: Match[]): string {
   const feeder = matches.find((x) => x.nextMatchId === m._id && x.nextSlot === (side === 'A' ? 0 : 1));
   if (feeder?.label) return `Winner of ${feeder.label.toLowerCase()} ${feeder.slot + 1}`;
   return 'To be decided';
+}
+
+/** A match in play as one line: "Hawks 12–14 Warriors, set 2" or "Hawks 84/3, Royals yet to bat". */
+export function liveLine(m: Match, matches: Match[]): string {
+  const [nameA, nameB] = [sideName(m, 'A', matches), sideName(m, 'B', matches)];
+  const [a, b] = [sideScore(m, 'A'), sideScore(m, 'B')];
+  if (m.cricket) {
+    const part = (name: string, main: string) => `${name} ${main === '–' ? 'yet to bat' : main}`;
+    return `${part(nameA, a.main)}, ${part(nameB, b.main)}`;
+  }
+  const set = m.sets && m.sets.length > 1 ? `, set ${m.sets.length}` : '';
+  // The word joiners keep the score on one line.
+  return `${nameA} ${a.main}\u2060–\u2060${b.main} ${nameB}${set}`;
 }
 
 /** Why a finished match can no longer be corrected, or null if it still can. */

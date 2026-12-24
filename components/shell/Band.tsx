@@ -31,15 +31,15 @@ export function Band({
   );
 }
 
-/** A <Band> with a page title, and one live fact about it on the right. */
+/** A <Band> with a page title, and one live fact beside it. The right-hand corner stays clear for the court lines. */
 export function TitleBand({ title, detail, aside }: { title: string; detail?: ReactNode; aside?: ReactNode }) {
   return (
-    <Band className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
+    <Band className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-16">
       <div>
         <h1 className="display text-4xl sm:text-6xl">{title}</h1>
         {detail && <p className="mt-2 text-lg text-white/90 sm:mt-3">{detail}</p>}
       </div>
-      {aside}
+      {aside && <div className="min-w-0 sm:max-w-md">{aside}</div>}
     </Band>
   );
 }

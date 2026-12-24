@@ -9,6 +9,7 @@ import { CourtLines } from '@/components/brand/CourtLines';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Button } from '@/components/ui/button';
+import { figureFit, nameFit } from '@/helpers/fit';
 import { formatAmount } from '@/helpers/format';
 import { Kbd } from './Kbd';
 import { ResultStamp } from './ResultStamp';
@@ -56,19 +57,37 @@ export function ResultConsole({
 
   return (
     <div className="flex flex-1 flex-col pb-28 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:pb-0">
-      <section className="court flex flex-1 flex-col items-center justify-center gap-6 px-5 py-10 text-center lg:gap-8">
-        <CourtLines className="max-lg:hidden lg:size-60" />
-        <div className="flex flex-col items-center gap-3">
-          <AvatarImage src={player.imageUrl} name={player.name} className="size-24 rounded-xl text-4xl" />
-          <h2 className="display text-3xl lg:text-5xl">{player.name}</h2>
+      <section className="court flex flex-1 flex-col items-center justify-center gap-6 px-5 py-10 text-center lg:gap-7">
+        <CourtLines className="size-60 xl:size-60" />
+        <div className="@container flex w-full flex-col items-center gap-3 lg:gap-4">
+          <AvatarImage
+            src={player.imageUrl}
+            name={player.name}
+            className="size-24 rounded-xl text-4xl lg:[@media(max-height:820px)]:hidden"
+          />
+          <h2
+            style={nameFit(player.name)}
+            className="display text-[min(1.875rem,var(--name-fit))] lg:text-[min(3rem,var(--name-fit))]"
+          >
+            {player.name}
+          </h2>
         </div>
         <ResultStamp key={player._id} sold={sold} className="lg:text-8xl" />
         {sold ? (
-          <div className="flex flex-col items-center gap-3">
-            <p className="figure text-7xl font-black! text-ball lg:text-8xl">{formatAmount(player.soldPrice)}</p>
-            <p className="flex items-center gap-3">
-              <TeamBib id={player.soldToTeamId} name={team?.name} />
-              <span className="heading text-xl lg:text-2xl">{team?.name ?? 'Team removed'}</span>
+          <div className="flex flex-col items-center gap-4 lg:gap-6">
+            <p
+              style={figureFit(formatAmount(player.soldPrice))}
+              className="figure text-[calc(6rem*var(--fit))] leading-[0.85]! font-black! text-ball lg:text-[calc(clamp(8rem,25dvh,14rem)*var(--fit))]"
+            >
+              {formatAmount(player.soldPrice)}
+            </p>
+            <p className="flex items-center gap-3 lg:gap-5">
+              <TeamBib
+                id={player.soldToTeamId}
+                name={team?.name}
+                className="lg:size-20 lg:rounded-xl lg:pt-2 lg:text-2xl"
+              />
+              <span className="heading text-left text-2xl lg:text-5xl">{team?.name ?? 'Team removed'}</span>
             </p>
           </div>
         ) : (

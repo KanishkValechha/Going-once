@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from 'convex/react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
@@ -62,11 +62,32 @@ export function DetailsForm() {
     (Object.keys(saved) as (keyof typeof saved)[]).some((k) => form[k] !== saved[k]) ||
     sport !== (tournament.sport ?? null) ||
     JSON.stringify(readDraft(rules)) !== JSON.stringify(readDraft(savedRules));
-  const ready = !!form.name.trim() && numbersValid && !tooSmall && !problem;
+  const blocker = !form.name.trim()
+    ? 'The tournament needs a name'
+    : problem
+      ? problem
+      : !numbersValid
+        ? 'Check the auction numbers'
+        : tooSmall
+          ? 'The purse is too small for the squad'
+          : null;
+  const ref = useRef<HTMLFormElement>(null);
+
+  /** Puts the cursor in the field that stops the form from saving, opening its section first. */
+  function showBlocker() {
+    const wrong = [...(ref.current?.querySelectorAll('input') ?? [])].find((i) =>
+      tooSmall && form.name.trim() && !problem ? i.id === 'set-purse' : !i.value.trim() || !i.checkValidity(),
+    );
+    if (!wrong) return;
+    const section = wrong.closest('details');
+    if (section) section.open = true;
+    wrong.focus({ preventScroll: true });
+    wrong.scrollIntoView({ block: 'center' });
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!ready) return;
+    if (blocker) return showBlocker();
     setBusy(true);
     const ok = await attempt(
       () =>
@@ -89,7 +110,7 @@ export function DetailsForm() {
   }
 
   return (
-    <form onSubmit={(e) => void save(e)} className="flex flex-col gap-6">
+    <form ref={ref} noValidate onSubmit={(e) => void save(e)} className="flex flex-col gap-6">
       <Field label="Tournament name" htmlFor="set-name">
         <Input id="set-name" autoComplete="off" value={form.name} onChange={set('name')} />
       </Field>
@@ -167,10 +188,23 @@ export function DetailsForm() {
             'sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-border bg-background px-4 py-3 sm:-mx-6 sm:px-6 md:bottom-0 lg:mx-0 lg:px-0',
         )}
       >
-        {dirty && <p className="flex-1 font-semibold">Not saved yet</p>}
-        <Button type="submit" size={dirty ? 'lg' : 'default'} disabled={busy || !dirty || !ready}>
-          {busy ? 'Saving…' : 'Save settings'}
-        </Button>
+        {dirty && (
+          <p
+            aria-live="polite"
+            className={cn('min-w-0 flex-1 leading-tight font-semibold', blocker && 'text-destructive')}
+          >
+            {blocker ?? 'Not saved yet'}
+          </p>
+        )}
+        {dirty && blocker ? (
+          <Button variant="secondary" size="lg" onClick={showBlocker}>
+            Fix it
+          </Button>
+        ) : (
+          <Button type="submit" size={dirty ? 'lg' : 'default'} disabled={busy || !dirty}>
+            {busy ? 'Saving…' : 'Save settings'}
+          </Button>
+        )}
       </div>
     </form>
   );

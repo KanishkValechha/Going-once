@@ -129,7 +129,7 @@ export function ProgressText({ state, className }: { state: ConsoleState; classN
       <span className="font-semibold tabular-nums">
         {rostersComplete ? 'Every squad is full' : `${teamsFull} of ${teamCount} squads full`}
       </span>
-      <span className="tabular-nums opacity-85">, {availablePlayers} left in the pool</span>
+      <span className="tabular-nums">, {availablePlayers} left in the pool</span>
     </p>
   );
 }

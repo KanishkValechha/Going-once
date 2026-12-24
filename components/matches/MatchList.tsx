@@ -15,11 +15,13 @@ import { cn } from '@/lib/utils';
  */
 export function MatchList({ matches, onSelect }: { matches: Match[]; onSelect?: SelectMatch }) {
   const playable = matches.filter(isPlayable);
+  // At least as many as are on now, since that many courts will need a match next.
+  const next = Math.max(2, playable.filter((m) => m.isLive).length);
   const rounds = groupByRound(playable);
   const upNext = rounds
     .flatMap((r) => r.matches)
     .filter(isUpcoming)
-    .slice(0, 2);
+    .slice(0, next);
   const current = rounds.find((r) => r.matches.some((m) => m.status !== 'done')) ?? rounds[rounds.length - 1];
 
   return (
@@ -27,7 +29,7 @@ export function MatchList({ matches, onSelect }: { matches: Match[]; onSelect?: 
       {upNext.length > 0 && (
         <section aria-label="Up next">
           <h2 className="heading mb-3 text-2xl">Up next</h2>
-          <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+          <div className={cn('grid grid-cols-1 gap-3 @xl:grid-cols-2', upNext.length > 2 && '@3xl:grid-cols-3')}>
             {upNext.map((m) => (
               <MatchCard key={m._id} match={m} matches={matches} onSelect={onSelect} />
             ))}

@@ -55,7 +55,13 @@ export function TournamentHeader() {
           </span>
         </Link>
         <LiveLinkButton onCourt />
-        <Button variant="court-ghost" size="icon" asChild className={cn(settingsActive && 'bg-white/20')}>
+        {/* Solid, so no court line shows through the icon. */}
+        <Button
+          variant="court-ghost"
+          size="icon"
+          asChild
+          className={cn('hover:bg-court-deep', settingsActive ? 'bg-court-deep' : 'bg-court')}
+        >
           <Link href={`/admin/${id}/settings`} aria-label="Settings" aria-current={settingsActive ? 'page' : undefined}>
             <Settings className="size-5" />
           </Link>

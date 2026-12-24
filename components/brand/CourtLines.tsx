@@ -15,7 +15,7 @@ const LINES: Record<Sport, ReactNode> = {
   volleyball: (
     <>
       <path d="M-4000 372H4000" />
-      <path d="M222-4000V372" />
+      <path d="M262-4000V372" />
       <path d="M352-4000V388M364-4000V388" />
       <path d="M340 388H376" strokeWidth={8} />
     </>
@@ -83,8 +83,8 @@ export function CourtLines({
       stroke="var(--court-line)"
       strokeWidth={6}
       className={cn(
-        // Bands on phones have no corner that text doesn't reach, so the lines start at `sm`.
-        'pointer-events-none absolute right-0 bottom-0 -z-10 size-72 overflow-visible max-sm:hidden lg:size-96',
+        // Smaller screens have no corner that text doesn't reach, so the lines start at `lg`.
+        'pointer-events-none absolute right-0 bottom-0 -z-10 size-72 overflow-visible max-lg:hidden xl:size-96',
         className,
       )}
     >

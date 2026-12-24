@@ -61,7 +61,7 @@ export function TeamTile({
           name={name}
           className={cn(
             'lg:@min-[14rem]:size-14 lg:@min-[14rem]:rounded-lg lg:@min-[14rem]:pt-1.5 lg:@min-[14rem]:text-lg',
-            blocked && !leading && 'opacity-45 grayscale',
+            blocked && !leading && 'grayscale',
           )}
         />
         <span className="line-clamp-2 min-w-0 flex-1 leading-tight font-semibold wrap-break-word lg:@min-[14rem]:pt-1 lg:@min-[14rem]:text-xl lg:@min-[14rem]:leading-tight">

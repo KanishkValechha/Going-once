@@ -161,7 +161,7 @@ export function CricketPad({
                 <PadKey
                   small
                   onClick={() => ball('W')}
-                  className="border-destructive/40 bg-destructive-tint text-destructive"
+                  className="border-destructive bg-destructive-tint text-destructive"
                 >
                   Wicket
                 </PadKey>

@@ -26,7 +26,7 @@ export default function TablePage() {
   return (
     <>
       {champion ? (
-        <Band className="flex flex-col gap-6">
+        <Band art="none" className="flex flex-col gap-6">
           <h1 className="display text-4xl sm:text-6xl">Table</h1>
           <ChampionBanner {...champion} />
         </Band>

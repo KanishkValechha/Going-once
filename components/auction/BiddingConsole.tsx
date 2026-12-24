@@ -8,10 +8,10 @@ import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
+import { figureFit, nameFit } from '@/helpers/fit';
 import { formatAmount } from '@/helpers/format';
 import { cn } from '@/lib/utils';
 import { CallTrack } from './CallTrack';
-import { figureFit } from './figureFit';
 import { Kbd } from './Kbd';
 import { NextBidControl } from './NextBidControl';
 import { TeamTile } from './TeamTile';
@@ -272,8 +272,10 @@ function DesktopLot({ player, currentBid, leader, call, onSellNow }: LotProps & 
     <section aria-label="Player on the block" className="hidden min-h-0 flex-1 flex-col lg:flex">
       <div className="flex items-center gap-5">
         <AvatarImage src={player.imageUrl} name={player.name} className="size-24 rounded-xl text-4xl" />
-        <div className="min-w-0">
-          <h2 className="display text-4xl break-words">{player.name}</h2>
+        <div className="@container min-w-0 flex-1">
+          <h2 style={nameFit(player.name)} className="display text-[min(2.25rem,var(--name-fit))]">
+            {player.name}
+          </h2>
           <p className="mt-2 text-lg text-white/85">{lotLine(player)}</p>
         </div>
       </div>

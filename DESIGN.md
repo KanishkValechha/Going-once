@@ -42,17 +42,20 @@ A match in play shows two names over two huge numbers, with the number in front 
 the side batting is marked "Batting", because the lower score isn't losing yet. Sets won and finished
 sets sit under the digits, each number on its own team's side and the winner's in bold. Two or three
 matches at once stand side by side with a rule between them, and each pair closes up around its own
-middle so scores from different matches never look like one.
+middle so scores from different matches never look like one. On a phone, several matches show sets won
+only, so more of the scores fit on the first screen.
 
 When a tournament ends, `<ChampionBanner>` puts the logo's 1 on a yellow tile beside the winner, and
-the knockout moves above the groups.
+the knockout moves above the groups. Names in `.display` never break inside a word: put them in an
+`@container` and cap the size with `nameFit()` from `helpers/fit.ts`. Bids use `figureFit()`.
 
 ## Projector
 
 The live page has a third size, `tv:`, from 1700px wide. While a match is on or a champion is known, the
 tournament name moves into the header and the result fills the band. Digits are 19rem tall for one
 match and 12rem for several. Everything below is 1.3 times its normal size, which fits a four-team
-table on the first screen. During an auction the squads scale up too, and SOLD, the price and the
+table on the first screen. A longer league splits into two halves side by side, because nobody can scroll
+a projector. During an auction the squads scale up too, and SOLD, the price and the
 buyer are the largest things in the room.
 
 ## Rules
@@ -102,8 +105,9 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
   that belong to a sport come from its entry in `SPORTS`.
 - `<SportProvider>` wraps a tournament and its live page. Inside it, `<CourtLines />` draws the right
   markings by itself. Outside it, you get sports-hall lines that belong to no single game.
-- `<CourtLines>` stays in a small box in the right-hand corner and never runs through text. Phones and
-  saved images don't get any, because text reaches every corner there.
+- `<CourtLines>` draws in the right-hand corner from `lg` up, and its long lines carry on to the far
+  edges. Keep text out of that corner. Anything that can't move, such as the settings icon or a team
+  name on the scoreboard, gets a solid blue background so the line stops around it.
 - `<CentreLines>` draws the middle of the court between two teams on a wide scoreboard.
 - There are three ways to score: `points`, `sets` and `innings`. The maths for them is in
   `convex/lib/scoring.ts` and runs on both the server and the phone.
