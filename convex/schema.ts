@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
+import { formConfigFields, storedAnswerValidator } from './lib/registration';
 
 // Going Once — offline sports-auction backend.
 // One tournament is `live` at a time; teams, players, the live auction state,
@@ -90,6 +91,48 @@ export default defineSchema({
   })
     .index('by_tournament_and_status', ['tournamentId', 'status'])
     .index('by_tournament_and_sortOrder', ['tournamentId', 'sortOrder']),
+
+  // The public sign-up form for a tournament (at most one each). The secret
+  // `token` gates the /register page and is separate from the viewer token, so
+  // sharing one link never gives away the other.
+  registrationForms: defineTable({
+    tournamentId: v.id('tournaments'),
+    token: v.string(),
+    // The organizer's on/off switch. `closesAt` and `maxPlayers` can also stop sign-ups.
+    isOpen: v.boolean(),
+    ...formConfigFields,
+    // Kept in step by lib/registrationStore so enforcing `maxPlayers` never
+    // means counting rows.
+    pendingCount: v.number(),
+    approvedCount: v.number(),
+  })
+    .index('by_tournament', ['tournamentId'])
+    .index('by_token', ['token']),
+
+  // Sign-ups from the public form. These stay out of `players` until an
+  // organizer approves them, because the auction draws from every available player.
+  registrations: defineTable({
+    tournamentId: v.id('tournaments'),
+    status: v.union(v.literal('pending'), v.literal('approved'), v.literal('rejected')),
+    name: v.string(),
+    phone: v.string(),
+    role: v.optional(v.string()),
+    photoStorageId: v.optional(v.id('_storage')),
+    answers: v.array(storedAnswerValidator),
+    // The fee at the time of sign-up, in rupees, and the player's claimed proof of it.
+    feeAmount: v.optional(v.number()),
+    utr: v.optional(v.string()),
+    screenshotStorageId: v.optional(v.id('_storage')),
+    // Set while approved: the auction player created from this sign-up.
+    playerId: v.optional(v.id('players')),
+    reviewedBy: v.optional(v.id('users')),
+    reviewedAt: v.optional(v.number()),
+  })
+    .index('by_tournament', ['tournamentId'])
+    .index('by_tournament_and_status', ['tournamentId', 'status'])
+    .index('by_tournament_and_phone', ['tournamentId', 'phone'])
+    .index('by_tournament_and_utr', ['tournamentId', 'utr'])
+    .index('by_playerId', ['playerId']),
 
   // HIGH-CHURN: the live auction state (one row per tournament). Split from
   // `tournaments` so a bid click only contends with this tiny row, never with

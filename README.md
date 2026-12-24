@@ -82,6 +82,9 @@ The first time an allowlisted email signs in via WorkOS, their Convex user is cr
 - `/admin/[tournamentId]/auction` — live auction control console
 - `/live?token=…` — public, view-only live screen (no login; gated by the tournament's
   viewer token, shareable from the tournament Settings tab)
+- `/register?token=…` — public player sign-up form (no login; gated by the form's own token,
+  shareable from the tournament's Registrations tab). Sign-ups join the auction pool only
+  after an organizer approves them.
 
 ## WorkOS AuthKit Setup
 

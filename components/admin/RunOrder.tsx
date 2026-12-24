@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 export type WorkspaceTab =
   | 'overview'
   | 'teams'
+  | 'registrations'
   | 'players'
   | 'captains'
   | 'auction'

@@ -39,3 +39,12 @@ export function initials(name: string): string {
       .toUpperCase() || '?'
   );
 }
+
+/** Format real money, as opposed to auction points, e.g. "₹1,500". */
+export function formatRupees(n: number): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+  }).format(n);
+}

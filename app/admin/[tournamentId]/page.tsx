@@ -6,6 +6,7 @@ import { useMutation, useQuery } from 'convex/react';
 import {
   ArrowLeft,
   ArrowRight,
+  ClipboardList,
   Crown,
   ExternalLink,
   LayoutDashboard,
@@ -28,6 +29,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TeamsManager } from '@/components/admin/TeamsManager';
 import { PlayersManager } from '@/components/admin/PlayersManager';
+import { RegistrationsManager } from '@/components/admin/RegistrationsManager';
 import { CaptainsManager } from '@/components/admin/CaptainsManager';
 import { TournamentMembers } from '@/components/admin/TournamentMembers';
 import { TournamentOverview } from '@/components/admin/TournamentOverview';
@@ -57,6 +59,7 @@ export default function TournamentHub({ params }: { params: Promise<{ tournament
   const id = tournamentId as Id<'tournaments'>;
   const tournament = useQuery(api.tournaments.get, { tournamentId: id });
   const progress = useQuery(api.tournaments.progress, { tournamentId: id });
+  const registrationForm = useQuery(api.registrationForms.get, { tournamentId: id });
   const setLive = useMutation(api.tournaments.setLive);
   const pause = useMutation(api.tournaments.pause);
   const [tab, setTab] = useState<WorkspaceTab>('overview');
@@ -156,6 +159,14 @@ export default function TournamentHub({ params }: { params: Promise<{ tournament
           <TabsTrigger value="teams">
             <Shield className="size-4" /> Teams
           </TabsTrigger>
+          <TabsTrigger value="registrations">
+            <ClipboardList className="size-4" /> Registrations
+            {!!registrationForm?.pendingCount && (
+              <span className="mono rounded-full bg-foreground px-1.5 text-[11px] font-extrabold text-background">
+                {registrationForm.pendingCount}
+              </span>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="players">
             <Users2 className="size-4" /> Players
           </TabsTrigger>
@@ -187,6 +198,10 @@ export default function TournamentHub({ params }: { params: Promise<{ tournament
         </TabsContent>
         <TabsContent value="teams">
           <TeamsManager tournamentId={id} />
+        </TabsContent>
+        {/* Stays mounted so switching tabs doesn't throw away unsaved form edits. */}
+        <TabsContent value="registrations" forceMount className="data-[state=inactive]:hidden">
+          <RegistrationsManager tournamentId={id} />
         </TabsContent>
         <TabsContent value="players">
           <PlayersManager tournamentId={id} />
