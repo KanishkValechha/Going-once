@@ -227,7 +227,7 @@ function ScorePanel({
   const scoreSize = digits >= 4 ? 'text-5xl' : digits === 3 ? 'text-6xl' : 'text-7xl';
 
   return (
-    <section aria-label={name} className="flex min-w-0 flex-col items-center gap-2 rounded-xl bg-background p-2.5">
+    <section aria-label={name} className="flex min-w-0 flex-col items-center gap-2 rounded-xl bg-surface-2 p-2.5">
       <TeamBib id={teamId} name={name} />
       <h3 className="flex min-h-[2.6em] w-full items-center justify-center text-center leading-[1.3] font-semibold">
         <span className="line-clamp-2 min-w-0 wrap-anywhere">{name}</span>
@@ -237,7 +237,7 @@ function ScorePanel({
           type="button"
           onClick={() => setDraft(String(score))}
           aria-label={`${name} score ${score}. Type a score`}
-          className={cn('figure flex h-20 w-full items-center justify-center rounded-lg hover:bg-surface-2', scoreSize)}
+          className={cn('figure flex h-20 w-full items-center justify-center rounded-lg hover:bg-surface', scoreSize)}
         >
           <span
             key={score}

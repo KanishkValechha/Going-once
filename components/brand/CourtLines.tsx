@@ -64,7 +64,7 @@ const LINES: Record<Sport, Record<Variant, ReactNode>> = {
       <>
         <path d="M280-4000V4000" />
         <circle cx="280" cy="200" r="92" />
-        <circle cx="280" cy="200" r="5" fill="#fff" />
+        <circle cx="280" cy="200" r="5" fill="var(--court-line)" />
       </>
     ),
   },
@@ -125,7 +125,7 @@ const LINES: Record<Sport, Record<Variant, ReactNode>> = {
   },
 };
 
-/** White floor markings behind a `.court` panel, drawn for the sport being played. */
+/** Floor markings, in a slightly lighter blue, behind a `.court` panel, drawn for the sport being played. */
 export function CourtLines({
   variant = 'corner',
   sport,
@@ -143,9 +143,9 @@ export function CourtLines({
       viewBox="0 0 400 400"
       preserveAspectRatio="xMaxYMax meet"
       fill="none"
-      stroke="#fff"
-      strokeWidth={4}
-      className={cn('pointer-events-none absolute inset-0 -z-10 size-full opacity-[0.16]', className)}
+      stroke="var(--court-line)"
+      strokeWidth={6}
+      className={cn('pointer-events-none absolute inset-0 -z-10 size-full', className)}
     >
       {LINES[sport ?? current][variant]}
     </svg>

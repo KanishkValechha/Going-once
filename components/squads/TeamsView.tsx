@@ -10,7 +10,6 @@ import { PhotoField, type PickedPhoto } from '@/components/squads/PhotoField';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm';
 import {
   Dialog,
@@ -49,13 +48,13 @@ export function TeamsView({ players }: { players: PlayerWithImage[] }) {
       {teams.length === 0 ? (
         <EmptyState icon={Shirt} title="No teams yet" body="Type a name above and press Add. You need at least two." />
       ) : (
-        <Card className="divide-y divide-border overflow-hidden">
+        <div className="ruled">
           {teams.map((t) => (
             <button
               key={t._id}
               type="button"
               onClick={() => setOpenId(t._id)}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors -outline-offset-3 hover:bg-background sm:gap-4 sm:px-5"
+              className="flex w-full items-center gap-3 ruled-row min-h-18 py-3 text-left transition-colors -outline-offset-3 hover:bg-court-tint sm:gap-4"
             >
               <TeamBib id={t._id} name={t.name} />
               <span className="min-w-0 flex-1">
@@ -73,7 +72,7 @@ export function TeamsView({ players }: { players: PlayerWithImage[] }) {
               <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
             </button>
           ))}
-        </Card>
+        </div>
       )}
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpenId(null)}>
         <DialogContent>

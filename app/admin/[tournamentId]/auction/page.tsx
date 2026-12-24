@@ -26,7 +26,7 @@ export default function AuctionConsolePage() {
           Off air: spectators can’t see this yet. Tap “Off air” above to open the live link.
         </p>
       )}
-      <main className="mx-auto flex w-full max-w-[110rem] flex-1 flex-col lg:min-h-0">
+      <main className="flex w-full flex-1 flex-col lg:min-h-0">
         {bidding ? (
           <BiddingConsole tournamentId={id} state={state} player={activePlayer} />
         ) : phase === 'result' && activePlayer ? (

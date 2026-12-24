@@ -10,6 +10,7 @@ import { ChampionBanner } from '@/components/matches/ChampionBanner';
 import { SaveImageButton } from '@/components/matches/ExportSheet';
 import { useScorePad } from '@/components/matches/ScorePad';
 import { Standings } from '@/components/matches/StandingsTable';
+import { Band, PageBody } from '@/components/shell/Band';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -21,40 +22,48 @@ export default function TablePage() {
   const data = useQuery(api.bracket.view, { tournamentId: id });
 
   if (data === undefined) return <Spinner label="Loading the table" />;
+  const champion = data ? findChampion(data) : null;
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="display text-4xl sm:text-5xl">Table</h1>
-      {data ? (
-        <Results data={data} />
-      ) : (
-        <EmptyState
-          icon={ListOrdered}
-          title="No table yet"
-          body="Draw the matches and the table fills in as results arrive."
-          action={
-            <Button asChild>
-              <Link href={`/admin/${id}/matches`}>Draw matches</Link>
-            </Button>
-          }
-        />
-      )}
-      {(data || progress.soldCount > 0) && <Downloads data={data} />}
-    </div>
+    <>
+      <Band>
+        <h1 className="display text-4xl sm:text-6xl">Table</h1>
+        {champion && (
+          <div className="mt-6">
+            <ChampionBanner {...champion} />
+          </div>
+        )}
+      </Band>
+      <PageBody className="flex flex-col gap-8">
+        {data ? (
+          <Results data={data} />
+        ) : (
+          <EmptyState
+            icon={ListOrdered}
+            title="No table yet"
+            body="Draw the matches and the table fills in as results arrive."
+            action={
+              <Button asChild>
+                <Link href={`/admin/${id}/matches`}>Draw matches</Link>
+              </Button>
+            }
+          />
+        )}
+        {(data || progress.soldCount > 0) && <Downloads data={data} />}
+      </PageBody>
+    </>
   );
 }
 
 function Results({ data }: { data: BracketView }) {
   const { openMatch, pad } = useScorePad(data);
-  const champion = findChampion(data);
   const hasBracket = data.matches.some((m) => m.stage === 'knockout');
   return (
     <>
-      {champion && <ChampionBanner {...champion} />}
       {hasBracket && data.standings.length === 0 && <BracketTree matches={data.matches} onSelect={openMatch} />}
       <Standings data={data} />
       {hasBracket && data.standings.length > 0 && (
         <section aria-label="Knockout">
-          <h2 className="heading mb-4 text-xl">Knockout</h2>
+          <h2 className="heading mb-4 text-2xl">Knockout</h2>
           <BracketTree matches={data.matches} onSelect={openMatch} />
         </section>
       )}
@@ -69,8 +78,11 @@ function Downloads({ data }: { data: BracketView | null }) {
   return (
     <section aria-label="Save and share" className="flex flex-wrap gap-2 border-t border-border pt-6">
       {data && (
-        <SaveImageButton title={tournament.name} filename={`${tournament.name} table`}>
-          {champion && <ChampionBanner {...champion} />}
+        <SaveImageButton
+          title={tournament.name}
+          filename={`${tournament.name} table`}
+          top={champion && <ChampionBanner {...champion} />}
+        >
           <Standings data={data} onSheet />
           <BracketTree matches={data.matches} onSheet />
         </SaveImageButton>

@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-import { CourtLines } from '@/components/brand/CourtLines';
-import { Logo } from '@/components/brand/Logo';
+import { Logo, Watermark } from '@/components/brand/Logo';
 import { AccountActions, HeaderAction } from '@/components/landing/AccountActions';
 import { DemoLot } from '@/components/landing/DemoLot';
-import { AuctionDemo, ScoreDemo, TableDemo } from '@/components/landing/StageDemos';
+import { AuctionDemo, LivePhone, ScoreDemo, TableDemo } from '@/components/landing/StageDemos';
 import { SportIcon } from '@/components/sport/SportIcon';
 import { SPORTS, SPORT_ORDER } from '@/convex/lib/sports';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
@@ -17,15 +16,15 @@ export default function Home() {
   return (
     <TeamsProvider teams={SAMPLE_TEAMS}>
       <section className="court">
-        <CourtLines className="max-xl:hidden" />
+        <Watermark className="max-lg:top-auto max-lg:-right-[45%] max-lg:-bottom-10 max-lg:h-[36rem] max-lg:translate-y-0" />
         <div className="mx-auto max-w-6xl px-4 pt-[env(safe-area-inset-top)] pb-10 sm:px-6 lg:pb-20">
-          <header className="flex h-20 items-center justify-between">
-            <Logo markClassName="text-ball" />
+          <header className="flex h-24 items-center justify-between">
+            <Logo className="h-11 sm:h-14" />
             <HeaderAction />
           </header>
           <div className="grid items-center gap-10 pt-6 lg:grid-cols-[1.08fr_1fr] lg:gap-14 lg:pt-12">
             <div>
-              <h1 className="display text-[clamp(2.6rem,11.5vw,4.75rem)]">From first bid to final table.</h1>
+              <h1 className="display text-[clamp(2.75rem,12.5vw,5.25rem)]">From first bid to final table.</h1>
               <p className="mt-5 max-w-md text-lg text-white/90 sm:text-xl">
                 Auction players to teams, score the matches from your phone, and let everyone follow on one link.
               </p>
@@ -48,7 +47,7 @@ export default function Home() {
       <main className="mx-auto max-w-6xl px-4 sm:px-6">
         <Stage
           title="The auction"
-          body="Paddle goes up, you tap the team. The next bid is worked out for you, and a team that can’t afford it is locked out, with enough held back to fill its squad."
+          body="A hand goes up, you tap the team. The next bid is worked out for you, and a team that can’t afford it is locked out, with enough held back to fill its squad."
           hint="Tap a team to place a bid."
         >
           <AuctionDemo />
@@ -69,18 +68,22 @@ export default function Home() {
       </main>
 
       <section className="court mt-6">
-        <CourtLines className="max-sm:hidden" />
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-14 sm:px-6 lg:py-20">
-          <h2 className="display max-w-xl text-4xl sm:text-5xl">One link for everyone watching</h2>
-          <p className="max-w-lg text-lg text-white/90">
-            Put the QR code on the wall or drop the link in your group. It shows the auction, then the scores, then the
-            table, on a phone or a projector. Nobody needs an account to watch.
-          </p>
-          <AccountActions />
+        <div className="mx-auto grid max-w-6xl gap-12 px-4 pt-14 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pt-20">
+          <div className="flex flex-col gap-6 lg:pb-20">
+            <h2 className="display max-w-xl text-4xl sm:text-6xl">One link for everyone watching</h2>
+            <p className="max-w-lg text-lg text-white/90 sm:text-xl">
+              Put the QR code on the wall or drop the link in your group. It shows the auction, then the scores, then
+              the table, on a phone or a projector. Nobody needs an account to watch.
+            </p>
+            <AccountActions />
+          </div>
+          <LivePhone />
         </div>
       </section>
-      <footer className="mx-auto flex max-w-6xl items-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6">
-        <Logo size="sm" inline />
+      <footer className="bg-ink pb-[env(safe-area-inset-bottom)] text-white">
+        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+          <Logo className="h-12" />
+        </div>
       </footer>
     </TeamsProvider>
   );
@@ -90,7 +93,7 @@ function Stage({ title, body, hint, children }: { title: string; body: string; h
   return (
     <section className="grid items-center gap-6 border-border py-12 not-last:border-b max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_1.15fr] lg:gap-16 lg:py-20">
       <div>
-        <h2 className="display text-3xl sm:text-4xl">{title}</h2>
+        <h2 className="display text-4xl sm:text-5xl">{title}</h2>
         <p className="mt-3 max-w-md text-lg text-muted-foreground">{body}</p>
         {hint && <p className="mt-3 font-semibold text-court">{hint}</p>}
       </div>

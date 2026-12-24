@@ -8,8 +8,10 @@ import { BracketTree } from '@/components/matches/BracketTree';
 import { DrawMatches } from '@/components/matches/DrawMatches';
 import { SaveImageButton } from '@/components/matches/ExportSheet';
 import { FixtureSheet } from '@/components/matches/FixtureSheet';
+import { MatchBand } from '@/components/matches/LiveScore';
 import { MatchList } from '@/components/matches/MatchList';
 import { useScorePad } from '@/components/matches/ScorePad';
+import { Band, PageBody } from '@/components/shell/Band';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
@@ -23,17 +25,18 @@ export default function MatchesPage() {
   const data = useQuery(api.bracket.view, { tournamentId: id });
 
   if (data === undefined) return <Spinner label="Loading matches" />;
+  return data ? <MatchDay data={data} /> : <NotDrawn />;
+}
+
+function NotDrawn() {
   return (
     <>
-      <div className="mb-6">
-        <h1 className="display text-4xl sm:text-5xl">Matches</h1>
-        {data && (
-          <p className="mt-2 text-muted-foreground">
-            {FORMAT_LABEL[data.bracket.format]}. <Progress data={data} />
-          </p>
-        )}
-      </div>
-      {data ? <MatchDay data={data} /> : <DrawMatches />}
+      <Band>
+        <h1 className="display text-4xl sm:text-6xl">Matches</h1>
+      </Band>
+      <PageBody>
+        <DrawMatches />
+      </PageBody>
     </>
   );
 }
@@ -53,17 +56,29 @@ function MatchDay({ data }: { data: BracketView }) {
   const { openMatch, pad } = useScorePad(data);
   const hasBracket = data.matches.some((m) => m.stage === 'knockout');
   return (
-    <div className="flex flex-col gap-10">
-      <MatchList matches={data.matches} onSelect={openMatch} />
-      {hasBracket && (
-        <section aria-label="Knockout bracket">
-          <h2 className="heading mb-4 text-xl">Knockout bracket</h2>
-          <BracketTree matches={data.matches} onSelect={openMatch} />
-        </section>
-      )}
-      <ManageMatches data={data} />
+    <>
+      <MatchBand
+        title="Matches"
+        detail={
+          <>
+            {FORMAT_LABEL[data.bracket.format]}. <Progress data={data} />
+          </>
+        }
+        matches={data.matches}
+        onSelect={openMatch}
+      />
+      <PageBody className="flex flex-col gap-10">
+        <MatchList matches={data.matches} onSelect={openMatch} />
+        {hasBracket && (
+          <section aria-label="Knockout bracket">
+            <h2 className="heading mb-4 text-2xl">Knockout bracket</h2>
+            <BracketTree matches={data.matches} onSelect={openMatch} />
+          </section>
+        )}
+        <ManageMatches data={data} />
+      </PageBody>
       {pad}
-    </div>
+    </>
   );
 }
 

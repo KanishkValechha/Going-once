@@ -8,13 +8,15 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        neutral: 'bg-surface-2 text-muted-foreground',
-        accent: 'bg-ball text-ink',
-        court: 'bg-court-tint text-court',
-        positive: 'bg-positive-tint text-positive',
-        destructive: 'bg-destructive-tint text-destructive',
-        warning: 'bg-warning-tint text-warning',
-        live: 'bg-live text-white',
+        'neutral': 'bg-surface-2 text-muted-foreground',
+        'accent': 'bg-ball text-ink',
+        'court': 'bg-court-tint text-court',
+        'positive': 'bg-positive-tint text-positive',
+        'destructive': 'bg-destructive-tint text-destructive',
+        'warning': 'bg-warning-tint text-warning',
+        'live': 'bg-live text-white',
+        /** Red on blue is hard to read, so on a court panel the badge flips to white. */
+        'live-court': 'bg-white text-live',
       },
     },
     defaultVariants: {
@@ -28,10 +30,18 @@ function Badge({ className, variant, ...props }: React.ComponentProps<'span'> & 
 }
 
 /** Red "Live" pill with a blinking dot. Only for something happening right now. */
-function LiveBadge({ children = 'Live', className }: { children?: React.ReactNode; className?: string }) {
+function LiveBadge({
+  children = 'Live',
+  onCourt = false,
+  className,
+}: {
+  children?: React.ReactNode;
+  onCourt?: boolean;
+  className?: string;
+}) {
   return (
-    <Badge variant="live" className={className}>
-      <span className="size-1.5 animate-blink rounded-full bg-white" aria-hidden />
+    <Badge variant={onCourt ? 'live-court' : 'live'} className={className}>
+      <span className={cn('size-1.5 animate-blink rounded-full', onCourt ? 'bg-live' : 'bg-white')} aria-hidden />
       {children}
     </Badge>
   );

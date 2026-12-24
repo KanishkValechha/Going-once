@@ -2,8 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { Authenticated, AuthLoading, Unauthenticated } from 'convex/react';
-import { CourtLines } from '@/components/brand/CourtLines';
-import { Logo } from '@/components/brand/Logo';
+import { Logo, Watermark } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -11,8 +10,8 @@ import { Spinner } from '@/components/ui/spinner';
 export function GateScreen({ title, body, action }: { title: string; body: ReactNode; action?: ReactNode }) {
   return (
     <div className="court flex min-h-dvh flex-col p-6 sm:p-10">
-      <CourtLines variant="centre" />
-      <Logo markClassName="text-ball" />
+      <Watermark className="max-sm:top-[38%] max-sm:-right-[45%] max-sm:h-[36rem]" />
+      <Logo className="h-12 self-start" />
       <div className="mt-auto flex max-w-md flex-col items-start gap-4 sm:my-auto">
         <h1 className="display text-4xl sm:text-5xl">{title}</h1>
         <p className="text-lg text-white/85">{body}</p>

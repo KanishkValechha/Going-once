@@ -7,7 +7,7 @@ import { CallTrack } from '@/components/auction/CallTrack';
 import { figureFit } from '@/components/auction/figureFit';
 import { ResultStamp } from '@/components/auction/ResultStamp';
 import { CourtLines } from '@/components/brand/CourtLines';
-import { LogoMark } from '@/components/brand/Logo';
+import { Watermark } from '@/components/brand/Logo';
 import { LiveSquads } from '@/components/live/LiveSquads';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
@@ -26,16 +26,16 @@ export function LiveAuction({ token }: { token: string }) {
   if (ticker === undefined) return <Spinner label="Joining the auction" />;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]">
+    <main className="grid flex-1 max-lg:content-start lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]">
       <Stage ticker={ticker} />
-      <section>
-        <h2 className="heading mb-3 text-xl">Squads</h2>
+      <section className="px-4 py-6 sm:px-6 lg:px-8">
+        <h2 className="heading mb-3 text-2xl">Squads</h2>
         <LiveSquads token={token} stage />
       </section>
       <p className="sr-only" aria-live="polite">
         {announce(ticker)}
       </p>
-    </div>
+    </main>
   );
 }
 
@@ -52,14 +52,13 @@ function announce(t: Ticker): string {
   return `${t.leadingTeam.name} lead at ${formatAmount(t.currentBid)}.${call}`;
 }
 
-const STAGE = 'court flex flex-col rounded-xl p-5 sm:p-8 lg:min-h-[calc(100dvh-9rem)] lg:p-10';
+const STAGE = 'court flex flex-col px-4 pt-4 pb-6 sm:px-6 sm:pb-8 lg:pt-6 lg:pb-10';
 
 function Stage({ ticker }: { ticker: Ticker }) {
   if (ticker.phase === 'idle' || ticker.phase === 'invalid') {
     return (
       <section className={`${STAGE} min-h-80 items-center justify-center gap-5 text-center`}>
-        <CourtLines variant="centre" />
-        <LogoMark className="h-24 text-ball lg:h-40" />
+        <Watermark />
         <h2 className="display text-4xl lg:text-7xl">Next player soon</h2>
         <p className="max-w-md text-lg text-white/85 lg:max-w-2xl lg:text-2xl">
           Bids show up here the moment they’re called.
@@ -91,7 +90,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
         />
         {ticker.sold && (
           <div className="flex flex-col items-center gap-3 lg:gap-5">
-            <p className="figure text-6xl text-ball lg:text-8xl">{formatAmount(ticker.soldPrice)}</p>
+            <p className="figure text-7xl font-black! text-ball lg:text-9xl">{formatAmount(ticker.soldPrice)}</p>
             <p className="flex items-center gap-3 lg:gap-4">
               <TeamBib name={ticker.soldTeam?.name} size="lg" />
               <span className="heading text-left text-2xl lg:text-4xl">{ticker.soldTeam?.name}</span>
@@ -127,8 +126,8 @@ function Stage({ ticker }: { ticker: Ticker }) {
           key={ticker.currentBid ?? 'none'}
           style={figureFit(amount)}
           className={cn(
-            'figure animate-bid-pop text-[calc(clamp(6rem,33vw,9rem)*var(--fit))] lg:text-[calc(clamp(10rem,min(17vw,30dvh),20rem)*var(--fit))]',
-            ticker.currentBid === null ? 'text-white/50' : 'text-ball',
+            'figure animate-bid-pop font-black! text-[calc(clamp(6rem,33vw,9rem)*var(--fit))] lg:text-[calc(clamp(10rem,min(17vw,30dvh),20rem)*var(--fit))]',
+            ticker.currentBid !== null && 'text-ball',
           )}
         >
           {amount}

@@ -36,9 +36,9 @@ export function TournamentHeader() {
   const settingsActive = usePathname().endsWith('/settings');
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-2 sm:px-6">
-        <Button variant="ghost" size="icon" asChild className="sm:-ml-3">
+    <header className="court sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-2 sm:pr-3 sm:pl-6">
+        <Button variant="court-ghost" size="icon" asChild className="sm:-ml-3">
           <Link href="/admin" aria-label="All tournaments">
             <ArrowLeft className="size-5" />
           </Link>
@@ -49,8 +49,8 @@ export function TournamentHeader() {
             {tournament.name}
           </span>
         </Link>
-        <LiveLinkButton />
-        <Button variant="ghost" size="icon" asChild className={cn(settingsActive && 'bg-court-tint text-court')}>
+        <LiveLinkButton onCourt />
+        <Button variant="court-ghost" size="icon" asChild className={cn(settingsActive && 'bg-white/20')}>
           <Link href={`/admin/${id}/settings`} aria-label="Settings" aria-current={settingsActive ? 'page' : undefined}>
             <Settings className="size-5" />
           </Link>
@@ -64,12 +64,12 @@ export function TournamentHeader() {
             aria-current={p.active ? 'page' : undefined}
             className={cn(
               'flex h-12 items-center gap-2 border-b-[3px] px-3 font-semibold transition-colors',
-              p.active ? 'border-court text-court' : 'border-transparent text-muted-foreground hover:text-foreground',
+              p.active ? 'border-white' : 'border-transparent text-white/85 hover:text-white',
             )}
           >
             <p.icon className="size-[1.15em]" aria-hidden />
             {p.label}
-            {p.live && <LiveDot />}
+            {p.live && <LiveDot className="ring-2 ring-white" />}
           </Link>
         ))}
       </nav>

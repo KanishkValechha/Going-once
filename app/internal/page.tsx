@@ -7,9 +7,9 @@ import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { UserRole } from '@/types';
+import { Band, PageBody } from '@/components/shell/Band';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -22,24 +22,26 @@ export default function PeoplePage() {
   const me = useQuery(api.users.currentUser);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <div>
-        <h1 className="display text-3xl sm:text-4xl">People</h1>
-        <p className="mt-2 text-muted-foreground">
+    <>
+      <Band art="mark">
+        <h1 className="display text-4xl sm:text-6xl">People</h1>
+        <p className="mt-3 max-w-lg text-lg text-white/90">
           Members see the tournaments they’re added to. Admins see every tournament and this page.
         </p>
-      </div>
-      <InvitePerson />
-      {users === undefined ? (
-        <Spinner label="Loading people" />
-      ) : (
-        <Card className="divide-y divide-border">
-          {users.map((u) => (
-            <PersonRow key={u._id} user={u} isSelf={me?._id === u._id} />
-          ))}
-        </Card>
-      )}
-    </div>
+      </Band>
+      <PageBody className="flex flex-col gap-8">
+        <InvitePerson />
+        {users === undefined ? (
+          <Spinner label="Loading people" />
+        ) : (
+          <div className="ruled max-w-4xl">
+            {users.map((u) => (
+              <PersonRow key={u._id} user={u} isSelf={me?._id === u._id} />
+            ))}
+          </div>
+        )}
+      </PageBody>
+    </>
   );
 }
 
@@ -90,30 +92,28 @@ function InvitePerson() {
   }
 
   return (
-    <Card className="p-4 sm:p-5">
-      <form
-        onSubmit={(e) => void submit(e)}
-        className="grid grid-cols-[1fr_auto] items-end gap-3 sm:grid-cols-[1fr_9rem_auto]"
-      >
-        <Field label="Add someone by email" htmlFor="invite-email" className="col-span-2 sm:col-span-1">
-          <Input
-            id="invite-email"
-            type="email"
-            required
-            autoComplete="off"
-            placeholder="name@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </Field>
-        <Field label="Role" htmlFor="invite-role">
-          <RoleSelect id="invite-role" value={role} onChange={setRole} />
-        </Field>
-        <Button type="submit" disabled={busy || !email.trim()}>
-          {busy ? 'Adding…' : 'Add person'}
-        </Button>
-      </form>
-    </Card>
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="grid max-w-4xl grid-cols-[1fr_auto] items-end gap-3 sm:grid-cols-[1fr_9rem_auto]"
+    >
+      <Field label="Add someone by email" htmlFor="invite-email" className="col-span-2 sm:col-span-1">
+        <Input
+          id="invite-email"
+          type="email"
+          required
+          autoComplete="off"
+          placeholder="name@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </Field>
+      <Field label="Role" htmlFor="invite-role">
+        <RoleSelect id="invite-role" value={role} onChange={setRole} />
+      </Field>
+      <Button type="submit" disabled={busy || !email.trim()}>
+        {busy ? 'Adding…' : 'Add person'}
+      </Button>
+    </form>
   );
 }
 
@@ -136,7 +136,7 @@ function PersonRow({ user, isSelf }: { user: User; isSelf: boolean }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 ruled-row py-3 sm:flex-nowrap">
       <div className="min-w-0 flex-1 basis-full sm:basis-auto">
         <p className="flex items-center gap-2">
           <span className="truncate font-semibold">{who}</span>

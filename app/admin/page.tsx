@@ -2,7 +2,8 @@
 
 import { useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
-import { AppHeader, PageMain } from '@/components/shell/AppHeader';
+import { AppHeader } from '@/components/shell/AppHeader';
+import { Band, PageBody } from '@/components/shell/Band';
 import { CreateTournament } from '@/components/tournaments/CreateTournament';
 import { TournamentCard } from '@/components/tournaments/TournamentCard';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -12,18 +13,20 @@ import { isFinished } from '@/helpers/tournament';
 export default function Dashboard() {
   const tournaments = useQuery(api.tournaments.dashboard);
   // Unfinished first; the query already returns newest first within each.
-  const active = tournaments?.filter((t) => !isFinished(t)) ?? [];
+  // Whatever is happening now comes first, then what is on air, then the rest.
+  const heat = (t: { liveMatchCount: number; status: string }) =>
+    t.liveMatchCount > 0 ? 2 : t.status === 'live' ? 1 : 0;
+  const active = tournaments?.filter((t) => !isFinished(t)).sort((a, b) => heat(b) - heat(a)) ?? [];
   const finished = tournaments?.filter((t) => isFinished(t)) ?? [];
 
   return (
     <>
       <AppHeader />
-      <PageMain>
-        <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="display text-3xl sm:text-4xl">Your tournaments</h1>
-          {!!tournaments?.length && <CreateTournament />}
-        </div>
-
+      <Band art="mark" className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <h1 className="display text-4xl sm:text-6xl">Your tournaments</h1>
+        {!!tournaments?.length && <CreateTournament />}
+      </Band>
+      <PageBody className="pb-16">
         {tournaments === undefined ? (
           <Spinner label="Loading tournaments" />
         ) : tournaments.length === 0 ? (
@@ -38,13 +41,13 @@ export default function Dashboard() {
             {active.length > 0 && <Grid tournaments={active} />}
             {finished.length > 0 && (
               <section>
-                <p className="mb-3 text-lg font-semibold text-muted-foreground">Finished</p>
+                <h2 className="heading mb-4 text-2xl">Finished</h2>
                 <Grid tournaments={finished} />
               </section>
             )}
           </div>
         )}
-      </PageMain>
+      </PageBody>
     </>
   );
 }

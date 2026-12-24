@@ -2,11 +2,10 @@
 
 import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { CourtLines } from '@/components/brand/CourtLines';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
 import { useSport } from '@/components/sport/SportProvider';
-import { matchLabel, scoreNote, sideName, sideOnTop, sideScore, type Match, type Side } from '@/helpers/matches';
+import { matchLabel, scoreNote, sideName, sideScore, type Match, type Side } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
 export type SelectMatch = (match: Match) => void;
@@ -39,65 +38,6 @@ export function describe(match: Match, matches: Match[]): string {
   const b = sideName(match, 'B', matches);
   const hasScore = match.isLive || match.status === 'done';
   return hasScore ? `${a} ${sideScore(match, 'A').main}, ${b} ${sideScore(match, 'B').main}` : `${a} against ${b}`;
-}
-
-/** A match being played right now: the biggest thing on the screen. */
-export function LiveMatchCard({
-  match,
-  matches,
-  onSelect,
-}: {
-  match: Match;
-  matches: Match[];
-  onSelect?: SelectMatch;
-}) {
-  const note = scoreNote(match, matches, useSport());
-  return (
-    <Tappable
-      match={match}
-      label={`Update score: ${describe(match, matches)}`}
-      onSelect={onSelect}
-      className="court flex w-full flex-col rounded-xl p-4 sm:p-5"
-    >
-      <CourtLines variant="centre" />
-      <span className="mb-3 flex items-center justify-between gap-3">
-        <span className="font-semibold text-white/85">{matchLabel(match, matches)}</span>
-        <LiveBadge />
-      </span>
-      <LiveSide match={match} side="A" matches={matches} />
-      <span aria-hidden className="my-2.5 block h-px bg-white/25" />
-      <LiveSide match={match} side="B" matches={matches} />
-      {note && <span className="mt-3 block font-semibold text-white/90 tabular-nums">{note}</span>}
-      {onSelect && (
-        <span className="mt-4 flex h-12 items-center justify-center rounded-lg bg-ball text-lg font-semibold text-ink">
-          Update score
-        </span>
-      )}
-    </Tappable>
-  );
-}
-
-function LiveSide({ match, side, matches }: { match: Match; side: Side; matches: Match[] }) {
-  const score = sideScore(match, side);
-  const name = sideName(match, side, matches);
-  return (
-    <span className="flex items-center gap-3">
-      <TeamBib id={side === 'A' ? match.teamAId : match.teamBId} name={name} />
-      <span className="heading line-clamp-2 min-w-0 flex-1 text-lg wrap-anywhere sm:text-xl">{name}</span>
-      <span className="text-right">
-        <span
-          key={score.main}
-          className={cn(
-            'figure block animate-bid-pop text-5xl sm:text-6xl',
-            sideOnTop(match) === side ? 'text-ball' : 'text-white',
-          )}
-        >
-          {score.main}
-        </span>
-        {score.note && <span className="mt-1 block text-[0.9375rem] text-white/85 tabular-nums">{score.note}</span>}
-      </span>
-    </span>
-  );
 }
 
 /** Fixture or result, with the teams stacked so long names always fit. */

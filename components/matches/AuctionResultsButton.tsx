@@ -22,7 +22,7 @@ export function AuctionResultsButton({ tournamentId }: { tournamentId: Id<'tourn
         convex.query(api.exports.auctionSummary, { tournamentId }),
         import('@/helpers/exportPdf'),
       ]);
-      downloadAuctionPdf(summary);
+      await downloadAuctionPdf(summary);
     }, 'Could not make the PDF. Try again.');
     setBusy(false);
     if (ok) toast.success('PDF saved');

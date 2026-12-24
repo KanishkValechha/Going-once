@@ -19,8 +19,10 @@ const buttonVariants = cva(
         'destructive': 'bg-destructive text-white hover:bg-destructive/90',
         'destructive-quiet': 'text-destructive hover:bg-destructive-tint',
         'ghost': 'text-muted-foreground hover:bg-surface-2 hover:text-foreground',
-        /** For use on blue court panels. */
-        'on-court': 'bg-white/14 text-white hover:bg-white/24',
+        /** Outlined, for blue court panels. */
+        'on-court': 'border-2 border-white text-white hover:bg-white/16',
+        /** Quiet, for the blue header. */
+        'court-ghost': 'text-white hover:bg-white/16',
         'link': 'h-auto! px-0! text-court underline-offset-4 hover:underline',
       },
       size: {

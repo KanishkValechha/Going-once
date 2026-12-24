@@ -39,23 +39,23 @@ export function ConsoleHeader({ state }: { state: ConsoleState }) {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-14 max-w-[110rem] items-center gap-1 px-2 lg:h-16 lg:px-6">
-        <Button variant="ghost" size="icon" asChild className="lg:-ml-3">
+    <header className="court sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
+      <div className="flex h-14 items-center gap-1 px-2 lg:h-16 lg:px-6">
+        <Button variant="court-ghost" size="icon" asChild className="lg:-ml-3">
           <Link href={`/admin/${id}`} aria-label={`Back to ${tournament.name}`}>
             <ArrowLeft className="size-5" />
           </Link>
         </Button>
         <div className="flex min-w-0 flex-1 items-baseline gap-3">
           <h1 className="heading text-lg lg:text-xl">Auction</h1>
-          <span className="hidden truncate text-muted-foreground lg:inline">{tournament.name}</span>
+          <span className="hidden truncate text-white/85 lg:inline">{tournament.name}</span>
         </div>
         <ProgressText state={state} className="mr-3 hidden lg:block" />
-        <Button variant="ghost" onClick={() => setSquadsOpen(true)} className="max-sm:size-11 max-sm:px-0">
+        <Button variant="court-ghost" onClick={() => setSquadsOpen(true)} className="max-sm:size-11 max-sm:px-0">
           <Shirt className="max-sm:size-5" /> <span className="max-sm:sr-only">Squads</span>
         </Button>
-        <LiveLinkButton />
-        <Button variant="ghost" size="icon" aria-label="More" onClick={() => setMoreOpen(true)}>
+        <LiveLinkButton onCourt />
+        <Button variant="court-ghost" size="icon" aria-label="More" onClick={() => setMoreOpen(true)}>
           <Ellipsis className="size-5" />
         </Button>
       </div>
@@ -116,7 +116,7 @@ export function ProgressText({ state, className }: { state: ConsoleState; classN
       <span className="font-semibold tabular-nums">
         {rostersComplete ? 'Every squad is full' : `${teamsFull} of ${teamCount} squads full`}
       </span>
-      <span className="text-muted-foreground tabular-nums">, {availablePlayers} left in the pool</span>
+      <span className="tabular-nums opacity-85">, {availablePlayers} left in the pool</span>
     </p>
   );
 }

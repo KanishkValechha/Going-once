@@ -116,7 +116,7 @@ export function DemoLot({ className }: { className?: string }) {
       ref={ref}
       role="img"
       aria-label="Demo of a live auction: bids come in, the auctioneer calls going once, going twice, and the player is sold."
-      className={cn('court rounded-3xl bg-court-deep! p-5 sm:p-7', className)}
+      className={cn('rounded-3xl bg-ink p-5 text-white sm:p-7', className)}
     >
       <div className="flex items-center gap-3">
         <AvatarImage name={player.name} className="size-14 bg-white/14 text-xl text-white" />
@@ -130,7 +130,7 @@ export function DemoLot({ className }: { className?: string }) {
         <p className="text-white/80">{sold ? 'Sold for' : frame.bid === null ? 'Opening bid' : 'Current bid'}</p>
         <p
           key={`${frame.player}-${frame.bid}`}
-          className="figure mt-1 animate-bid-pop text-[clamp(4.5rem,22vw,7.5rem)] text-ball lg:text-[7.5rem]"
+          className="figure mt-1 animate-bid-pop font-black! text-[clamp(4.5rem,22vw,7.5rem)] text-ball lg:text-[7.5rem]"
         >
           {formatAmount(frame.bid ?? 100)}
         </p>
@@ -143,7 +143,7 @@ export function DemoLot({ className }: { className?: string }) {
             <p className="text-lg font-semibold">{frame.team}</p>
           </>
         ) : (
-          <p className="text-lg text-white/80">Waiting for the first paddle</p>
+          <p className="text-lg text-white/80">Waiting for the first bid</p>
         )}
       </div>
 

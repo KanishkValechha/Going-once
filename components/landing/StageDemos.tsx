@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { Logo } from '@/components/brand/Logo';
+import { Place } from '@/components/matches/StandingsTable';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -111,7 +113,7 @@ function TapDemo({ heading, start }: { heading: string; start: { a: number; b: n
       </div>
       <div className="mt-3 flex flex-col gap-2">
         {sides.map((s) => (
-          <div key={s.key} className="flex items-center gap-2 rounded-lg bg-background p-2.5 sm:gap-3">
+          <div key={s.key} className="flex items-center gap-2 rounded-lg bg-surface-2 p-2.5 sm:gap-3">
             <TeamBib name={s.name} size="sm" />
             <p className="min-w-0 flex-1 leading-tight font-semibold">{s.name}</p>
             <button
@@ -158,7 +160,7 @@ function CricketDemo() {
         <p className="text-muted-foreground">{chaseLine(game)}</p>
         <LiveBadge />
       </div>
-      <div className="mt-3 flex items-center gap-3 rounded-lg bg-background p-2.5">
+      <div className="mt-3 flex items-center gap-3 rounded-lg bg-surface-2 p-2.5">
         <TeamBib name="Hilltop Hawks" size="sm" />
         <p className="min-w-0 flex-1 leading-tight font-semibold">
           Hilltop Hawks
@@ -197,41 +199,87 @@ const ROWS = [
 
 export function TableDemo() {
   return (
-    <Card className="overflow-hidden">
-      <table className="w-full">
-        <thead className="text-left text-[0.9375rem] text-muted-foreground">
-          <tr className="border-b border-border *:py-2.5 *:font-semibold">
-            <th scope="col" className="pl-4 sm:pl-5">
-              Team
-            </th>
-            <th scope="col" className="w-12 text-center">
-              P
-            </th>
-            <th scope="col" className="w-14 text-center">
-              Net
-            </th>
-            <th scope="col" className="w-16 pr-4 text-right sm:pr-5">
-              Pts
-            </th>
+    <table className="w-full">
+      <thead className="text-left text-[0.9375rem] text-muted-foreground">
+        <tr className="border-b border-border *:py-2.5 *:font-semibold">
+          <th scope="col">Team</th>
+          <th scope="col" className="w-12 text-center">
+            P
+          </th>
+          <th scope="col" className="w-14 text-center">
+            Net
+          </th>
+          <th scope="col" className="w-16 text-right">
+            Pts
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {ROWS.map((r, i) => (
+          <tr key={r.name} className="border-border not-last:border-b">
+            <td className="py-2.5">
+              <span className="flex items-center gap-3">
+                <Place n={i + 1} first={i === 0} />
+                <TeamBib name={r.name} size="sm" />
+                <span className="font-semibold">{r.name}</span>
+              </span>
+            </td>
+            <td className="text-center tabular-nums">{r.played}</td>
+            <td className="text-center tabular-nums">{r.net > 0 ? `+${r.net}` : r.net}</td>
+            <td className="figure text-right text-2xl">{r.points}</td>
           </tr>
-        </thead>
-        <tbody>
-          {ROWS.map((r, i) => (
-            <tr key={r.name} className={cn('border-border not-last:border-b', i === 0 && 'bg-court-tint')}>
-              <td className="py-2.5 pl-4 sm:pl-5">
-                <span className="flex items-center gap-3">
-                  <span className="figure w-3 text-muted-foreground">{i + 1}</span>
-                  <TeamBib name={r.name} size="sm" />
-                  <span className="font-semibold">{r.name}</span>
-                </span>
-              </td>
-              <td className="text-center tabular-nums">{r.played}</td>
-              <td className="text-center tabular-nums">{r.net > 0 ? `+${r.net}` : r.net}</td>
-              <td className="figure pr-4 text-right text-2xl sm:pr-5">{r.points}</td>
-            </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The live page on a spectator's phone, running off the bottom of its panel. */
+export function LivePhone() {
+  return (
+    <div
+      role="img"
+      aria-label="The live page on a phone: Hilltop Hawks 18, Strikers 21, with the table underneath."
+      className="mx-auto h-[30rem] w-full max-w-[21rem] overflow-hidden rounded-t-[2.75rem] border-x-[11px] border-t-[11px] border-ink bg-white text-ink lg:mr-6 lg:h-full lg:min-h-[32rem]"
+    >
+      <div className="bg-court px-5 pt-5 pb-6 text-white">
+        <div className="flex items-center justify-between">
+          <Logo className="h-9" />
+          <span className="flex h-9 items-center rounded-lg border-2 border-white px-3 text-[0.9375rem] font-semibold">
+            Share
+          </span>
+        </div>
+        <p className="display mt-6 text-[1.75rem]">Sunday Volleyball League</p>
+        <p className="mt-4 flex items-center gap-2 font-semibold">
+          <LiveBadge onCourt /> Set 2
+        </p>
+        <div className="mt-3 grid grid-cols-2 items-end">
+          <p className="font-bold">
+            Hilltop Hawks
+            <span className="figure mt-1 block text-[5.25rem] leading-[0.85] font-black!">18</span>
+          </p>
+          <p className="text-right font-bold">
+            Strikers
+            <span className="figure mt-1 block text-[5.25rem] leading-[0.85] font-black! text-ball">21</span>
+          </p>
+        </div>
+      </div>
+      <div className="px-5 pt-5">
+        <p className="heading text-xl">Table</p>
+        <ul className="mt-2 divide-y divide-border border-t border-border">
+          {[
+            ['Strikers', 6],
+            ['Hilltop Hawks', 4],
+            ['Riverside Royals', 2],
+          ].map(([name, points], i) => (
+            <li key={name} className="flex h-12 items-center gap-3 font-semibold">
+              <Place n={i + 1} first={i === 0} />
+              <span className="flex-1">{name}</span>
+              <span className="figure text-xl">{points}</span>
+            </li>
           ))}
-        </tbody>
-      </table>
-    </Card>
+        </ul>
+      </div>
+    </div>
   );
 }

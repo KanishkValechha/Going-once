@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ImageDown } from 'lucide-react';
 import { toast } from 'sonner';
+import { CourtLines } from '@/components/brand/CourtLines';
 import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/button';
 import { downloadNodeAsPng } from '@/helpers/exportImage';
@@ -16,10 +17,13 @@ import { attempt } from '@/helpers/errors';
 export function SaveImageButton({
   title,
   filename,
+  top,
   children,
 }: {
   title: string;
   filename: string;
+  /** Goes in the blue heading, under the title. */
+  top?: ReactNode;
   children: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
@@ -29,7 +33,7 @@ export function SaveImageButton({
         <ImageDown /> {busy ? 'Saving…' : 'Save as image'}
       </Button>
       {busy && (
-        <ExportSheet title={title} filename={filename} onDone={() => setBusy(false)}>
+        <ExportSheet title={title} filename={filename} top={top} onDone={() => setBusy(false)}>
           {children}
         </ExportSheet>
       )}
@@ -40,11 +44,13 @@ export function SaveImageButton({
 function ExportSheet({
   title,
   filename,
+  top,
   onDone,
   children,
 }: {
   title: string;
   filename: string;
+  top?: ReactNode;
   onDone: () => void;
   children: ReactNode;
 }) {
@@ -64,12 +70,14 @@ function ExportSheet({
 
   return createPortal(
     <div aria-hidden inert className="pointer-events-none fixed top-0 left-[-9999px]">
-      <div ref={ref} className="flex w-[1120px] flex-col gap-8 bg-background p-10">
-        <div className="flex items-center justify-between gap-6">
-          <p className="display text-4xl">{title}</p>
-          <Logo size="md" />
+      <div ref={ref} className="w-[1120px] bg-background">
+        <div className="court p-10">
+          <CourtLines />
+          <Logo className="h-14" />
+          <p className="display mt-10 text-6xl">{title}</p>
+          {top && <div className="mt-8">{top}</div>}
         </div>
-        {children}
+        <div className="flex flex-col gap-8 p-10">{children}</div>
       </div>
     </div>,
     document.body,

@@ -1,7 +1,7 @@
 # Going Once design system: Hard court
 
-A painted blue court, white line markings and one bright yellow ball. Admins can see every piece
-rendered at `/internal/design-system`. Tokens live in [`app/globals.css`](app/globals.css).
+Flat court blue on top, a white page with ruled lines below, and one bright yellow ball. Admins can
+see every piece rendered at `/internal/design-system`. Tokens live in [`app/globals.css`](app/globals.css).
 
 ## Who it is for
 
@@ -14,14 +14,38 @@ rendered at `/internal/design-system`. Tokens live in [`app/globals.css`](app/gl
 
 The theme is light on purpose. Dark screens are hard to read in daylight.
 
+## Logo
+
+A G that ends in a 1. "Going once" opens the auction, and first place closes the table.
+
+- On blue or ink, the G and the letters are white and the 1 is yellow. This is the main version.
+- On white, use `tone="white"`: blue G, ink 1 and letters. Blue and ink are too close to tell apart
+  when small, so use `tone="mono"` under 32px. On yellow, use `mono` in ink.
+- The outlines live in `components/brand/paths.ts`. Don't set the name in live text.
+- `<Place>` puts the same 1 on whoever is top of a table. Nothing else gets to use it.
+- `<Watermark>` is a giant G1 cropped by the right edge of a panel. It is for pages outside a
+  tournament. Inside one, `<CourtLines>` draws the sport instead. Both use `court-line`.
+
+## Page
+
+Every screen starts with a `<Band>`: solid blue, carrying on from the header, with the page title in
+`.display` and whatever is happening now. Under it, `<PageBody>` is white. Lists there are flat, with
+hairlines (`.ruled` and `.ruled-row`). Keep boxes for things you pick up and act on: a match, a
+tournament, a player in the pool.
+
+A match in play shows two names over two huge numbers, with the number in front in yellow.
+
 ## Rules
 
-1. **One yellow thing.** `ball` marks the single next action on a screen, or the leading number on
-   a blue panel. Use it as a fill. Never use it as text on white.
-2. **Blue panels are the stage.** `.court` with `<CourtLines />` is for what is happening now: the
-   player up for bidding, the live match, the next step. Everything else sits on white cards.
+1. **One yellow thing.** `ball` marks the next action on a screen, or the number in front when there
+   is a score or a bid to read. Outside the logo and first place, use it once. Never use it as text
+   on white.
+2. **Blue is the stage.** `court` is for what is happening now: the player up for bidding, the live
+   match, the next step. Everything else is white.
 3. **Red means live or destructive.** `live` is for something happening right now. `destructive` is
-   for deleting. Don't use either for decoration.
+   for deleting, a wicket or an error. Red isn't a brand colour, so it still means something when it
+   turns up. It is hard to read on blue, so use `<LiveBadge onCourt />` there, which is white with
+   red text.
 4. **Touch targets are 44px or taller.** The main action sits at the bottom of the screen on phones.
 5. **Never rely on colour alone.** Bibs always have the team name beside them. States also have words.
 6. **Say what happens.** Buttons name the action ("Draw matches", not "Submit"). Errors say what to
@@ -41,7 +65,8 @@ The theme is light on purpose. Dark screens are hard to read in daylight.
 ## Shape
 
 Controls have a 10px radius, cards 16px and sheets 24px. There is one shadow, `shadow-float`, for
-things that float above the page. Cards use a border instead.
+things that float above the page. Cards use a border instead. Buttons on blue are solid or outlined in
+white.
 
 ## Sports
 
@@ -67,6 +92,7 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Run a mutation and show its error | `attempt()` from `helpers/errors`    |
 | Team identity                     | `<TeamBib>` inside `<TeamsProvider>` |
 | Switch views on one screen        | `<Segmented>`                        |
+| Match in play, on blue            | `<MatchBand>`                        |
 | Form row                          | `<Field>`                            |
 | Choose a sport and its rules      | `<SportPicker>`, `<RulesFields>`     |
 | Player role, with suggestions     | `<RoleInput>`                        |

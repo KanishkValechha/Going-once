@@ -6,7 +6,9 @@ import { toast } from 'sonner';
 import { CallTrack, type CallStep } from '@/components/auction/CallTrack';
 import { ResultStamp } from '@/components/auction/ResultStamp';
 import { CourtLines } from '@/components/brand/CourtLines';
-import { Logo, LogoMark } from '@/components/brand/Logo';
+import { Logo, LogoMark, Watermark } from '@/components/brand/Logo';
+import { Place } from '@/components/matches/StandingsTable';
+import { Band, PageBody } from '@/components/shell/Band';
 import { SportIcon } from '@/components/sport/SportIcon';
 import { SPORTS, SPORT_ORDER } from '@/convex/lib/sports';
 import { TeamBib } from '@/components/teams/TeamBib';
@@ -24,12 +26,14 @@ import { Segmented } from '@/components/ui/segmented';
 export default function DesignSystemPage() {
   return (
     <>
-      <h1 className="display text-4xl sm:text-6xl">Hard court</h1>
-      <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
-        The Going Once design system: a painted blue court, white lines and one yellow ball. The rules behind it are in
-        DESIGN.md.
-      </p>
-      <div className="mt-10 flex flex-col gap-14">
+      <Band art="mark">
+        <h1 className="display text-4xl sm:text-7xl">Hard court</h1>
+        <p className="mt-3 max-w-2xl text-lg text-white/90">
+          The Going Once design system: flat court blue, ruled white pages and one yellow ball. The rules behind it are
+          in DESIGN.md.
+        </p>
+      </Band>
+      <PageBody className="flex flex-col gap-16">
         <LogoSection />
         <ColourSection />
         <TypeSection />
@@ -38,7 +42,7 @@ export default function DesignSystemPage() {
         <TeamSection />
         <AuctionSection />
         <ControlSection />
-      </div>
+      </PageBody>
     </>
   );
 }
@@ -57,20 +61,29 @@ function LogoSection() {
   return (
     <Section
       title="Logo"
-      rule="An auction paddle that is also a bat, numbered 1 for going once. The 1 is a hole, so it takes the colour behind it."
+      rule="A G that ends in a 1. Going once opens the auction, and first place closes the table. On blue the 1 is yellow. On white the letters are ink, and small marks use one colour."
     >
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="flex min-h-36 items-center justify-center p-6">
-          <Logo size="lg" />
-        </Card>
-        <div className="court flex min-h-36 items-center justify-center rounded-xl p-6">
-          <Logo size="lg" markClassName="text-ball" />
+      <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
+        <div className="court flex min-h-52 items-center justify-center p-6 sm:col-span-2">
+          <Watermark />
+          <Logo className="h-24 max-w-full sm:h-32" />
         </div>
-        <div className="flex min-h-36 items-center justify-center gap-6 rounded-xl bg-ball p-6 text-ink">
-          <LogoMark className="h-16" />
-          <LogoMark className="h-9" />
-          <LogoMark className="h-5" />
+        <div className="flex min-h-36 items-center justify-center bg-surface p-6">
+          <Logo tone="white" className="h-16" />
         </div>
+        <div className="flex min-h-36 items-center justify-center gap-6 bg-ball p-6">
+          <LogoMark tone="mono" className="h-16" />
+          <LogoMark tone="mono" className="h-9" />
+          <LogoMark tone="mono" className="h-5" />
+        </div>
+      </div>
+      <p className="mt-6 mb-3 max-w-2xl text-muted-foreground">
+        Whoever is top of a table wears the same 1. Nobody else does.
+      </p>
+      <div className="flex gap-4">
+        <Place n={1} first />
+        <Place n={2} first={false} />
+        <Place n={3} first={false} />
       </div>
     </Section>
   );
@@ -79,8 +92,9 @@ function LogoSection() {
 const COLOURS = [
   { name: 'court', className: 'bg-court', use: 'Main actions, the stage' },
   { name: 'court-deep', className: 'bg-court-deep', use: 'Pressed, shading on blue' },
-  { name: 'court-tint', className: 'bg-court-tint', use: 'Selected rows' },
-  { name: 'ball', className: 'bg-ball', use: 'The next action, the leading number' },
+  { name: 'court-line', className: 'bg-court-line', use: 'Markings and the big G1, on blue' },
+  { name: 'court-tint', className: 'bg-court-tint', use: 'Hover and selected rows' },
+  { name: 'ball', className: 'bg-ball', use: 'The next action, the number in front, first place' },
   { name: 'ink', className: 'bg-ink', use: 'Text' },
   { name: 'background', className: 'bg-background', use: 'Page' },
   { name: 'surface', className: 'bg-surface', use: 'Cards and sheets' },
@@ -291,6 +305,9 @@ function ControlSection() {
           </Field>
           <div className="flex flex-wrap gap-2">
             <LiveBadge />
+            <span className="rounded-sm bg-court p-1.5">
+              <LiveBadge onCourt />
+            </span>
             <Badge variant="court">Captain</Badge>
             <Badge variant="positive">Finished</Badge>
             <Badge variant="warning">Unsold</Badge>

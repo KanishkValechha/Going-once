@@ -6,7 +6,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { Search, Shuffle, Trophy } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import type { Id, PlayerWithImage } from '@/types';
-import { CourtLines } from '@/components/brand/CourtLines';
+import { Band, PageBody } from '@/components/shell/Band';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -56,11 +56,10 @@ export function PlayerPicker({ tournamentId, state }: { tournamentId: Id<'tourna
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-3 pt-3 pb-16 lg:gap-8 lg:p-6">
-      <section className="court flex flex-col items-start gap-4 rounded-xl p-5 sm:p-8">
-        <CourtLines />
+    <>
+      <Band className="flex flex-col items-start gap-6 sm:pt-10 sm:pb-14">
         <div>
-          <h2 className="display text-3xl sm:text-5xl">
+          <h2 className="display text-4xl sm:text-6xl">
             {players.length === 0 ? 'No players yet' : finished ? 'That’s the auction' : 'Who’s up next?'}
           </h2>
           <p className="mt-3 max-w-lg text-lg text-white/85">
@@ -95,30 +94,31 @@ export function PlayerPicker({ tournamentId, state }: { tournamentId: Id<'tourna
             )}
           </div>
         )}
-      </section>
+      </Band>
+      <PageBody className="flex flex-col gap-6 pb-16 lg:gap-8">
+        {players.length > 0 && <ProgressText state={state} className="lg:hidden" />}
 
-      {players.length > 0 && <ProgressText state={state} className="lg:hidden" />}
+        {left > 8 && (
+          <div className="relative">
+            <Search className="absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Find a player by name or role"
+              aria-label="Find a player"
+              className="pl-10"
+            />
+          </div>
+        )}
+        {query && shownPool.length + shownUnsold.length === 0 && (
+          <p className="text-muted-foreground">No player in the pool matches “{search.trim()}”.</p>
+        )}
 
-      {left > 8 && (
-        <div className="relative">
-          <Search className="absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Find a player by name or role"
-            aria-label="Find a player"
-            className="pl-10"
-          />
-        </div>
-      )}
-      {query && shownPool.length + shownUnsold.length === 0 && (
-        <p className="text-muted-foreground">No player in the pool matches “{search.trim()}”.</p>
-      )}
-
-      <PlayerGrid title="In the pool" players={shownPool} disabled={busy || !canBringUp} onSelect={bringUp} />
-      <PlayerGrid title="Unsold" players={shownUnsold} disabled={busy || !canBringUp} onSelect={bringUp} />
-    </div>
+        <PlayerGrid title="In the pool" players={shownPool} disabled={busy || !canBringUp} onSelect={bringUp} />
+        <PlayerGrid title="Unsold" players={shownUnsold} disabled={busy || !canBringUp} onSelect={bringUp} />
+      </PageBody>
+    </>
   );
 }
 
@@ -136,7 +136,7 @@ function PlayerGrid({
   if (players.length === 0) return null;
   return (
     <section>
-      <h3 className="heading mb-3 text-lg">
+      <h3 className="heading mb-3 text-2xl">
         {title} <span className="text-muted-foreground tabular-nums">{players.length}</span>
       </h3>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

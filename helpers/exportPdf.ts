@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { G, LOGO_BOX, LOGO_RATIO, ONE, WORDS } from '@/components/brand/paths';
 import { formatAmount } from './format';
 
 /** Shape returned by `api.exports.auctionSummary`. */
@@ -21,27 +22,50 @@ const INK = '#0a1b3d';
 const MUTED = '#4d5c78';
 const ACCENT: [number, number, number] = [15, 76, 214];
 
+/** The white and yellow logo as a PNG, since jsPDF can't draw SVG paths. */
+async function logoPng(): Promise<string> {
+  const height = 240;
+  const width = Math.round(height * LOGO_RATIO);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${LOGO_BOX}"><path fill="#fff" d="${G}${WORDS}"/><path fill="#ddf247" d="${ONE}"/></svg>`;
+  const image = new Image();
+  image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d')?.drawImage(image, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
 /**
- * Build and download the auction-results PDF: a cover line, then one block per
+ * Build and download the auction-results PDF: a blue heading, then one block per
  * team (captain, spend, remaining budget, full roster table), then any unsold
  * players. Text is drawn natively so it stays crisp and selectable.
  */
-export function downloadAuctionPdf(summary: AuctionSummary) {
+export async function downloadAuctionPdf(summary: AuctionSummary) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 40;
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(22);
-  doc.setTextColor(INK);
-  doc.text(summary.tournamentName, margin, 56);
+  doc.setFontSize(24);
+  const title: string[] = doc.splitTextToSize(summary.tournamentName, pageWidth - margin * 2);
+  const bandHeight = 124 + title.length * 28;
+  doc.setFillColor(...ACCENT);
+  doc.rect(0, 0, pageWidth, bandHeight, 'F');
+  doc.addImage(await logoPng(), 'PNG', margin, 32, 38 * LOGO_RATIO, 38);
+  doc.setTextColor('#ffffff');
+  doc.text(title, margin, 108);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(11);
-  doc.setTextColor(MUTED);
-  doc.text(`Auction results · ${summary.teams.length} teams · squads of ${summary.rosterSize}`, margin, 74);
+  doc.text(
+    `Auction results · ${summary.teams.length} teams · squads of ${summary.rosterSize}`,
+    margin,
+    bandHeight - 20,
+  );
 
-  let cursorY = 96;
+  let cursorY = bandHeight + 36;
 
   for (const team of summary.teams) {
     // Keep a team's heading with at least its first rows on the same page.

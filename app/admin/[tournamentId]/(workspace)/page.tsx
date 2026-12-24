@@ -2,13 +2,12 @@
 
 import Link from 'next/link';
 import { ArrowRight, Check, ChevronRight } from 'lucide-react';
-import { CourtLines } from '@/components/brand/CourtLines';
+import { Band, PageBody } from '@/components/shell/Band';
 import { ShareLink } from '@/components/shell/LiveLink';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { FinishTournament } from '@/components/settings/FinishTournament';
 import { LiveBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatAmount } from '@/helpers/format';
 import { derivePhase, isAuctionDone, nextStep, type Progress } from '@/helpers/tournament';
 import { cn } from '@/lib/utils';
@@ -19,36 +18,35 @@ export default function TournamentHome() {
   const allPlayed = derivePhase(progress) === 'completed';
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-6">
-      <section className="court rounded-xl p-5 sm:p-8">
-        <CourtLines />
-        {progress.liveMatchCount > 0 && <LiveBadge className="mb-3">On now</LiveBadge>}
-        <h1 className="display text-3xl sm:text-5xl">{next.title}</h1>
-        <p className="mt-2 max-w-md text-lg text-white/90">{next.detail}</p>
+    <>
+      <Band className="pt-6 pb-9 sm:pt-12 sm:pb-16">
+        {progress.liveMatchCount > 0 && (
+          <LiveBadge onCourt className="mb-3">
+            On now
+          </LiveBadge>
+        )}
+        <h1 className="display text-4xl sm:text-6xl">{next.title}</h1>
+        <p className="mt-3 max-w-md text-lg text-white/90">{next.detail}</p>
         <Button variant="ball" size="lg" asChild className="mt-6 max-sm:w-full">
           <Link href={next.href}>
             {next.cta} <ArrowRight />
           </Link>
         </Button>
-      </section>
+      </Band>
 
-      <div className="grid items-start gap-5 sm:gap-6 lg:grid-cols-[1.25fr_1fr]">
+      <PageBody className="grid items-start gap-10 pt-2 sm:pt-6 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
         <RunOrder />
-        <div className="flex flex-col gap-5 sm:gap-6">
+        <div className="flex flex-col gap-10 lg:pt-4">
           <LiveLinkCard />
           {allPlayed && tournament.status !== 'completed' && (
-            <Card>
-              <CardHeader>
-                <CardTitle>All matches played</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <FinishTournament />
-              </CardContent>
-            </Card>
+            <section>
+              <h2 className="heading mb-4 text-2xl">All matches played</h2>
+              <FinishTournament />
+            </section>
           )}
         </div>
-      </div>
-    </div>
+      </PageBody>
+    </>
   );
 }
 
@@ -103,37 +101,35 @@ function RunOrder() {
   const current = list.findIndex((s) => !s.done);
 
   return (
-    <Card className="overflow-hidden">
-      <ol className="divide-y divide-border">
-        {list.map((s, i) => (
-          <li key={s.title}>
-            <Link
-              href={s.href}
-              aria-current={i === current ? 'step' : undefined}
-              className="flex min-h-[4.5rem] items-center gap-4 px-4 py-3 transition-colors -outline-offset-3 hover:bg-background sm:px-5"
+    <ol className="ruled border-t-0!">
+      {list.map((s, i) => (
+        <li key={s.title}>
+          <Link
+            href={s.href}
+            aria-current={i === current ? 'step' : undefined}
+            className="ruled-row flex min-h-20 items-center gap-4 py-3 transition-colors -outline-offset-3 hover:bg-court-tint"
+          >
+            <span
+              className={cn(
+                'figure flex size-9 shrink-0 items-center justify-center rounded-lg text-xl',
+                s.done
+                  ? 'bg-positive-tint text-positive'
+                  : i === current
+                    ? 'bg-court text-white'
+                    : 'bg-surface-2 text-muted-foreground',
+              )}
             >
-              <span
-                className={cn(
-                  'figure flex size-9 shrink-0 items-center justify-center rounded-full text-lg',
-                  s.done
-                    ? 'bg-positive-tint text-positive'
-                    : i === current
-                      ? 'bg-court text-white'
-                      : 'bg-surface-2 text-muted-foreground',
-                )}
-              >
-                {s.done ? <Check className="size-5" strokeWidth={3} aria-label="Done" /> : i + 1}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="heading block text-lg">{s.title}</span>
-                <span className="block text-muted-foreground">{s.detail}</span>
-              </span>
-              <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ol>
-    </Card>
+              {s.done ? <Check className="size-5" strokeWidth={3} aria-label="Done" /> : i + 1}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="heading block text-xl">{s.title}</span>
+              <span className="block text-muted-foreground">{s.detail}</span>
+            </span>
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -141,20 +137,16 @@ function LiveLinkCard() {
   const { tournament } = useTournament();
   const open = tournament.status !== 'draft';
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Live link</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {open ? (
-          <ShareLink token={tournament.viewerToken} name={tournament.name} />
-        ) : (
-          <p className="text-muted-foreground">
-            Closed for now. Tap Off air at the top when you’re ready, and anyone with the link can follow without
-            signing in.
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <section>
+      <h2 className="heading mb-4 text-2xl">Live link</h2>
+      {open ? (
+        <ShareLink token={tournament.viewerToken} name={tournament.name} />
+      ) : (
+        <p className="text-muted-foreground">
+          Closed for now. Tap Off air at the top when you’re ready, and anyone with the link can follow without signing
+          in.
+        </p>
+      )}
+    </section>
   );
 }

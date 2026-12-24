@@ -10,7 +10,6 @@ import { useTournament } from '@/components/shell/TournamentContext';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
@@ -56,15 +55,15 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
       )}
 
       {waiting.length > 0 && (
-        <Card className="divide-y divide-border">
+        <div className="ruled">
           {waiting.map((p) => (
             <AssignRow key={p._id} player={p} />
           ))}
-        </Card>
+        </div>
       )}
 
       {assigned.length > 0 && (
-        <Card className="divide-y divide-border overflow-hidden">
+        <div className="ruled">
           {assigned.map((p) => {
             const team = teams.find((t) => t._id === p.soldToTeamId);
             return (
@@ -72,7 +71,7 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
                 key={p._id}
                 type="button"
                 onClick={() => setOpenId(p._id)}
-                className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors -outline-offset-3 hover:bg-background sm:px-5"
+                className="flex min-h-16 w-full items-center gap-3 ruled-row py-2.5 text-left transition-colors -outline-offset-3 hover:bg-court-tint"
               >
                 <TeamBib id={p.soldToTeamId} name={team?.name} />
                 <span className="min-w-0 flex-1">
@@ -86,7 +85,7 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
               </button>
             );
           })}
-        </Card>
+        </div>
       )}
       <PlayerSheet player={players.find((p) => p._id === openId) ?? null} onClose={() => setOpenId(null)} />
     </div>

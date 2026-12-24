@@ -2,19 +2,19 @@
 
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { LiveMatchCard, MatchCard, describe, type SelectMatch } from '@/components/matches/MatchCard';
+import { MatchCard, type SelectMatch } from '@/components/matches/MatchCard';
 import { LiveBadge } from '@/components/ui/badge';
 import { groupByRound, isPlayable, isUpcoming, type Match, type MatchRound } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
 /**
- * Matches in the order people need them: on now, up next, then every round.
+ * Matches in the order people need them: up next, then every round. Anything
+ * being played sits above, in the page's <MatchBand>.
  * Only the round being played starts open, so finished results stay out of the
  * way but one tap from view.
  */
 export function MatchList({ matches, onSelect }: { matches: Match[]; onSelect?: SelectMatch }) {
   const playable = matches.filter(isPlayable);
-  const live = playable.filter((m) => m.isLive);
   const rounds = groupByRound(playable);
   const upNext = rounds
     .flatMap((r) => r.matches)
@@ -24,23 +24,9 @@ export function MatchList({ matches, onSelect }: { matches: Match[]; onSelect?: 
 
   return (
     <div className="flex flex-col gap-8">
-      {live.length > 0 && (
-        <section aria-label="On now">
-          <h2 className="heading mb-3 text-xl">On now</h2>
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))]">
-            {live.map((m) => (
-              <LiveMatchCard key={m._id} match={m} matches={matches} onSelect={onSelect} />
-            ))}
-          </div>
-          <p className="sr-only" aria-live="polite" aria-atomic>
-            {live.map((m) => describe(m, matches)).join('. ')}
-          </p>
-        </section>
-      )}
-
       {upNext.length > 0 && (
         <section aria-label="Up next">
-          <h2 className="heading mb-3 text-xl">Up next</h2>
+          <h2 className="heading mb-3 text-2xl">Up next</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {upNext.map((m) => (
               <MatchCard key={m._id} match={m} matches={matches} onSelect={onSelect} />
@@ -50,7 +36,7 @@ export function MatchList({ matches, onSelect }: { matches: Match[]; onSelect?: 
       )}
 
       <section aria-label="All matches">
-        <h2 className="heading mb-3 text-xl">All matches</h2>
+        <h2 className="heading mb-3 text-2xl">All matches</h2>
         <div className="flex flex-col gap-2">
           {rounds.map((r) => (
             <RoundSection

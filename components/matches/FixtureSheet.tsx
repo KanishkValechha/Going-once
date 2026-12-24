@@ -3,6 +3,7 @@
 import { BracketTree } from '@/components/matches/BracketTree';
 import { MatchCard } from '@/components/matches/MatchCard';
 import { groupByRound, type BracketView } from '@/helpers/matches';
+import { cn } from '@/lib/utils';
 
 /** Every match on one page, for the saved image. */
 export function FixtureSheet({ data }: { data: BracketView }) {
@@ -13,7 +14,9 @@ export function FixtureSheet({ data }: { data: BracketView }) {
       {rounds.map((r) => (
         <div key={r.key}>
           <p className="heading mb-3 text-xl">{r.title}</p>
-          <div className="grid grid-cols-3 gap-3">
+          <div
+            className={cn('grid gap-3', r.matches.length < 3 || r.matches.length === 4 ? 'grid-cols-2' : 'grid-cols-3')}
+          >
             {r.matches.map((m) => (
               <MatchCard key={m._id} match={m} matches={data.matches} showLabel={grouped} />
             ))}

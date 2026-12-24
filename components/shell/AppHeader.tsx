@@ -16,28 +16,28 @@ export function AppHeader() {
   const onPeople = usePathname().startsWith('/internal');
 
   return (
-    <header className="border-b border-border bg-surface pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+    <header className="court pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link href="/admin" aria-label="Going Once, your tournaments" className="flex min-h-11 items-center rounded-lg">
-          <Logo size="sm" />
+          <Logo />
         </Link>
         <div className="flex items-center gap-1">
           {onPeople && (
-            <Button variant="ghost" asChild>
+            <Button variant="court-ghost" asChild>
               <Link href="/admin">
                 <Trophy /> Tournaments
               </Link>
             </Button>
           )}
           {me?.role === 'admin' && !onPeople && (
-            <Button variant="ghost" asChild>
+            <Button variant="court-ghost" asChild>
               <Link href="/internal">
                 <Users /> People
               </Link>
             </Button>
           )}
           <Button
-            variant="ghost"
+            variant="court-ghost"
             onClick={() => void signOut()}
             title={me ? `Signed in as ${me.email}` : undefined}
             className="max-sm:size-11 max-sm:px-0"
@@ -48,9 +48,4 @@ export function AppHeader() {
       </div>
     </header>
   );
-}
-
-/** Page container used by every non-stage screen. */
-export function PageMain({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">{children}</main>;
 }

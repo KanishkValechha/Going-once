@@ -116,8 +116,9 @@ export function BiddingConsole({
   });
 
   return (
-    <div className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-5 lg:p-6">
-      <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:gap-4">
+    <div className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] ">
+      <div className="lg:court contents lg:flex lg:min-h-0 lg:flex-col lg:gap-5 lg:p-6">
+        <CourtLines className="max-lg:hidden" />
         <MobileLot player={player} currentBid={currentBid} leader={leader} call={call ?? 0} />
         <DesktopLot player={player} currentBid={currentBid} leader={leader} call={call ?? 0} onSellNow={sell} />
 
@@ -184,7 +185,10 @@ export function BiddingConsole({
 
       <section
         aria-label="Bids"
-        className={cn('flex flex-1 flex-col gap-3 px-3 pt-3 lg:min-h-0 lg:p-0', call === 1 ? 'pb-40' : 'pb-28')}
+        className={cn(
+          'flex flex-1 flex-col gap-3 px-3 pt-3 lg:min-h-0 lg:gap-5 lg:p-6',
+          call === 1 ? 'pb-40' : 'pb-28',
+        )}
       >
         <NextBidControl bid={next} />
         <div
@@ -241,7 +245,7 @@ function MobileLot({ player, currentBid, leader, call }: LotProps) {
           </p>
         </div>
         <div className="flex max-w-[45%] flex-col items-end gap-1">
-          <p key={currentBid ?? 'none'} className="figure animate-bid-pop text-[2.75rem] text-ball">
+          <p key={currentBid ?? 'none'} className="figure animate-bid-pop text-[2.75rem] font-black! text-ball">
             {currentBid === null ? '–' : formatAmount(currentBid)}
           </p>
           <p className="flex max-w-full items-center gap-1.5 text-[0.9375rem] font-semibold">
@@ -264,8 +268,7 @@ function MobileLot({ player, currentBid, leader, call }: LotProps) {
 function DesktopLot({ player, currentBid, leader, call, onSellNow }: LotProps & { onSellNow: () => void }) {
   const amount = formatAmount(currentBid ?? player.minBid);
   return (
-    <section aria-label="Player on the block" className="court hidden min-h-0 flex-1 flex-col rounded-xl p-6 lg:flex">
-      <CourtLines />
+    <section aria-label="Player on the block" className="hidden min-h-0 flex-1 flex-col lg:flex">
       <div className="flex items-center gap-5">
         <AvatarImage src={player.imageUrl} name={player.name} className="size-24 rounded-xl text-4xl" />
         <div className="min-w-0">
@@ -279,8 +282,8 @@ function DesktopLot({ player, currentBid, leader, call, onSellNow }: LotProps & 
           key={currentBid ?? 'none'}
           style={figureFit(amount)}
           className={cn(
-            'figure animate-bid-pop text-[calc(8rem*var(--fit))]',
-            currentBid === null ? 'text-white/50' : 'text-ball',
+            'figure animate-bid-pop text-[calc(clamp(8rem,24dvh,15rem)*var(--fit))] font-black!',
+            currentBid === null ? 'text-white' : 'text-ball',
           )}
         >
           {amount}

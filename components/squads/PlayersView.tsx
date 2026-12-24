@@ -12,7 +12,6 @@ import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { RoleInput } from '@/components/sport/RoleInput';
@@ -79,13 +78,11 @@ export function PlayersView({ players }: { players: PlayerWithImage[] }) {
               {needle ? `Nobody matches “${search.trim()}”.` : 'Nobody here right now.'}
             </p>
           ) : (
-            <Card className="grid gap-px overflow-hidden bg-border md:grid-cols-2">
+            <div className="ruled md:grid md:grid-cols-2 md:gap-x-10 md:border-b-0 md:[&>:nth-child(2)]:border-t-0">
               {visible.map((p) => (
                 <PlayerRow key={p._id} player={p} onOpen={() => setOpenId(p._id)} />
               ))}
-              {/* Fills the last cell so an odd count doesn't show the divider colour. */}
-              {visible.length % 2 === 1 && <span aria-hidden className="hidden bg-surface md:block" />}
-            </Card>
+            </div>
           )}
         </>
       )}
@@ -102,7 +99,7 @@ function PlayerRow({ player: p, onOpen }: { player: PlayerWithImage; onOpen: () 
     <button
       type="button"
       onClick={onOpen}
-      className="flex min-h-16 w-full min-w-0 items-center gap-3 bg-surface px-4 py-2.5 text-left transition-colors -outline-offset-3 hover:bg-background"
+      className="flex min-h-16 w-full min-w-0 items-center gap-3 ruled-row py-2.5 text-left transition-colors -outline-offset-3 hover:bg-court-tint"
     >
       <AvatarImage src={p.imageUrl} name={p.name} />
       <span className="min-w-0 flex-1">

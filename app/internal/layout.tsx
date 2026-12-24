@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
-import { AppHeader, PageMain } from '@/components/shell/AppHeader';
+import { AppHeader } from '@/components/shell/AppHeader';
 import { FullScreenSpinner, GateScreen, SignedIn } from '@/components/shell/Gate';
 import { Button } from '@/components/ui/button';
 
@@ -35,7 +35,7 @@ function AdminsOnly({ children }: { children: ReactNode }) {
   return (
     <>
       <AppHeader />
-      <PageMain>{children}</PageMain>
+      <main className="pb-16">{children}</main>
     </>
   );
 }

@@ -33,15 +33,14 @@ export function LiveLinkButton({ onCourt = false }: { onCourt?: boolean }) {
     <Dialog>
       <DialogTrigger asChild>
         <Button
-          variant={onCourt ? 'on-court' : 'secondary'}
+          // Lit up like a studio sign: solid while on air, an outline while off.
+          variant={onCourt && !onAir ? 'on-court' : 'secondary'}
+          className={cn(onCourt && onAir && 'border-white')}
           aria-label={onAir ? 'On air. Share live link' : 'Off air. Go on air'}
         >
           <span
             aria-hidden
-            className={cn(
-              'size-2.5 rounded-full',
-              onAir ? 'bg-live ring-2 ring-white' : onCourt ? 'bg-white/45' : 'bg-input',
-            )}
+            className={cn('size-2.5 rounded-full', onAir ? 'bg-live' : onCourt ? 'border-2 border-white' : 'bg-input')}
           />
           {onAir ? 'On air' : 'Off air'}
         </Button>

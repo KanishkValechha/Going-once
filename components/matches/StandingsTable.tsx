@@ -1,5 +1,6 @@
 'use client';
 
+import { LogoOne } from '@/components/brand/Logo';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { matchTally, type BracketView, type StandingGroup } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
@@ -75,77 +76,88 @@ function StandingsTable({
   const started = group.rows.some((r) => r.played > 0);
   return (
     <section className="@container min-w-0">
-      {title && <h3 className="heading mb-2 text-lg">{title}</h3>}
-      <div className="overflow-hidden rounded-xl border border-border bg-surface">
-        <table className="w-full table-fixed border-collapse">
-          <caption className="sr-only">{title ?? 'League table'}</caption>
-          <thead>
-            <tr className="h-10 border-b border-border text-[0.9375rem] text-muted-foreground">
-              <th scope="col" className="w-10 font-semibold">
-                <span className="sr-only">Position</span>
-              </th>
-              <th scope="col" className="text-left font-semibold">
-                Team
-              </th>
-              <Head abbr="Played" short="P" className={NUM} />
-              <Head abbr="Won" short="W" className={WIDE} />
-              {rules.kind !== 'sets' && <Head abbr={nrr ? 'Tied' : 'Drawn'} short={nrr ? 'T' : 'D'} className={WIDE} />}
-              <Head abbr="Lost" short="L" className={WIDE} />
-              {inSets && <Head abbr="Set difference" short="Sets" className="w-12 px-0 text-center" />}
-              {inSets ? (
-                <Head abbr="Point difference" short="+/−" className="hidden w-12 px-0 text-center @md:table-cell" />
-              ) : nrr ? (
-                <Head abbr="Net run rate" short="NRR" className="w-16 px-0 text-center" />
-              ) : (
-                <Head abbr="Score difference" short="+/−" className="w-12 px-0 text-center" />
-              )}
-              <Head abbr="Points" short="Pts" className="w-14 pr-3 pl-0 text-right" />
-            </tr>
-          </thead>
-          <tbody>
-            {group.rows.map((r, i) => {
-              const leads = started && i === 0;
-              const through = started && i < qualify;
-              return (
-                <tr
-                  key={r.teamId}
-                  className={cn(
-                    'h-14 border-b border-border last:border-0',
-                    leads && 'bg-court-tint',
-                    // The cut-off between going through and going home.
-                    qualify > 0 && i === qualify - 1 && 'border-b-2 border-b-court',
-                  )}
-                >
-                  <td className="text-center">
-                    <span
-                      className={cn(
-                        'figure inline-flex size-7 items-center justify-center rounded-sm text-lg',
-                        leads ? 'bg-ball text-ink' : through ? 'text-court' : 'text-muted-foreground',
-                      )}
-                    >
-                      {i + 1}
-                    </span>
-                  </td>
-                  <th scope="row" className="pr-2 text-left font-semibold">
-                    <span className="flex items-center gap-2.5">
-                      <TeamBib id={r.teamId} name={r.name} size="sm" />
-                      <span className="line-clamp-2 min-w-0 leading-tight wrap-anywhere">{r.name}</span>
-                    </span>
-                  </th>
-                  <td className={NUM}>{r.played}</td>
-                  <td className={WIDE}>{r.win}</td>
-                  {rules.kind !== 'sets' && <td className={WIDE}>{r.draw}</td>}
-                  <td className={WIDE}>{r.loss}</td>
-                  {inSets && <td className={DIFF}>{signed(r.setDiff)}</td>}
-                  <td className={cn(DIFF, inSets && 'hidden @md:table-cell')}>{signed(r.net, nrr ? 3 : 0)}</td>
-                  <td className="figure pr-3 text-right text-2xl">{r.points}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {title && <h3 className="heading mb-1 text-xl">{title}</h3>}
+      <table className="w-full table-fixed border-collapse">
+        <caption className="sr-only">{title ?? 'League table'}</caption>
+        <thead>
+          <tr className="h-10 border-b border-border text-[0.9375rem] text-muted-foreground">
+            <th scope="col" className="w-11 font-semibold">
+              <span className="sr-only">Position</span>
+            </th>
+            <th scope="col" className="text-left font-semibold">
+              Team
+            </th>
+            <Head abbr="Played" short="P" className={NUM} />
+            <Head abbr="Won" short="W" className={WIDE} />
+            {rules.kind !== 'sets' && <Head abbr={nrr ? 'Tied' : 'Drawn'} short={nrr ? 'T' : 'D'} className={WIDE} />}
+            <Head abbr="Lost" short="L" className={WIDE} />
+            {inSets && <Head abbr="Set difference" short="Sets" className="w-12 px-0 text-center" />}
+            {inSets ? (
+              <Head abbr="Point difference" short="+/−" className="hidden w-12 px-0 text-center @md:table-cell" />
+            ) : nrr ? (
+              <Head abbr="Net run rate" short="NRR" className="w-16 px-0 text-center" />
+            ) : (
+              <Head abbr="Score difference" short="+/−" className="w-12 px-0 text-center" />
+            )}
+            <Head abbr="Points" short="Pts" className="w-12 px-0 text-right" />
+          </tr>
+        </thead>
+        <tbody>
+          {group.rows.map((r, i) => {
+            const leads = started && i === 0;
+            const through = started && i < qualify;
+            return (
+              <tr
+                key={r.teamId}
+                className={cn(
+                  'h-14 border-b border-border',
+                  // The cut-off between going through and going home.
+                  qualify > 0 && i === qualify - 1 && 'border-b-2 border-b-court',
+                )}
+              >
+                <td>
+                  <Place n={i + 1} first={leads} through={through} />
+                </td>
+                <th scope="row" className="pr-2 text-left font-semibold">
+                  <span className="flex items-center gap-2.5">
+                    <TeamBib id={r.teamId} name={r.name} size="sm" />
+                    <span className="line-clamp-2 min-w-0 leading-tight wrap-anywhere">{r.name}</span>
+                  </span>
+                </th>
+                <td className={NUM}>{r.played}</td>
+                <td className={WIDE}>{r.win}</td>
+                {rules.kind !== 'sets' && <td className={WIDE}>{r.draw}</td>}
+                <td className={WIDE}>{r.loss}</td>
+                {inSets && <td className={DIFF}>{signed(r.setDiff)}</td>}
+                <td className={cn(DIFF, inSets && 'hidden @md:table-cell')}>{signed(r.net, nrr ? 3 : 0)}</td>
+                <td className="figure text-right text-2xl">{r.points}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </section>
+  );
+}
+
+/** A position in the table. First place gets the 1 from the logo. */
+export function Place({ n, first, through = false }: { n: number; first: boolean; through?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'figure flex size-8 items-center justify-center text-xl font-black!',
+        first ? 'rounded-[7px] bg-ball text-ink' : through ? 'text-court' : 'text-foreground',
+      )}
+    >
+      {first ? (
+        <>
+          <LogoOne className="h-[1.125rem]" />
+          <span className="sr-only">1</span>
+        </>
+      ) : (
+        n
+      )}
+    </span>
   );
 }
 

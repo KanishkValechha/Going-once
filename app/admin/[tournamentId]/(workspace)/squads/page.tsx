@@ -6,6 +6,7 @@ import { api } from '@/convex/_generated/api';
 import { CaptainsView } from '@/components/squads/CaptainsView';
 import { PlayersView } from '@/components/squads/PlayersView';
 import { TeamsView } from '@/components/squads/TeamsView';
+import { Band, PageBody } from '@/components/shell/Band';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
@@ -22,9 +23,11 @@ export default function SquadsPage() {
   const view: View = VIEWS.find((v) => v === requested) ?? 'teams';
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="display text-3xl sm:text-4xl">Squads</h1>
+    <>
+      <Band>
+        <h1 className="display text-4xl sm:text-6xl">Squads</h1>
+      </Band>
+      <PageBody className="flex flex-col gap-6">
         <Segmented
           label="Squads view"
           value={view}
@@ -35,16 +38,16 @@ export default function SquadsPage() {
             { value: 'captains', label: 'Captains', count: players?.filter((p) => p.isCaptain).length },
           ]}
         />
-      </div>
-      {players === undefined ? (
-        <Spinner label="Loading squads" />
-      ) : view === 'teams' ? (
-        <TeamsView players={players} />
-      ) : view === 'players' ? (
-        <PlayersView players={players} />
-      ) : (
-        <CaptainsView players={players} />
-      )}
-    </div>
+        {players === undefined ? (
+          <Spinner label="Loading squads" />
+        ) : view === 'teams' ? (
+          <TeamsView players={players} />
+        ) : view === 'players' ? (
+          <PlayersView players={players} />
+        ) : (
+          <CaptainsView players={players} />
+        )}
+      </PageBody>
+    </>
   );
 }
