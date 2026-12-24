@@ -89,6 +89,7 @@ function ManageMatches({ data }: { data: BracketView }) {
   const reset = useMutation(api.bracket.reset);
   const confirm = useConfirm();
 
+  const { done, total } = matchTally(data.matches);
   const { format, groupCount, advancePerGroup } = data.bracket;
   const started = data.matches.some((m) => !m.isBye && (m.isLive || m.status === 'done'));
   const loss = started ? 'Every score so far will be lost. This can’t be undone.' : 'No scores have been entered yet.';
@@ -124,7 +125,11 @@ function ManageMatches({ data }: { data: BracketView }) {
 
   return (
     <section aria-label="Manage matches" className="flex flex-wrap gap-2 border-t border-border pt-6">
-      <SaveImageButton title={tournament.name} filename={`${tournament.name} matches`}>
+      <SaveImageButton
+        title={tournament.name}
+        detail={`${done} of ${total} matches played.`}
+        filename={`${tournament.name} matches`}
+      >
         <FixtureSheet data={data} />
       </SaveImageButton>
       <Button variant="ghost" onClick={() => void drawAgain()}>

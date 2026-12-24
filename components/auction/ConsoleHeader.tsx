@@ -11,13 +11,19 @@ import { useTournament } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useScrolled } from '@/lib/useScrolled';
+import { cn } from '@/lib/utils';
 import { attempt } from '@/helpers/errors';
 import { SquadsSheet } from './RosterSheet';
 import { Kbd } from './Kbd';
 import type { ConsoleState } from './types';
 
-/** The console's only chrome: back, on-air control, squads and a few extras. */
-export function ConsoleHeader({ state }: { state: ConsoleState }) {
+/**
+ * The console's only chrome: back, on-air control, squads and a few extras.
+ * `clear` while a blue panel sits right behind it.
+ */
+export function ConsoleHeader({ state, clear }: { state: ConsoleState; clear: boolean }) {
+  const scrolled = useScrolled();
   const { id, tournament } = useTournament();
   const [squadsOpen, setSquadsOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -39,7 +45,14 @@ export function ConsoleHeader({ state }: { state: ConsoleState }) {
   }
 
   return (
-    <header className="court sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
+    <header
+      data-scrolled={scrolled || !clear || undefined}
+      className={cn(
+        'page-header sticky top-0 z-30 pt-[env(safe-area-inset-top)]',
+        // The blue half of the desktop console carries on behind it.
+        clear && 'lg:bg-transparent',
+      )}
+    >
       <div className="flex h-14 items-center gap-1 px-2 lg:h-16 lg:px-6">
         <Button variant="court-ghost" size="icon" asChild className="lg:-ml-3">
           <Link href={`/admin/${id}`} aria-label={`Back to ${tournament.name}`}>

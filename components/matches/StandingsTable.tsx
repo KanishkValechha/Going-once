@@ -2,14 +2,13 @@
 
 import { LogoOne } from '@/components/brand/Logo';
 import { TeamBib } from '@/components/teams/TeamBib';
-import { matchTally, type BracketView, type StandingGroup } from '@/helpers/matches';
+import { type BracketView, type StandingGroup } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
 /** Every league or group table in a tournament, with the scoring rule underneath. */
 export function Standings({ data, onSheet = false }: { data: BracketView; onSheet?: boolean }) {
   const groups = data.standings.filter((g) => g.rows.length > 0);
   const qualify = data.bracket.format === 'groups_knockout' ? (data.bracket.advancePerGroup ?? 0) : 0;
-  const tally = matchTally(data.matches.filter((m) => m.stage === 'group'));
   if (groups.length === 0) return null;
   return (
     <div className="@container flex flex-col gap-6">
@@ -24,18 +23,11 @@ export function Standings({ data, onSheet = false }: { data: BracketView; onShee
           />
         ))}
       </div>
-      <div className="flex flex-col gap-1 text-muted-foreground">
-        <p className="font-semibold text-foreground">
-          {tally.complete ? 'Final positions.' : `After ${tally.done} of ${tally.total} matches.`}{' '}
-          {!tally.complete && (
-            <span className="font-normal text-muted-foreground">Live matches count once they finish.</span>
-          )}
-        </p>
-        <p>
-          {tableRule(data)}
-          {qualify > 0 && ` The top ${qualify === 1 ? 'team goes' : `${qualify} go`} through.`}
-        </p>
-      </div>
+      <p className="text-muted-foreground">
+        {tableRule(data)}
+        {qualify > 0 && ` The top ${qualify === 1 ? 'team goes' : `${qualify} go`} through.`}
+        {data.matches.some((m) => m.stage === 'group' && m.isLive) && ' Live matches count once they finish.'}
+      </p>
     </div>
   );
 }
@@ -55,7 +47,7 @@ const signed = (n: number, digits = 0) => {
   return Number(text) === 0 ? text : n > 0 ? `+${text}` : `−${text}`;
 };
 
-const NUM = 'w-9 px-0 text-center tabular-nums';
+const NUM = 'w-8 @md:w-11 px-0 text-center tabular-nums';
 const DIFF = 'px-0 text-center text-muted-foreground tabular-nums';
 /** Won, drawn and lost only appear once the table itself has room for them. */
 const WIDE = cn(NUM, 'hidden @md:table-cell');
@@ -91,15 +83,15 @@ function StandingsTable({
             <Head abbr="Won" short="W" className={WIDE} />
             {rules.kind !== 'sets' && <Head abbr={nrr ? 'Tied' : 'Drawn'} short={nrr ? 'T' : 'D'} className={WIDE} />}
             <Head abbr="Lost" short="L" className={WIDE} />
-            {inSets && <Head abbr="Set difference" short="Sets" className="w-12 px-0 text-center" />}
+            {inSets && <Head abbr="Set difference" short="Sets" className="w-11 px-0 text-center" />}
             {inSets ? (
-              <Head abbr="Point difference" short="+/−" className="hidden w-12 px-0 text-center @md:table-cell" />
+              <Head abbr="Point difference" short="+/−" className="w-11 px-0 text-center @md:w-14" />
             ) : nrr ? (
               <Head abbr="Net run rate" short="NRR" className="w-16 px-0 text-center" />
             ) : (
               <Head abbr="Score difference" short="+/−" className="w-12 px-0 text-center" />
             )}
-            <Head abbr="Points" short="Pts" className="w-12 px-0 text-right" />
+            <Head abbr="Points" short="Pts" className="w-10 @md:w-14 px-0 text-right" />
           </tr>
         </thead>
         <tbody>
@@ -110,7 +102,7 @@ function StandingsTable({
               <tr
                 key={r.teamId}
                 className={cn(
-                  'h-14 border-b border-border',
+                  'h-14 border-b border-border @xl:h-16 @xl:text-lg',
                   // The cut-off between going through and going home.
                   qualify > 0 && i === qualify - 1 && 'border-b-2 border-b-court',
                 )}
@@ -121,7 +113,7 @@ function StandingsTable({
                 <th scope="row" className="pr-2 text-left font-semibold">
                   <span className="flex items-center gap-2.5">
                     <TeamBib id={r.teamId} name={r.name} size="sm" />
-                    <span className="line-clamp-2 min-w-0 leading-tight wrap-anywhere">{r.name}</span>
+                    <span className="line-clamp-2 min-w-0 leading-tight wrap-anywhere @xl:text-xl">{r.name}</span>
                   </span>
                 </th>
                 <td className={NUM}>{r.played}</td>
@@ -129,8 +121,8 @@ function StandingsTable({
                 {rules.kind !== 'sets' && <td className={WIDE}>{r.draw}</td>}
                 <td className={WIDE}>{r.loss}</td>
                 {inSets && <td className={DIFF}>{signed(r.setDiff)}</td>}
-                <td className={cn(DIFF, inSets && 'hidden @md:table-cell')}>{signed(r.net, nrr ? 3 : 0)}</td>
-                <td className="figure text-right text-2xl">{r.points}</td>
+                <td className={DIFF}>{signed(r.net, nrr ? 3 : 0)}</td>
+                <td className="figure text-right text-2xl font-black! @xl:text-3xl">{r.points}</td>
               </tr>
             );
           })}
@@ -145,7 +137,7 @@ export function Place({ n, first, through = false }: { n: number; first: boolean
   return (
     <span
       className={cn(
-        'figure flex size-8 items-center justify-center text-xl font-black!',
+        'figure flex size-8 shrink-0 items-center justify-center text-xl font-black!',
         first ? 'rounded-[7px] bg-ball text-ink' : through ? 'text-court' : 'text-foreground',
       )}
     >

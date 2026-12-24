@@ -16,7 +16,11 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const name = info && info.phase !== 'invalid' ? info.tournamentName : undefined;
   if (!name) return { title: 'Live' };
   const description = 'Bids, scores and the table as they happen. No sign-in.';
-  return { title: name, description, openGraph: { title: `${name}, live`, description, images: '/opengraph-image.png' } };
+  return {
+    title: name,
+    description,
+    openGraph: { title: `${name}, live`, description, images: '/opengraph-image.png' },
+  };
 }
 
 export default async function LivePage(props: Props) {

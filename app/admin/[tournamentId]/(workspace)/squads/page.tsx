@@ -6,16 +6,17 @@ import { api } from '@/convex/_generated/api';
 import { CaptainsView } from '@/components/squads/CaptainsView';
 import { PlayersView } from '@/components/squads/PlayersView';
 import { TeamsView } from '@/components/squads/TeamsView';
-import { Band, PageBody } from '@/components/shell/Band';
+import { PageBody, TitleBand } from '@/components/shell/Band';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
+import { formatAmount } from '@/helpers/format';
 
 const VIEWS = ['teams', 'players', 'captains'] as const;
 type View = (typeof VIEWS)[number];
 
 export default function SquadsPage() {
-  const { id, teams, progress } = useTournament();
+  const { id, tournament, teams, progress } = useTournament();
   const players = useQuery(api.players.listByTournament, { tournamentId: id });
   const router = useRouter();
   const pathname = usePathname();
@@ -24,9 +25,14 @@ export default function SquadsPage() {
 
   return (
     <>
-      <Band>
-        <h1 className="display text-4xl sm:text-6xl">Squads</h1>
-      </Band>
+      <TitleBand
+        title="Squads"
+        detail={
+          progress.soldCount > 0
+            ? `${progress.soldCount} of ${progress.playerCount} players sold for ${formatAmount(progress.spent)}.`
+            : `${tournament.rosterSize} players in each squad.`
+        }
+      />
       <PageBody className="flex flex-col gap-6">
         <Segmented
           label="Squads view"

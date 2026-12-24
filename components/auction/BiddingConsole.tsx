@@ -117,7 +117,7 @@ export function BiddingConsole({
 
   return (
     <div className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] ">
-      <div className="lg:court contents lg:flex lg:min-h-0 lg:flex-col lg:gap-5 lg:p-6">
+      <div className="lg:court contents lg:flex lg:min-h-0 lg:flex-col lg:gap-5 lg:p-6 lg:pt-[calc(1.5rem+var(--overlap))]">
         <CourtLines className="max-lg:hidden" />
         <MobileLot player={player} currentBid={currentBid} leader={leader} call={call ?? 0} />
         <DesktopLot player={player} currentBid={currentBid} leader={leader} call={call ?? 0} onSellNow={sell} />
@@ -186,14 +186,14 @@ export function BiddingConsole({
       <section
         aria-label="Bids"
         className={cn(
-          'flex flex-1 flex-col gap-3 px-3 pt-3 lg:min-h-0 lg:gap-5 lg:p-6',
+          'flex flex-1 flex-col gap-3 px-3 pt-3 lg:mt-(--overlap) lg:min-h-0 lg:gap-5 lg:bg-background lg:p-6',
           call === 1 ? 'pb-40' : 'pb-28',
         )}
       >
         <NextBidControl bid={next} />
         <div
           className={cn(
-            'grid flex-1 auto-rows-[minmax(6rem,1fr)] grid-cols-2 gap-2 lg:min-h-0 lg:gap-3 lg:overflow-y-auto',
+            'grid flex-1 auto-rows-[minmax(7rem,1fr)] grid-cols-2 gap-2 lg:min-h-0 lg:gap-3 lg:overflow-y-auto',
             teams.length > 8 && 'lg:grid-cols-3',
           )}
         >
@@ -245,7 +245,10 @@ function MobileLot({ player, currentBid, leader, call }: LotProps) {
           </p>
         </div>
         <div className="flex max-w-[45%] flex-col items-end gap-1">
-          <p key={currentBid ?? 'none'} className="figure animate-bid-pop text-[2.75rem] font-black! text-ball">
+          <p
+            key={currentBid ?? 'none'}
+            className="figure proportional-nums! animate-bid-pop text-[2.75rem] font-black!"
+          >
             {currentBid === null ? '–' : formatAmount(currentBid)}
           </p>
           <p className="flex max-w-full items-center gap-1.5 text-[0.9375rem] font-semibold">
@@ -260,7 +263,7 @@ function MobileLot({ player, currentBid, leader, call }: LotProps) {
           </p>
         </div>
       </div>
-      <CallTrack step={call} size="sm" />
+      <CallTrack step={call} size="sm" quiet />
     </section>
   );
 }
@@ -282,8 +285,7 @@ function DesktopLot({ player, currentBid, leader, call, onSellNow }: LotProps & 
           key={currentBid ?? 'none'}
           style={figureFit(amount)}
           className={cn(
-            'figure animate-bid-pop text-[calc(clamp(8rem,24dvh,15rem)*var(--fit))] font-black!',
-            currentBid === null ? 'text-white' : 'text-ball',
+            'figure proportional-nums! animate-bid-pop text-[calc(clamp(8rem,24dvh,15rem)*var(--fit))] font-black!',
           )}
         >
           {amount}
@@ -303,7 +305,7 @@ function DesktopLot({ player, currentBid, leader, call, onSellNow }: LotProps & 
           )}
         </div>
       </div>
-      <CallTrack step={call} />
+      <CallTrack step={call} quiet />
     </section>
   );
 }

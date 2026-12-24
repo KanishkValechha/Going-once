@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Pencil, Undo2 } from 'lucide-react';
-import { CourtLines } from '@/components/brand/CourtLines';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
@@ -96,7 +95,6 @@ export function CricketPad({
   return (
     <>
       <div className="court rounded-xl p-4">
-        <CourtLines variant="centre" sport="cricket" />
         <div className="flex items-center gap-3">
           <TeamBib id={side === 'A' ? match.teamAId : match.teamBId} name={names[side]} />
           <p className="heading min-w-0 flex-1 text-lg wrap-anywhere">{names[side]}</p>
@@ -227,7 +225,7 @@ function PadKey({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        'rounded-lg border border-input/60 bg-surface select-none active:brightness-95',
+        'rounded-lg border border-input bg-surface select-none active:brightness-95',
         small ? 'h-13 text-lg font-semibold' : 'figure h-16 text-3xl',
         className,
       )}

@@ -172,7 +172,7 @@ function ScorePad({ match, data, onClose }: { match: Match; data: BracketView; o
                 type="button"
                 disabled={busy}
                 onClick={() => void start(side)}
-                className="flex min-h-16 items-center gap-3 rounded-xl border-2 border-border px-4 py-2 transition-colors hover:border-court hover:bg-court-tint disabled:opacity-50"
+                className="flex min-h-16 items-center gap-3 rounded-xl border-2 border-input px-4 py-2 transition-colors hover:border-court hover:bg-court-tint disabled:opacity-50"
               >
                 {team}
                 <span className="font-semibold text-court">Bat first</span>

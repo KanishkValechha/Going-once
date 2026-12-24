@@ -9,18 +9,20 @@ import { cn } from '@/lib/utils';
  * action. `default` (court blue) is every other primary action.
  */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1.15em]",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1.15em]",
   {
     variants: {
       variant: {
-        'default': 'bg-court text-white hover:bg-court-deep',
-        'ball': 'bg-ball text-ink hover:bg-ball-deep',
-        'secondary': 'border border-input/60 bg-surface text-foreground hover:border-input hover:bg-surface-2/60',
-        'destructive': 'bg-destructive text-white hover:bg-destructive/90',
-        'destructive-quiet': 'text-destructive hover:bg-destructive-tint',
-        'ghost': 'text-muted-foreground hover:bg-surface-2 hover:text-foreground',
+        'default': 'bg-court text-white hover:bg-court-deep disabled:bg-surface-2 disabled:text-muted-foreground',
+        'ball': 'bg-ball text-ink hover:bg-ball-deep disabled:bg-surface-2 disabled:text-muted-foreground',
+        'secondary':
+          'border border-input bg-surface text-foreground hover:bg-surface-2/60 disabled:border-transparent disabled:bg-surface-2 disabled:text-muted-foreground',
+        'destructive':
+          'bg-destructive text-white hover:bg-destructive/90 disabled:bg-surface-2 disabled:text-muted-foreground',
+        'destructive-quiet': 'text-destructive hover:bg-destructive-tint disabled:opacity-60',
+        'ghost': 'text-muted-foreground hover:bg-surface-2 hover:text-foreground disabled:opacity-60',
         /** Outlined, for blue court panels. */
-        'on-court': 'border-2 border-white text-white hover:bg-white/16',
+        'on-court': 'border-2 border-white text-white hover:bg-white/16 disabled:opacity-60',
         /** Quiet, for the blue header. */
         'court-ghost': 'text-white hover:bg-white/16',
         'link': 'h-auto! px-0! text-court underline-offset-4 hover:underline',

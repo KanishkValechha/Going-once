@@ -64,8 +64,10 @@ export function TeamsView({ players }: { players: PlayerWithImage[] }) {
                 </span>
               </span>
               <span className="text-right">
-                <span className="figure block text-xl">{formatAmount(t.remainingBudget)}</span>
-                <span className="block text-[0.9375rem] text-muted-foreground">
+                <span className="block">
+                  <span className="figure text-xl">{formatAmount(t.remainingBudget)}</span> left
+                </span>
+                <span className="block text-[0.9375rem] text-muted-foreground tabular-nums">
                   {spent(t._id) > 0 ? `${formatAmount(spent(t._id))} spent` : 'to spend'}
                 </span>
               </span>

@@ -5,14 +5,19 @@ import { DetailsForm } from '@/components/settings/DetailsForm';
 import { FinishTournament } from '@/components/settings/FinishTournament';
 import { Members } from '@/components/settings/Members';
 import { ResetLink } from '@/components/settings/ResetLink';
-import { Band, PageBody } from '@/components/shell/Band';
+import { PageBody, TitleBand } from '@/components/shell/Band';
+import { useTournament } from '@/components/shell/TournamentContext';
+import { SPORTS, describeRules, rulesOf } from '@/convex/lib/sports';
 
 export default function SettingsPage() {
+  const { tournament } = useTournament();
+  const rules = describeRules(rulesOf(tournament).rules);
   return (
     <>
-      <Band>
-        <h1 className="display text-4xl sm:text-6xl">Settings</h1>
-      </Band>
+      <TitleBand
+        title="Settings"
+        detail={tournament.sport ? `${SPORTS[tournament.sport].label}. ${rules}.` : `${rules}.`}
+      />
       <PageBody className="divide-y divide-border *:first:pt-0">
         <Section title="Tournament">
           <DetailsForm />

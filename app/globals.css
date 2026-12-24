@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+/* A projector or TV, read from across the room. */
+@custom-variant tv (@media (min-width: 1700px));
+
 /*
   Going Once design system: "Hard court".
 
@@ -52,6 +55,9 @@
   --warning: #8a5200;
   --warning-tint: #fff0cf;
   --live: #e0261b;
+
+  /* How tall the header above a <Band> is. */
+  --header: calc(4.5rem + env(safe-area-inset-top));
   --live-tint: #fde7e5;
 }
 
@@ -178,15 +184,6 @@
     text-wrap: balance;
   }
 
-  /* Section and card headings: same family at normal width. */
-  .heading {
-    font-family: var(--font-display);
-    font-weight: 900;
-    font-stretch: 100%;
-    letter-spacing: -0.015em;
-    line-height: 1.12;
-  }
-
   /* Every score, price, budget and position: same family, condensed, with
      tabular digits so live numbers never shift sideways. */
   .figure {
@@ -237,6 +234,17 @@
   }
 }
 
+/* Page headers. Blue on their own, and clear while they sit on top of a band. */
+@utility page-header {
+  background-color: var(--court);
+  color: #ffffff;
+  --ring: #ffffff;
+  &:not([data-scrolled]):has(~ * > [data-band]:first-child),
+  &:not([data-scrolled]):has(+ [data-band]) {
+    background-color: transparent;
+  }
+}
+
 /* Blue painted panel. Pair with <CourtLines /> or <Watermark />. */
 @utility court {
   position: relative;
@@ -245,16 +253,34 @@
   background-color: var(--court);
   color: #ffffff;
   --ring: #ffffff;
+  /* Some bib colours are close to court blue, so bibs get a white edge here. */
+  --bib-edge: 2px;
+  --bib-edge-colour: #ffffff;
+}
+
+/* Section and card headings: same family at normal width. */
+@utility heading {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 100%;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+}
+
+/* The first blue panel on a page slides up behind a clear header, so its
+   artwork carries on through instead of being cut off by the header's edge. */
+@utility under-header {
+  margin-top: calc(-1 * var(--header));
+  padding-top: var(--header);
 }
 
 @keyframes bid-pop {
+  /* Never fades: the number has to be readable the whole way through. */
   0% {
-    transform: translateY(0.35em);
-    opacity: 0;
+    transform: translateY(0.12em) scale(0.94);
   }
   100% {
     transform: none;
-    opacity: 1;
   }
 }
 

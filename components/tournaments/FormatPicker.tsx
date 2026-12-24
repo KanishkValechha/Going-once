@@ -25,7 +25,7 @@ export function FormatPicker({
             key={f}
             className={cn(
               'flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors has-focus-visible:outline-3 has-focus-visible:outline-court',
-              value === f ? 'border-court bg-court-tint' : 'border-input/60 bg-surface hover:border-input',
+              value === f ? 'border-court bg-court-tint' : 'border-input bg-surface hover:border-court',
             )}
           >
             <input

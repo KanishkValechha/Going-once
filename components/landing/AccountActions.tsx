@@ -6,21 +6,19 @@ import { ArrowRight } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import { Button } from '@/components/ui/button';
 
-/** Sign in / create account, or the way into the app for people already signed in. */
+/** Sign in, with sign-up for people who were invited, or the way into the app for people already signed in. */
 export function AccountActions() {
   return (
     <div className="flex min-h-13 flex-col gap-4">
       <Unauthenticated>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button variant="ball" size="lg" asChild>
-            <a href="/sign-up">Create an account</a>
-          </Button>
-          <Button variant="on-court" size="lg" asChild>
-            <a href="/sign-in">Sign in</a>
-          </Button>
-        </div>
-        <p className="max-w-md text-white/85">
-          Running tournaments is by invitation. Ask an organizer to add your email, then sign in with it.
+        <Button variant="ball" size="lg" asChild className="sm:min-w-48 sm:self-start">
+          <a href="/sign-in">Sign in</a>
+        </Button>
+        <p className="max-w-md text-white/90">
+          Running tournaments is by invitation, so ask an organizer to add your email.{' '}
+          <a href="/sign-up" className="inline-block py-1.5 font-semibold text-white underline underline-offset-4">
+            Been invited? Create your account
+          </a>
         </p>
       </Unauthenticated>
       <Authenticated>

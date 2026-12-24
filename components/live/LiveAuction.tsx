@@ -26,11 +26,13 @@ export function LiveAuction({ token }: { token: string }) {
   if (ticker === undefined) return <Spinner label="Joining the auction" />;
 
   return (
-    <main className="grid flex-1 max-lg:content-start lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]">
+    <main className="grid flex-1 lg:-mt-(--header) lg:bg-court max-lg:content-start lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem] tv:grid-cols-[minmax(0,1fr)_42rem]">
       <Stage ticker={ticker} />
-      <section className="px-4 py-6 sm:px-6 lg:px-8">
-        <h2 className="heading mb-3 text-2xl">Squads</h2>
-        <LiveSquads token={token} stage />
+      <section className="bg-background px-4 py-6 sm:px-6 lg:mt-(--header) lg:px-8">
+        <div className="tv:[zoom:1.4]">
+          <h2 className="heading mb-3 text-2xl">Squads</h2>
+          <LiveSquads token={token} stage />
+        </div>
       </section>
       <p className="sr-only" aria-live="polite">
         {announce(ticker)}
@@ -52,7 +54,7 @@ function announce(t: Ticker): string {
   return `${t.leadingTeam.name} lead at ${formatAmount(t.currentBid)}.${call}`;
 }
 
-const STAGE = 'court flex flex-col px-4 pt-4 pb-6 sm:px-6 sm:pb-8 lg:pt-6 lg:pb-10';
+const STAGE = 'court flex flex-col px-4 pt-4 pb-6 sm:px-6 sm:pb-8 lg:px-10 lg:pt-[calc(var(--header)+1.5rem)] lg:pb-10';
 
 function Stage({ ticker }: { ticker: Ticker }) {
   if (ticker.phase === 'idle' || ticker.phase === 'invalid') {
@@ -72,7 +74,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
   if (ticker.phase === 'result') {
     return (
       <section className={`${STAGE} items-center justify-center gap-7 py-10! text-center lg:gap-10`}>
-        <CourtLines variant="centre" />
+        <CourtLines className="max-lg:hidden" />
         <div className="flex flex-col items-center gap-3 lg:gap-5">
           <AvatarImage
             src={player.imageUrl}
@@ -105,7 +107,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
 
   return (
     <section className={STAGE}>
-      <CourtLines />
+      <CourtLines className="max-lg:hidden" />
       <div className="flex items-center gap-4 lg:gap-7">
         <AvatarImage
           src={player.imageUrl}
@@ -114,19 +116,19 @@ function Stage({ ticker }: { ticker: Ticker }) {
         />
         <div className="min-w-0">
           <h2 className="display text-3xl break-words lg:text-6xl xl:text-7xl">{player.name}</h2>
-          {player.role && <p className="mt-2 text-lg text-white/85 lg:mt-3 lg:text-2xl">{player.role}</p>}
+          {player.role && <p className="mt-2 text-lg text-white/90 lg:mt-3 lg:text-2xl tv:text-4xl">{player.role}</p>}
         </div>
       </div>
 
       <div className="flex flex-1 flex-col justify-center py-7 lg:py-6">
-        <p className="text-lg text-white/85 lg:text-2xl">
+        <p className="text-lg text-white/90 lg:text-2xl tv:text-4xl">
           {ticker.leadingTeam ? 'Current bid' : 'No bids yet, opens at'}
         </p>
         <p
           key={ticker.currentBid ?? 'none'}
           style={figureFit(amount)}
           className={cn(
-            'figure animate-bid-pop font-black! text-[calc(clamp(6rem,33vw,9rem)*var(--fit))] lg:text-[calc(clamp(10rem,min(17vw,30dvh),20rem)*var(--fit))]',
+            'figure proportional-nums! animate-bid-pop font-black! text-[calc(clamp(6rem,33vw,9rem)*var(--fit))] lg:text-[calc(clamp(10rem,min(17vw,30dvh),20rem)*var(--fit))]',
             ticker.currentBid !== null && 'text-ball',
           )}
         >
@@ -135,8 +137,12 @@ function Stage({ ticker }: { ticker: Ticker }) {
         <div className="mt-4 flex min-h-14 items-center gap-3 lg:mt-6 lg:min-h-20 lg:gap-5">
           {ticker.leadingTeam && (
             <>
-              <TeamBib name={ticker.leadingTeam.name} size="lg" className="lg:size-20 lg:pt-2 lg:text-2xl" />
-              <p className="heading min-w-0 text-2xl break-words lg:text-5xl">{ticker.leadingTeam.name}</p>
+              <TeamBib
+                name={ticker.leadingTeam.name}
+                size="lg"
+                className="lg:size-20 lg:pt-2 lg:text-2xl tv:size-24 tv:text-3xl"
+              />
+              <p className="heading min-w-0 text-2xl break-words lg:text-5xl tv:text-6xl">{ticker.leadingTeam.name}</p>
             </>
           )}
         </div>

@@ -30,17 +30,36 @@ export function matchTally(matches: Match[]) {
   return { total: playable.length, done, complete: playable.length > 0 && done === playable.length };
 }
 
+export type Champion = {
+  id: string;
+  name: string;
+  /** How they won it: "Beat Strikers 2–1 in the final". */
+  how: string;
+  /** The final's set scores or small print, when there is any. */
+  detail: string | null;
+};
+
 /** Winner of the final, or the top of a league once every match is in. */
-export function findChampion(data: BracketView): { id: string; name: string } | null {
+export function findChampion(data: BracketView): Champion | null {
   const knockout = data.matches.filter((m) => m.stage === 'knockout');
   if (knockout.length > 0) {
     const final = knockout.reduce((last, m) => (m.round > last.round ? m : last));
-    return final.status === 'done' && final.winnerTeamId && final.winnerName
-      ? { id: final.winnerTeamId, name: final.winnerName }
-      : null;
+    if (final.status !== 'done' || !final.winnerTeamId || !final.winnerName) return null;
+    const side: Side = final.winnerTeamId === final.teamAId ? 'A' : 'B';
+    const other = otherSide(side);
+    const loser = sideName(final, other, data.matches);
+    const [won, lost] = [sideScore(final, side), sideScore(final, other)];
+    return {
+      id: final.winnerTeamId,
+      name: final.winnerName,
+      how: final.cricket ? `Beat ${loser} in the final` : `Beat ${loser} ${won.main}–${lost.main} in the final`,
+      detail: final.cricket ? `${won.main} to ${lost.main}` : scoreNote(final, data.matches, data.sport),
+    };
   }
   const top = data.standings[0]?.rows[0];
-  return top && matchTally(data.matches).complete ? { id: top.teamId, name: top.name } : null;
+  return top && matchTally(data.matches).complete
+    ? { id: top.teamId, name: top.name, how: `Top of the table on ${top.points} points`, detail: null }
+    : null;
 }
 
 export type MatchRound = { key: string; title: string; matches: Match[] };
@@ -175,8 +194,11 @@ export function scoreNote(m: Match, matches: Match[], sport: Sport): string | nu
   if (m.isLive && m.sets) {
     const before = m.sets.slice(0, -1);
     if (before.length === 0) return null;
-    const won = setsWon(before);
-    return `Set ${m.sets.length}. Sets ${won.a}–${won.b} (${setLine(before)})`;
+    // Names the winner of each set, since the team in front now may have lost the last one.
+    // The word joiners keep 25–21 on one line.
+    const last = before[before.length - 1];
+    const winner = sideName(m, last.a > last.b ? 'A' : 'B', matches);
+    return `Set ${m.sets.length}. ${winner} won set ${before.length}, ${Math.max(last.a, last.b)}\u2060–\u2060${Math.min(last.a, last.b)}`;
   }
   if (m.isLive && m.cricket) return chaseLine(m.cricket);
   if (m.status !== 'done') return null;

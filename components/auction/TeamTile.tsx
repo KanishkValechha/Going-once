@@ -49,10 +49,10 @@ export function TeamTile({
         // Sizes below follow the tile, not the screen: nine or more teams make narrow tiles.
         '@container flex min-h-24 flex-col justify-between gap-2 rounded-xl border-2 p-3 text-left transition-[background-color,border-color,transform] duration-150 active:translate-y-px lg:min-h-0 lg:p-4',
         leading
-          ? 'border-court bg-court text-white'
+          ? 'border-court bg-court text-white [--bib-edge-colour:#fff] [--bib-edge:2px]'
           : blocked
             ? 'border-transparent bg-surface-2 text-muted-foreground'
-            : 'border-border bg-surface hover:border-court hover:bg-court-tint',
+            : 'border-input bg-surface hover:border-court hover:bg-court-tint',
       )}
     >
       <span className="flex w-full items-start gap-2.5 lg:@min-[14rem]:gap-3.5">
@@ -69,23 +69,41 @@ export function TeamTile({
         </span>
         {shortcut && <Kbd className={cn(leading && 'border-white/50 text-white')}>{shortcut}</Kbd>}
       </span>
-      <span className="flex w-full items-baseline justify-between gap-2 text-[0.9375rem] lg:@min-[14rem]:text-lg">
+      {/* Narrow tiles put the limits on their own line, so a five-figure bid still fits. */}
+      <span className="flex w-full flex-col gap-1 @min-[14rem]:flex-row @min-[14rem]:items-end @min-[14rem]:justify-between">
+        {leading || full ? (
+          <span className="heading text-xl lg:@min-[14rem]:text-3xl">{leading ? 'Leading' : 'Squad full'}</span>
+        ) : (
+          <span
+            className={cn(
+              'flex items-baseline gap-1.5 leading-none lg:@min-[14rem]:flex-col lg:@min-[14rem]:gap-0.5',
+              !priced && 'text-court',
+            )}
+          >
+            <span className="font-semibold lg:@min-[14rem]:text-lg">Bid </span>
+            <span className="figure font-black! text-[1.75rem] lg:@min-[14rem]:text-5xl">{formatAmount(amount)}</span>
+          </span>
+        )}
         <span
           className={cn(
-            'tabular-nums',
-            !leading &&
-              (priced
-                ? 'font-semibold text-destructive'
-                : low && !full
-                  ? 'font-semibold text-warning'
-                  : 'text-muted-foreground'),
+            'flex justify-between gap-2 text-[0.875rem] leading-[1.3] tabular-nums @min-[14rem]:flex-col @min-[14rem]:gap-0 @min-[14rem]:text-right lg:@min-[14rem]:text-lg',
+            leading ? 'text-white' : 'text-muted-foreground',
           )}
         >
-          {leading ? 'Leading' : full ? 'Squad full' : `Max ${formatAmount(maxBid)}`}
-        </span>
-        <span className={cn('tabular-nums', leading ? 'text-white/85' : 'text-muted-foreground')}>
-          <span className="sr-only">Players: </span>
-          {playersWon}/{rosterSize}
+          {!full && (
+            <span
+              className={cn(
+                !leading &&
+                  (priced ? 'font-semibold text-destructive' : low ? 'font-semibold text-warning' : undefined),
+              )}
+            >
+              Max {formatAmount(maxBid)}
+            </span>
+          )}
+          <span>
+            {playersWon}/{rosterSize}
+            <span className="sr-only @min-[14rem]:not-sr-only"> players</span>
+          </span>
         </span>
       </span>
     </button>

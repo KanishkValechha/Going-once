@@ -16,7 +16,7 @@ export function AppHeader() {
   const onPeople = usePathname().startsWith('/internal');
 
   return (
-    <header className="court pt-[env(safe-area-inset-top)]">
+    <header className="page-header relative z-10 pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link href="/admin" aria-label="Going Once, your tournaments" className="flex min-h-11 items-center rounded-lg">
           <Logo />

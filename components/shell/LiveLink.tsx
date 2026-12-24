@@ -29,6 +29,8 @@ import { useTournament } from './TournamentContext';
 export function LiveLinkButton({ onCourt = false }: { onCourt?: boolean }) {
   const { tournament } = useTournament();
   const onAir = tournament.status === 'live';
+  // A finished tournament is closed, but its link keeps working, so it isn't "off air".
+  const over = tournament.status === 'completed';
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -36,13 +38,20 @@ export function LiveLinkButton({ onCourt = false }: { onCourt?: boolean }) {
           // Lit up like a studio sign: solid while on air, an outline while off.
           variant={onCourt && !onAir ? 'on-court' : 'secondary'}
           className={cn(onCourt && onAir && 'border-white')}
-          aria-label={onAir ? 'On air. Share live link' : 'Off air. Go on air'}
+          aria-label={onAir ? 'On air. Share live link' : over ? 'Finished. Share the results' : 'Off air. Go on air'}
         >
-          <span
-            aria-hidden
-            className={cn('size-2.5 rounded-full', onAir ? 'bg-live' : onCourt ? 'border-2 border-white' : 'bg-input')}
-          />
-          {onAir ? 'On air' : 'Off air'}
+          {over ? (
+            <Check />
+          ) : (
+            <span
+              aria-hidden
+              className={cn(
+                'size-2.5 rounded-full',
+                onAir ? 'bg-live' : onCourt ? 'border-2 border-white' : 'bg-input',
+              )}
+            />
+          )}
+          {onAir ? 'On air' : over ? 'Finished' : 'Off air'}
         </Button>
       </DialogTrigger>
       <DialogContent>

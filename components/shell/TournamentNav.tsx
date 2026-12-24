@@ -6,6 +6,7 @@ import { ArrowLeft, Gavel, House, ListOrdered, Settings, Shirt, Swords } from 'l
 import { useTournament } from '@/components/shell/TournamentContext';
 import { LiveLinkButton } from '@/components/shell/LiveLink';
 import { Button } from '@/components/ui/button';
+import { useScrolled } from '@/lib/useScrolled';
 import { cn } from '@/lib/utils';
 
 /** The five places in a tournament, in the order you use them. */
@@ -34,9 +35,13 @@ export function TournamentHeader() {
   const { id, tournament } = useTournament();
   const places = usePlaces();
   const settingsActive = usePathname().endsWith('/settings');
+  const scrolled = useScrolled();
 
   return (
-    <header className="court sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
+    <header
+      data-scrolled={scrolled || undefined}
+      className="page-header sticky top-0 z-30 pt-[env(safe-area-inset-top)]"
+    >
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-2 sm:pr-3 sm:pl-6">
         <Button variant="court-ghost" size="icon" asChild className="sm:-ml-3">
           <Link href="/admin" aria-label="All tournaments">
@@ -45,7 +50,7 @@ export function TournamentHeader() {
         </Button>
         <Link href={`/admin/${id}`} className="flex min-h-11 min-w-0 flex-1 items-center rounded-lg">
           {/* Two smaller lines on phones, so longer names still fit beside the buttons. */}
-          <span className="heading line-clamp-2 text-[0.9375rem] leading-[1.15] sm:line-clamp-1 sm:text-xl">
+          <span className="heading line-clamp-2 text-[0.9375rem] leading-[1.2] max-sm:font-bold max-sm:tracking-normal max-sm:[font-stretch:88%] sm:line-clamp-1 sm:text-xl">
             {tournament.name}
           </span>
         </Link>
@@ -111,7 +116,7 @@ export function TournamentTabBar() {
 
 function LiveDot({ className }: { className?: string }) {
   return (
-    <span className={cn('size-2.5 animate-blink rounded-full bg-live', className)}>
+    <span className={cn('size-2.5 rounded-full bg-live', className)}>
       <span className="sr-only">Match on now</span>
     </span>
   );

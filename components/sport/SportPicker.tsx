@@ -25,7 +25,7 @@ export function SportPicker({
             key={s}
             className={cn(
               'flex min-h-21 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border px-1 py-2 text-center leading-tight font-semibold transition-colors has-focus-visible:outline-3 has-focus-visible:outline-court',
-              value === s ? 'border-court bg-court text-white' : 'border-input/60 bg-surface hover:border-input',
+              value === s ? 'border-court bg-court text-white' : 'border-input bg-surface hover:border-court',
             )}
           >
             <input

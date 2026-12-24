@@ -39,9 +39,17 @@ export function TeamBib({
   return (
     <span
       aria-hidden
-      style={{ backgroundColor: bib.bg, color: bib.fg }}
-      className={cn('bib figure flex shrink-0 items-center justify-center', SIZES[size], className)}
+      style={{ color: bib.fg }}
+      className={cn(
+        'bib figure relative isolate flex shrink-0 items-center justify-center bg-(--bib-edge-colour,transparent)',
+        SIZES[size],
+        className,
+      )}
     >
+      <span
+        style={{ backgroundColor: bib.bg }}
+        className="bib absolute inset-(--bib-edge,0px) -z-10 rounded-[inherit]"
+      />
       {label ? teamCode(label) : '?'}
     </span>
   );

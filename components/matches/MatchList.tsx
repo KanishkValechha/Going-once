@@ -23,11 +23,11 @@ export function MatchList({ matches, onSelect }: { matches: Match[]; onSelect?: 
   const current = rounds.find((r) => r.matches.some((m) => m.status !== 'done')) ?? rounds[rounds.length - 1];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="@container flex flex-col gap-8">
       {upNext.length > 0 && (
         <section aria-label="Up next">
           <h2 className="heading mb-3 text-2xl">Up next</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
             {upNext.map((m) => (
               <MatchCard key={m._id} match={m} matches={matches} onSelect={onSelect} />
             ))}
@@ -89,7 +89,7 @@ function RoundSection({
         </button>
       </h3>
       {open && (
-        <div className="grid grid-cols-1 gap-2 py-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 py-2 @xl:grid-cols-2">
           {round.matches.map((m) => (
             <MatchCard key={m._id} match={m} matches={matches} onSelect={onSelect} showLabel={grouped} />
           ))}

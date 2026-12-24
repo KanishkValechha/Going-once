@@ -2,12 +2,13 @@
 
 import { MatchCard, type SelectMatch } from '@/components/matches/MatchCard';
 import { TeamBib } from '@/components/teams/TeamBib';
-import { groupByRound, isPlayable, type Match } from '@/helpers/matches';
+import { groupByRound, isPlayable, type Match, type MatchRound } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
 /**
- * The knockout, round by round. Phones swipe one round at a time with the next
- * one peeking in; from `md` up it becomes a connected tree.
+ * The knockout, round by round. A connected tree from `md` up. On phones the
+ * rounds stack, starting with the one that matters most: the round being played,
+ * or the final once it's over.
  */
 export function BracketTree({
   matches,
@@ -21,36 +22,71 @@ export function BracketTree({
 }) {
   const rounds = groupByRound(matches.filter((m) => m.stage === 'knockout'));
   if (rounds.length === 0) return null;
+  const now = rounds.findIndex((r) => r.matches.some((m) => isPlayable(m) && m.status !== 'done'));
+  const stacked = now === -1 ? [...rounds].reverse() : [...rounds.slice(now), ...rounds.slice(0, now).reverse()];
   return (
-    <div
-      className={cn(
-        'flex pb-2',
-        !onSheet && '-mx-4 snap-x snap-mandatory scroll-px-4 overflow-x-auto px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6',
+    <>
+      {!onSheet && (
+        <div className="flex flex-col gap-6 md:hidden">
+          {stacked.map((r) => (
+            <section key={r.key} aria-label={r.title}>
+              <RoundTitle round={r} />
+              <div className="flex flex-col gap-2.5">
+                {r.matches.map((m) =>
+                  m.isBye ? (
+                    <Bye key={m._id} match={m} />
+                  ) : (
+                    <MatchCard key={m._id} match={m} matches={matches} onSelect={onSelect} showLabel={false} />
+                  ),
+                )}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
-    >
+      <Tree rounds={rounds} matches={matches} onSelect={onSelect} onSheet={onSheet} />
+    </>
+  );
+}
+
+function RoundTitle({ round: r }: { round: MatchRound }) {
+  const playable = r.matches.filter(isPlayable);
+  const done = playable.filter((m) => m.status === 'done').length;
+  return (
+    <h3 className="heading mb-3 flex items-baseline gap-2 text-lg">
+      {r.title}
+      <span className="font-sans text-[0.9375rem] font-normal tracking-normal text-muted-foreground">
+        {done === playable.length ? 'Finished' : `${done} of ${playable.length} played`}
+      </span>
+    </h3>
+  );
+}
+
+function Tree({
+  rounds,
+  matches,
+  onSelect,
+  onSheet,
+}: {
+  rounds: MatchRound[];
+  matches: Match[];
+  onSelect?: SelectMatch;
+  onSheet: boolean;
+}) {
+  return (
+    <div className={cn('pb-2', onSheet ? 'flex' : 'hidden overflow-x-auto md:flex')}>
       {rounds.map((r, ri) => {
         const last = ri === rounds.length - 1;
-        const playable = r.matches.filter(isPlayable);
-        const done = playable.filter((m) => m.status === 'done').length;
         return (
           <section
             key={r.key}
             aria-label={r.title}
-            className={cn(
-              'flex shrink-0 snap-start flex-col',
-              onSheet ? 'min-w-0 flex-1 shrink' : 'w-[80%] max-w-80 md:w-auto md:max-w-none md:min-w-68 md:flex-1',
-              !last && (onSheet ? 'pr-8' : 'pr-3 md:pr-8'),
-            )}
+            className={cn('flex flex-1 flex-col', onSheet ? 'min-w-0' : 'min-w-68', !last && 'pr-8')}
           >
-            <h3 className="heading mb-3 flex items-baseline gap-2 text-lg">
-              {r.title}
-              <span className="font-sans text-[0.9375rem] font-normal tracking-normal text-muted-foreground">
-                {done === playable.length ? 'Finished' : `${done} of ${playable.length} played`}
-              </span>
-            </h3>
+            <RoundTitle round={r} />
             <div className="flex flex-1 flex-col">
               {r.matches.map((m) => (
-                <div key={m._id} className={cn('relative flex items-center py-1.5', onSheet ? 'flex-1' : 'md:flex-1')}>
+                <div key={m._id} className={'relative flex flex-1 items-center py-1.5'}>
                   {m.isBye ? (
                     <Bye match={m} />
                   ) : (
@@ -61,7 +97,6 @@ export function BracketTree({
                       aria-hidden
                       className={cn(
                         'absolute -right-4 w-4 border-input/70',
-                        !onSheet && 'hidden md:block',
                         m.slot % 2 === 0
                           ? 'top-1/2 bottom-0 rounded-tr-lg border-t-2 border-r-2'
                           : 'top-0 bottom-1/2 rounded-br-lg border-r-2 border-b-2',
@@ -69,13 +104,7 @@ export function BracketTree({
                     />
                   )}
                   {ri > 0 && (
-                    <span
-                      aria-hidden
-                      className={cn(
-                        'absolute top-1/2 -left-4 w-4 border-t-2 border-input/70',
-                        !onSheet && 'hidden md:block',
-                      )}
-                    />
+                    <span aria-hidden className={cn('absolute top-1/2 -left-4 w-4 border-t-2 border-input/70')} />
                   )}
                 </div>
               ))}

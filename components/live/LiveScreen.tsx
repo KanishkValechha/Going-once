@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from 'convex/react';
 import { ListOrdered, Network, Shirt, Swords } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
@@ -39,37 +39,56 @@ export function LiveScreen({ token }: { token: string }) {
   }
 
   const name = info.tournamentName ?? 'Tournament';
-  const auction = info.phase === 'auction';
   return (
     <SportProvider sport={info.sport}>
       <TeamsProvider teams={board.teams}>
-        <div className="flex min-h-dvh flex-col">
-          <header className="court pt-[env(safe-area-inset-top)]">
-            <div
-              className={cn(
-                'mx-auto flex flex-wrap items-center gap-x-6 gap-y-2 px-4 pt-4 pb-2 sm:px-6 lg:pt-6 lg:pb-4',
-                // The auction stage runs edge to edge, the matches don't.
-                !auction && 'max-w-[1600px]',
-              )}
-            >
-              <Logo className="h-10 sm:h-12" />
-              <ShareButton name={name} className="ml-auto lg:order-last" />
-              {/* The player is the headline during an auction, so the tournament steps back. */}
-              {auction && (
-                <h1 className="flex items-center gap-2.5 text-lg font-semibold max-lg:w-full max-lg:pt-1 lg:ml-2 lg:text-2xl">
+        <div className="flex min-h-dvh flex-col [--header:calc(4.5rem+env(safe-area-inset-top))] lg:[--header:6rem]">
+          {info.phase === 'auction' ? (
+            <>
+              {/* Clear on a wide screen, where the stage and its lines carry on behind it. */}
+              <LiveHeader name={name} className="lg:bg-transparent">
+                {/* The player is the headline during an auction, so the tournament steps back. */}
+                <h1 className="flex items-center gap-2.5 px-4 pb-1 text-lg font-semibold sm:px-6 lg:hidden">
                   <LiveBadge onCourt /> {name}
                 </h1>
-              )}
-            </div>
-          </header>
-          {auction ? (
-            <LiveAuction token={token} />
+              </LiveHeader>
+              <LiveAuction token={token} />
+            </>
           ) : (
             <MatchPhase token={token} name={name} final={info.phase === 'completed'} />
           )}
         </div>
       </TeamsProvider>
     </SportProvider>
+  );
+}
+
+/** Logo, name and share. The name only shows from `lg` up, where there is room on the row. */
+function LiveHeader({
+  name,
+  nameClassName,
+  className,
+  actions,
+  children,
+}: {
+  name: string;
+  nameClassName?: string;
+  className?: string;
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <header className={cn('page-header relative z-10 pt-[env(safe-area-inset-top)]', className)}>
+      <div className="flex h-18 items-center gap-6 px-4 sm:px-6 lg:h-24 lg:px-10">
+        <Logo className="h-10 sm:h-12" />
+        <p className={cn('hidden min-w-0 truncate text-2xl font-semibold lg:block', nameClassName)}>{name}</p>
+        <div className="ml-auto flex items-center gap-4">
+          {actions}
+          <ShareButton name={name} />
+        </div>
+      </div>
+      {children}
+    </header>
   );
 }
 
@@ -97,29 +116,44 @@ function MatchPhase({ token, name, final }: { token: string; name: string; final
     { value: 'squads' as const, label: 'Squads', icon: Shirt },
   ];
 
+  const live = data.matches.some((m) => m.isLive);
   return (
     <>
+      <LiveHeader
+        name={name}
+        // With a match on, the band is all score and the name moves up here.
+        nameClassName={live ? undefined : 'lg:hidden'}
+        actions={
+          <Segmented
+            onCourt
+            label="Show"
+            className="hidden lg:flex"
+            value={tab === 'squads' ? 'squads' : 'scores'}
+            onChange={(v) => setPicked(v === 'squads' ? 'squads' : 'matches')}
+            options={[
+              { value: 'scores', label: knockoutOnly ? 'Matches and bracket' : 'Matches and table' },
+              { value: 'squads', label: 'Squads' },
+            ]}
+          />
+        }
+      />
       <MatchBand
+        stage
         title={name}
         detail={final ? `All ${total} matches played.` : `${done} of ${total} matches played.`}
         matches={data.matches}
         onSelect={onSelect}
-        className="max-w-[1600px]"
+        className="max-w-none pt-2! lg:px-10 lg:pt-4! tv:pb-14"
       >
         {champion && <ChampionBanner {...champion} />}
       </MatchBand>
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-6 pb-28 sm:px-6 lg:pt-10 lg:pb-12">
-        <Segmented
-          label="Show"
-          className="mb-8 hidden lg:flex"
-          value={tab === 'squads' ? 'squads' : 'scores'}
-          onChange={(v) => setPicked(v === 'squads' ? 'squads' : 'matches')}
-          options={[
-            { value: 'scores', label: knockoutOnly ? 'Matches and bracket' : 'Matches and table' },
-            { value: 'squads', label: 'Squads' },
-          ]}
-        />
-        {tab === 'squads' ? <LiveSquads token={token} /> : <Scores data={data} tab={tab} onSelect={onSelect} />}
+      {/* On a projector everything below the score is half as big again. */}
+      <main className="w-full flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12 tv:[zoom:1.5] tv:px-7 tv:pt-7">
+        {tab === 'squads' ? (
+          <LiveSquads token={token} />
+        ) : (
+          <Scores data={data} tab={tab} onSelect={onSelect} over={!!champion} />
+        )}
       </main>
       {pad}
       <nav
@@ -154,47 +188,65 @@ function MatchPhase({ token, name, final }: { token: string; name: string; final
   );
 }
 
-/** Matches and table: one at a time on phones, side by side on a big screen. */
+/**
+ * Matches and table: one at a time on phones, side by side on a big screen.
+ * Once a knockout is over the bracket leads, because the final is what people
+ * came back for.
+ */
 function Scores({
   data,
   tab,
   onSelect,
+  over,
 }: {
   data: BracketView;
   tab: 'matches' | 'table';
   onSelect?: Parameters<typeof MatchList>[0]['onSelect'];
+  over: boolean;
 }) {
   const knockoutOnly = data.standings.length === 0;
   const hasBracket = data.matches.some((m) => m.stage === 'knockout');
+  const fullWidth = over && hasBracket;
+
+  const matches = (
+    <div className={cn('min-w-0', tab !== 'matches' && 'max-lg:hidden')}>
+      {onSelect && (
+        <p className="mb-5 rounded-lg bg-court-tint px-3 py-2.5 text-court">
+          You can update scores here. Tap a match to start.
+        </p>
+      )}
+      <MatchList matches={data.matches} onSelect={onSelect} />
+    </div>
+  );
+  const table = !knockoutOnly && (
+    <section aria-label="Table">
+      <h2 className="heading mb-2 text-2xl">{data.standings.length > 1 ? 'Groups' : 'Table'}</h2>
+      <Standings data={data} />
+    </section>
+  );
+  const bracket = hasBracket && (
+    <section aria-label="Knockout bracket">
+      <h2 className="heading mb-3 text-2xl">{knockoutOnly ? 'Bracket' : 'Knockout'}</h2>
+      <BracketTree matches={data.matches} onSelect={onSelect} />
+    </section>
+  );
+
   return (
     <div
       className={cn(
-        'grid gap-8 lg:gap-16',
-        knockoutOnly ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'lg:grid-cols-2',
+        'grid gap-10 lg:gap-16',
+        fullWidth
+          ? 'grid-cols-1'
+          : knockoutOnly
+            ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
+            : 'lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]',
       )}
     >
-      <div className={cn('min-w-0', tab !== 'matches' && 'max-lg:hidden')}>
-        {onSelect && (
-          <p className="mb-5 rounded-lg bg-court-tint px-3 py-2.5 text-court">
-            You can update scores here. Tap a match to start.
-          </p>
-        )}
-        <MatchList matches={data.matches} onSelect={onSelect} />
-      </div>
       <div className={cn('flex min-w-0 flex-col gap-10', tab !== 'table' && 'max-lg:hidden')}>
-        {!knockoutOnly && (
-          <section aria-label="Table">
-            <h2 className="heading mb-2 text-2xl">{data.standings.length > 1 ? 'Groups' : 'Table'}</h2>
-            <Standings data={data} />
-          </section>
-        )}
-        {hasBracket && (
-          <section aria-label="Knockout bracket">
-            <h2 className="heading mb-3 text-2xl">{knockoutOnly ? 'Bracket' : 'Knockout'}</h2>
-            <BracketTree matches={data.matches} onSelect={onSelect} />
-          </section>
-        )}
+        {over ? bracket : table}
+        {over ? table : bracket}
       </div>
+      {matches}
     </div>
   );
 }

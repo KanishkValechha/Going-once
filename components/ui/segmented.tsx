@@ -16,6 +16,7 @@ export function Segmented<T extends string>({
   onChange,
   options,
   label,
+  onCourt = false,
   className,
 }: {
   value: T;
@@ -23,13 +24,19 @@ export function Segmented<T extends string>({
   options: SegmentedOption<T>[];
   /** Accessible name for the group. */
   label: string;
+  /** For use on a blue panel. */
+  onCourt?: boolean;
   className?: string;
 }) {
   return (
     <div
       role="group"
       aria-label={label}
-      className={cn('no-scrollbar flex w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1 sm:w-fit', className)}
+      className={cn(
+        'no-scrollbar flex w-full gap-1 overflow-x-auto rounded-lg p-1 sm:w-fit',
+        onCourt ? 'bg-court-deep' : 'bg-surface-2',
+        className,
+      )}
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -40,8 +47,12 @@ export function Segmented<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              'flex h-10 flex-1 items-center justify-center gap-1.5 rounded-sm px-3 font-semibold whitespace-nowrap transition-colors sm:flex-none sm:px-4',
-              active ? 'bg-surface text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              'flex h-11 flex-1 items-center justify-center gap-1.5 rounded-sm px-3 font-semibold whitespace-nowrap transition-colors sm:flex-none sm:px-4',
+              active
+                ? 'bg-surface text-foreground shadow-sm'
+                : onCourt
+                  ? 'text-white hover:bg-white/14'
+                  : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {o.label}

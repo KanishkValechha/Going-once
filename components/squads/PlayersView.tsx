@@ -110,10 +110,15 @@ function PlayerRow({ player: p, onOpen }: { player: PlayerWithImage; onOpen: () 
         <span className="block truncate text-[0.9375rem] text-muted-foreground">{p.role || 'Player'}</span>
       </span>
       {p.status === 'sold' ? (
-        <span className="flex items-center gap-2.5">
-          <span className="figure text-lg">{formatAmount(p.soldPrice)}</span>
-          <TeamBib id={p.soldToTeamId} name={team?.name} size="sm" />
-          <span className="sr-only">Sold to {team?.name ?? 'a removed team'}</span>
+        <span className="flex max-w-[45%] shrink-0 flex-col items-end">
+          <span className="figure text-lg leading-tight">{formatAmount(p.soldPrice)}</span>
+          <span className="flex max-w-full items-center gap-1.5 text-[0.9375rem] text-muted-foreground">
+            <TeamBib id={p.soldToTeamId} name={team?.name} size="xs" />
+            <span className="truncate">
+              <span className="sr-only">Sold to </span>
+              {team?.name ?? 'Removed team'}
+            </span>
+          </span>
         </span>
       ) : p.status === 'unsold' ? (
         <Badge variant="warning">Unsold</Badge>

@@ -103,7 +103,7 @@ export function Decider({
             key={side}
             className={cn(
               'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 has-focus-visible:outline-3 has-focus-visible:outline-court',
-              value === side ? 'border-court bg-court-tint' : 'border-input/60',
+              value === side ? 'border-court bg-court-tint' : 'border-input',
             )}
           >
             <input

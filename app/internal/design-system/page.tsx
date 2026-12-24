@@ -198,15 +198,10 @@ function SportSection() {
     >
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {SPORT_ORDER.map((s) => (
-          <li key={s} className="grid grid-cols-2 gap-px overflow-hidden rounded-xl">
-            <div className="court flex h-44 flex-col justify-between p-4">
-              <CourtLines sport={s} />
-              <SportIcon sport={s} className="size-8 text-ball" />
-              <p className="heading text-lg">{SPORTS[s].label}</p>
-            </div>
-            <div className="court h-44">
-              <CourtLines sport={s} variant="centre" />
-            </div>
+          <li key={s} className="court flex h-52 flex-col justify-between rounded-xl p-5">
+            <CourtLines sport={s} />
+            <SportIcon sport={s} className="size-9 text-ball" />
+            <p className="heading text-2xl">{SPORTS[s].label}</p>
           </li>
         ))}
       </ul>
@@ -254,14 +249,22 @@ function AuctionSection() {
   return (
     <Section
       title="The call"
-      rule="Selling takes three presses, like a real auction. The console and the live screen fill in the same boxes at the same time."
+      rule="Selling takes three presses, like a real auction. The live screen fills the boxes in yellow. The console fills the same boxes in white with a tick, because yellow there is the button for the next call."
     >
       <div className="court flex flex-col gap-6 rounded-xl p-5 sm:p-8">
-        <CourtLines variant="centre" />
         <div className="flex min-h-24 items-center">
           {step === 3 ? <ResultStamp sold /> : <p className="figure text-8xl text-ball">400</p>}
         </div>
-        <CallTrack step={step} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <p className="mb-2 font-semibold">Live screen</p>
+            <CallTrack step={step} />
+          </div>
+          <div>
+            <p className="mb-2 font-semibold">Console</p>
+            <CallTrack step={step} quiet />
+          </div>
+        </div>
         <Button variant="on-court" className="self-start" onClick={() => setStep(((step + 1) % 4) as CallStep)}>
           Next step
         </Button>

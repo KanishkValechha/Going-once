@@ -31,27 +31,45 @@ A G that ends in a 1. "Going once" opens the auction, and first place closes the
 Every screen starts with a `<Band>`: solid blue, carrying on from the header, with the page title in
 `.display` and whatever is happening now. Under it, `<PageBody>` is white. Lists there are flat, with
 hairlines (`.ruled` and `.ruled-row`). Keep boxes for things you pick up and act on: a match, a
-tournament, a player in the pool.
+tournament, a player in the pool. Things you can tap get the darker `border-input` edge.
 
-A match in play shows two names over two huge numbers, with the number in front in yellow.
+The header is part of the band. `.page-header` turns clear while a band sits right under it, so the
+court lines run behind both, and goes solid blue once the page scrolls. Set `--header` when a screen
+has a taller one. Use `<TitleBand>` for a page with a title and one live fact, such as who is top.
+
+A match in play shows two names over two huge numbers, with the number in front in yellow. In cricket
+the side batting is marked "Batting", because the lower score isn't losing yet. Finished sets sit
+under the names, winner in bold.
+
+When a tournament ends, `<ChampionBanner>` puts the logo's 1 on a yellow tile beside the winner, and
+the knockout moves above the groups.
+
+## Projector
+
+The live page has a third size, `tv:`, from 1700px wide. The tournament name moves into the header, the
+score fills the width in digits about 21rem tall, and everything below is scaled up by half so it reads
+from the back of a hall. During an auction the squads scale up too.
 
 ## Rules
 
 1. **One yellow thing.** `ball` marks the next action on a screen, or the number in front when there
    is a score or a bid to read. Outside the logo and first place, use it once. Never use it as text
-   on white.
+   on white. On the console it belongs to the next call, so the price and the calls already made are
+   white there. The crowd's screen keeps them yellow.
 2. **Blue is the stage.** `court` is for what is happening now: the player up for bidding, the live
    match, the next step. Everything else is white.
 3. **Red means live or destructive.** `live` is for something happening right now. `destructive` is
    for deleting, a wicket or an error. Red isn't a brand colour, so it still means something when it
    turns up. It is hard to read on blue, so use `<LiveBadge onCourt />` there, which is white with
-   red text.
+   red text. A score is never red, even while it is live.
 4. **Touch targets are 44px or taller.** The main action sits at the bottom of the screen on phones.
 5. **Never rely on colour alone.** Bibs always have the team name beside them. States also have words.
+   On blue, bibs get a white edge from `--bib-edge`, so a blue or navy team still stands out. A
+   disabled button is grey, never a faded colour.
 6. **Say what happens.** Buttons name the action ("Draw matches", not "Submit"). Errors say what to
    do next. Confirm only when something is lost.
 7. **Motion marks a change.** The bid pops, the SOLD stamp lands, the live dot blinks. Nothing else
-   moves, and reduced-motion settings turn it all off.
+   moves. A number is never faded out, not even for a frame, and reduced-motion settings turn it all off.
 
 ## Type
 
@@ -79,26 +97,30 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
   that belong to a sport come from its entry in `SPORTS`.
 - `<SportProvider>` wraps a tournament and its live page. Inside it, `<CourtLines />` draws the right
   markings by itself. Outside it, you get sports-hall lines that belong to no single game.
-- Keep court lines to the right of a panel, or along its edges, so they don't run through text.
+- Court lines stay in the right-hand corner of a panel and never run through text. Leave them out
+  when a score fills the band, and on phones wherever a button would sit on them.
 - There are three ways to score: `points`, `sets` and `innings`. The maths for them is in
   `convex/lib/scoring.ts` and runs on both the server and the phone.
 
 ## Components
 
-| Need                              | Use                                  |
-| --------------------------------- | ------------------------------------ |
-| Next action                       | `<Button variant="ball">`            |
-| Ask before losing something       | `useConfirm()`                       |
-| Run a mutation and show its error | `attempt()` from `helpers/errors`    |
-| Team identity                     | `<TeamBib>` inside `<TeamsProvider>` |
-| Switch views on one screen        | `<Segmented>`                        |
-| Match in play, on blue            | `<MatchBand>`                        |
-| Form row                          | `<Field>`                            |
-| Choose a sport and its rules      | `<SportPicker>`, `<RulesFields>`     |
-| Player role, with suggestions     | `<RoleInput>`                        |
-| Start, score and finish a match   | `useScorePad()`                      |
-| Nothing here yet                  | `<EmptyState>`                       |
-| Dialog, or bottom sheet on phones | `<Dialog>`                           |
+| Need                              | Use                                   |
+| --------------------------------- | ------------------------------------- |
+| Next action                       | `<Button variant="ball">`             |
+| Ask before losing something       | `useConfirm()`                        |
+| Run a mutation and show its error | `attempt()` from `helpers/errors`     |
+| Team identity                     | `<TeamBib>` inside `<TeamsProvider>`  |
+| Switch views on one screen        | `<Segmented>`                         |
+| Page title and one live fact      | `<TitleBand>`                         |
+| Match in play, on blue            | `<MatchBand>`                         |
+| Closing call                      | `<CallTrack>`, `quiet` on the console |
+| Knockout                          | `<BracketTree>`, stacked on phones    |
+| Form row                          | `<Field>`                             |
+| Choose a sport and its rules      | `<SportPicker>`, `<RulesFields>`      |
+| Player role, with suggestions     | `<RoleInput>`                         |
+| Start, score and finish a match   | `useScorePad()`                       |
+| Nothing here yet                  | `<EmptyState>`                        |
+| Dialog, or bottom sheet on phones | `<Dialog>`                            |
 
 Convex hides the text of a plain `Error` in production. Throw `ConvexError` for any message a person
 should read.

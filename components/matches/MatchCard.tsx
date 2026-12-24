@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
 import { useSport } from '@/components/sport/SportProvider';
-import { matchLabel, scoreNote, sideName, sideScore, type Match, type Side } from '@/helpers/matches';
+import { matchLabel, scoreNote, sideName, sideOnTop, sideScore, type Match, type Side } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
 export type SelectMatch = (match: Match) => void;
@@ -93,6 +93,9 @@ function CardSide({ match, side, matches }: { match: Match; side: Side; matches:
   const score = sideScore(match, side);
   const done = match.status === 'done';
   const lost = done && !!match.winnerTeamId && match.winnerTeamId !== id;
+  // In cricket the batting side isn't ahead, so neither score is dimmed during play.
+  const leader = match.isLive && !match.cricket ? sideOnTop(match) : null;
+  const behind = lost || (leader !== null && leader !== side);
   return (
     <span className="flex h-10 items-center gap-2.5">
       {id ? (
@@ -114,9 +117,7 @@ function CardSide({ match, side, matches }: { match: Match; side: Side; matches:
           {score.note && (
             <span className="shrink-0 text-[0.9375rem] text-muted-foreground tabular-nums">{score.note}</span>
           )}
-          <span className={cn('figure text-2xl', lost && 'text-muted-foreground', match.isLive && 'text-live')}>
-            {score.main}
-          </span>
+          <span className={cn('figure text-2xl font-black!', behind && 'text-muted-foreground')}>{score.main}</span>
         </>
       )}
     </span>
