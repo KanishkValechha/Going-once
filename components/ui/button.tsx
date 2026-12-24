@@ -24,7 +24,7 @@ const buttonVariants = cva(
         'ghost': 'text-muted-foreground hover:bg-surface-2 hover:text-foreground disabled:bg-surface-2',
         /** Outlined, for blue court panels. */
         'on-court':
-          'border-2 border-white text-white hover:bg-white/16 disabled:border-transparent disabled:bg-court-deep disabled:text-white/80',
+          'border-2 border-white text-white hover:bg-white/16 disabled:border-transparent disabled:bg-court-deep disabled:text-white',
         /** Quiet, for the blue header. */
         'court-ghost': 'text-white hover:bg-white/16',
         'link': 'h-auto! px-0! text-court underline-offset-4 hover:underline',

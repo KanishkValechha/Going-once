@@ -49,7 +49,7 @@ export function Segmented<T extends string>({
             className={cn(
               'flex h-11 flex-1 items-center justify-center gap-1.5 rounded-sm px-3 font-semibold whitespace-nowrap transition-colors sm:flex-none sm:px-4',
               active
-                ? 'bg-surface text-foreground shadow-sm'
+                ? ['bg-surface text-foreground', onCourt ? 'shadow-sm' : 'ring-2 ring-court ring-inset']
                 : onCourt
                   ? 'text-white hover:bg-white/14'
                   : 'text-muted-foreground hover:text-foreground',

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { CentreGap } from '@/components/brand/CourtLines';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { describe, type SelectMatch } from '@/components/matches/MatchCard';
 import { battingSide, setsWon, type SetScore } from '@/convex/lib/scoring';
 import { chaseLine, matchLabel, sideName, sideOnTop, sideScore, type Match, type Side } from '@/helpers/matches';
+import { nameFit } from '@/helpers/fit';
 import { cn } from '@/lib/utils';
 
 /**
@@ -56,13 +57,25 @@ export function MatchBand({
       {/* On the public page the header has the name whenever a score or a champion fills the band. */}
       <div
         className={cn(
+          stage && '@container',
           stage && (on || children) && 'lg:hidden',
           // The score takes the width, so the title and the count share a line above it.
           !stage && on && 'lg:flex lg:items-baseline lg:justify-between lg:gap-10',
         )}
       >
-        <h1 className={cn('display sm:text-6xl', on && stage ? 'text-[1.625rem]' : 'text-[2.125rem]')}>{title}</h1>
-        <p className="mt-2 text-lg text-white/90 sm:mt-3">{detail}</p>
+        <h1
+          className={cn(
+            'display',
+            on && stage
+              ? 'text-[min(1.625rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]'
+              : 'text-[min(2.125rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]',
+          )}
+          style={stage ? nameFit(title) : ({ '--name-fit': '100vw' } as CSSProperties)}
+        >
+          {title}
+        </h1>
+        {/* Several scores need the line more than the count does. */}
+        <p className={cn('mt-2 text-lg text-white/90 sm:mt-3', stage && size === 'several' && 'hidden')}>{detail}</p>
       </div>
       {on && (
         <section aria-label="On now">
@@ -71,6 +84,8 @@ export function MatchBand({
               size === 'several' &&
                 // Six shared rows, so names, digits and buttons line up from match to match.
                 'divide-y divide-white/40 lg:grid lg:auto-cols-fr lg:grid-flow-col lg:grid-rows-[repeat(6,auto)] lg:divide-x-2 lg:divide-y-0',
+              // The outer edges hang past the page, which leaves every match the same width inside.
+              size === 'several' && 'lg:-mx-8 tv:-mx-14',
             )}
           >
             {live.map((m) => (
@@ -116,8 +131,7 @@ function LiveScore({
       className={cn(
         'grid grid-cols-2 gap-x-4',
         single && 'lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-12',
-        several &&
-          'py-5 first:pt-0 last:pb-0 lg:row-span-6 lg:grid-rows-subgrid lg:px-8 lg:py-0 lg:first:pl-0 lg:last:pr-0 tv:px-14',
+        several && 'py-5 first:pt-0 last:pb-0 lg:row-span-6 lg:grid-rows-subgrid lg:px-8 lg:py-0 tv:px-14',
       )}
     >
       {heading(
@@ -142,7 +156,7 @@ function LiveScore({
           <p
             className={cn(
               'mt-4 text-lg font-semibold',
-              single && 'lg:mt-0 lg:text-3xl',
+              single && 'lg:mt-0 lg:text-2xl xl:text-3xl',
               board && 'tv:text-5xl',
               several && 'lg:text-center tv:text-3xl',
             )}
@@ -172,8 +186,8 @@ function LiveScore({
 
 /**
  * Sets won so far, then each finished set. Every number stays on its own team's
- * side. With several matches on a phone only the sets won show, so more of the
- * scores fit on the screen.
+ * side. With several matches on, phones and projectors only show the sets won,
+ * so what is below them stays on the screen.
  */
 function FinishedSets({ sets, size }: { sets: SetScore[]; size: Size }) {
   const board = size === 'board';
@@ -197,7 +211,7 @@ function FinishedSets({ sets, size }: { sets: SetScore[]; size: Size }) {
             board && 'lg:py-2.5 lg:text-4xl tv:gap-10 tv:py-3 tv:text-6xl',
             // The same two columns as the digits, so each number sits right under its team's.
             several && 'lg:relative lg:grid-cols-2 lg:text-center tv:py-3 tv:text-4xl',
-            several && ['max-lg:py-1', i > 0 && 'max-lg:hidden'],
+            several && ['max-lg:py-1', i > 0 && 'max-lg:hidden tv:hidden'],
           )}
         >
           <span className={cell(s.a > s.b)}>{s.a}</span>
@@ -222,18 +236,18 @@ function FinishedSets({ sets, size }: { sets: SetScore[]; size: Size }) {
 const DIGITS: Record<Size, [string, string, string]> = {
   board: [
     'text-[6.5rem] sm:text-[9rem] lg:text-[13rem] tv:text-[19rem]',
-    'text-[5.25rem] sm:text-[9rem] lg:text-[12rem] tv:text-[17rem]',
-    'text-[4rem] sm:text-[8rem] lg:text-[8rem] tv:text-[12rem]',
+    'text-[5.25rem] sm:text-[9rem] lg:text-[min(12rem,15vw)] tv:text-[17rem]',
+    'text-[4rem] sm:text-[8rem] lg:text-[min(8rem,10vw)] tv:text-[12rem]',
   ],
   page: [
     'text-[6.5rem] sm:text-[9rem] lg:text-[11rem]',
     'text-[5.25rem] sm:text-[9rem] lg:text-[10rem]',
-    'text-[4rem] sm:text-[8rem] lg:text-[7rem]',
+    'text-[4rem] sm:text-[8rem] lg:text-[min(7rem,10vw)]',
   ],
   several: [
-    'text-[4.5rem] lg:text-[6.5rem] tv:text-[12rem]',
-    'text-[4.25rem] lg:text-[5rem] tv:text-[9rem]',
-    'text-[3.75rem] lg:text-[3.25rem] tv:text-[5.5rem]',
+    'text-[4.5rem] lg:text-[min(6.5rem,8.5vw)] tv:text-[12rem]',
+    'text-[4.25rem] lg:text-[min(5rem,6.4vw)] tv:text-[8.5rem]',
+    'text-[3.75rem] lg:text-[min(3rem,3.9vw)] tv:text-[min(5.25rem,4.2vw)]',
   ],
 };
 const digitsFor = (text: string, size: Size) => DIGITS[size][text.length <= 2 ? 0 : text.length === 3 ? 1 : 2];

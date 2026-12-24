@@ -41,12 +41,12 @@ type Preset = {
   steps: number[];
   roles: string[];
   /** How a level knockout match gets decided. */
-  decider: { question: string; result: string };
+  decider: { question: string; result: string; how: string };
 };
 
 export const SPORT_ORDER: Sport[] = ['volleyball', 'cricket', 'football', 'basketball', 'kabaddi', 'other'];
 
-const TIEBREAK = { question: 'Who won the tiebreak?', result: 'win the tiebreak' };
+const TIEBREAK = { question: 'Who won the tiebreak?', result: 'win the tiebreak', how: 'on a tiebreak' };
 
 export const SPORTS: Record<Sport, Preset> = {
   volleyball: {
@@ -65,7 +65,7 @@ export const SPORTS: Record<Sport, Preset> = {
     winPoints: 2,
     steps: [],
     roles: ['Batter', 'Bowler', 'All-rounder', 'Wicketkeeper'],
-    decider: { question: 'Who won the super over?', result: 'win the super over' },
+    decider: { question: 'Who won the super over?', result: 'win the super over', how: 'after a super over' },
   },
   football: {
     label: 'Football',
@@ -74,7 +74,7 @@ export const SPORTS: Record<Sport, Preset> = {
     winPoints: 3,
     steps: [],
     roles: ['Goalkeeper', 'Defender', 'Midfielder', 'Forward'],
-    decider: { question: 'Who won on penalties?', result: 'win on penalties' },
+    decider: { question: 'Who won on penalties?', result: 'win on penalties', how: 'on penalties' },
   },
   basketball: {
     label: 'Basketball',
@@ -92,7 +92,11 @@ export const SPORTS: Record<Sport, Preset> = {
     winPoints: 2,
     steps: [2, 3],
     roles: ['Raider', 'Defender', 'All-rounder'],
-    decider: { question: 'Who won the tiebreaker raids?', result: 'win the tiebreaker' },
+    decider: {
+      question: 'Who won the tiebreaker raids?',
+      result: 'win the tiebreaker',
+      how: 'on tiebreaker raids',
+    },
   },
   other: {
     label: 'Another sport',

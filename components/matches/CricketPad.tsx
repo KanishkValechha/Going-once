@@ -172,7 +172,8 @@ export function CricketPad({
       )}
 
       <div className="flex flex-col gap-1">
-        <div className="grid grid-cols-[auto_1fr] gap-2">
+        {/* Undo is the one people reach for. Ending something sits apart from it, and quiet until it's time. */}
+        <div className="flex flex-col gap-2">
           <Button
             variant="secondary"
             size="lg"
@@ -183,7 +184,12 @@ export function CricketPad({
           >
             <Undo2 /> Undo ball
           </Button>
-          <Button variant={over ? 'ball' : 'secondary'} size="lg" disabled={busy} onClick={() => void finish()}>
+          <Button
+            variant={over ? 'ball' : 'ghost'}
+            size={over ? 'lg' : 'default'}
+            disabled={busy}
+            onClick={() => void finish()}
+          >
             <span className="truncate">
               {c.innings === 1 ? (over ? 'Start the chase' : 'End innings') : 'End match'}
             </span>

@@ -48,41 +48,49 @@ export function DetailsForm() {
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const numbersValid =
-    [form.purse, form.squad, form.step, form.minBid].every(isPositive) && Number.isInteger(Number(form.squad));
-  const cheapestSquad = Number(form.squad) * Number(form.minBid);
-  const tooSmall = numbersValid && Number(form.purse) < cheapestSquad;
   const winPoints = Number(form.winPoints);
-  const problem =
-    rulesProblem(readDraft(rules)) ??
-    (Number.isInteger(winPoints) && winPoints >= 1 && winPoints <= 10
+  const rulesError = rulesProblem(readDraft(rules));
+  const winError =
+    Number.isInteger(winPoints) && winPoints >= 1 && winPoints <= 10
       ? null
-      : 'Points for a win must be a whole number from 1 to 10');
+      : 'Points for a win must be a whole number from 1 to 10';
+  const auctionError =
+    [
+      { id: 'set-purse', ok: isPositive(form.purse), text: 'Purse per team must be above zero' },
+      {
+        id: 'set-squad',
+        ok: isPositive(form.squad) && Number.isInteger(Number(form.squad)),
+        text: 'Squad size must be a whole number above zero',
+      },
+      { id: 'set-min', ok: isPositive(form.minBid), text: 'Minimum bid must be above zero' },
+      { id: 'set-step', ok: isPositive(form.step), text: 'Bid step must be above zero' },
+    ].find((f) => !f.ok) ?? null;
+  const cheapestSquad = Number(form.squad) * Number(form.minBid);
+  const tooSmall = !auctionError && Number(form.purse) < cheapestSquad;
   const dirty =
     (Object.keys(saved) as (keyof typeof saved)[]).some((k) => form[k] !== saved[k]) ||
     sport !== (tournament.sport ?? null) ||
     JSON.stringify(readDraft(rules)) !== JSON.stringify(readDraft(savedRules));
-  const blocker = !form.name.trim()
-    ? 'The tournament needs a name'
-    : problem
-      ? problem
-      : !numbersValid
-        ? 'Check the auction numbers'
-        : tooSmall
-          ? 'The purse is too small for the squad'
-          : null;
-  const ref = useRef<HTMLFormElement>(null);
+  /** The first thing stopping a save, and the field that fixes it. The rules have no fixed field. */
+  const blocker: { text: string; id?: string } | null = !form.name.trim()
+    ? { id: 'set-name', text: 'The tournament needs a name' }
+    : rulesError
+      ? { text: rulesError }
+      : winError
+        ? { id: 'set-win', text: winError }
+        : (auctionError ?? (tooSmall ? { id: 'set-purse', text: 'The purse is too small for the squad' } : null));
+  const rulesRef = useRef<HTMLDivElement>(null);
 
-  /** Puts the cursor in the field that stops the form from saving, opening its section first. */
+  /** Puts the cursor in the field that needs changing, opening its section first. */
   function showBlocker() {
-    const wrong = [...(ref.current?.querySelectorAll('input') ?? [])].find((i) =>
-      tooSmall && form.name.trim() && !problem ? i.id === 'set-purse' : !i.value.trim() || !i.checkValidity(),
-    );
-    if (!wrong) return;
-    const section = wrong.closest('details');
+    const field = blocker?.id
+      ? document.getElementById(blocker.id)
+      : [...(rulesRef.current?.querySelectorAll('input') ?? [])].find((i) => !i.value || !i.checkValidity());
+    if (!field) return;
+    const section = field.closest('details');
     if (section) section.open = true;
-    wrong.focus({ preventScroll: true });
-    wrong.scrollIntoView({ block: 'center' });
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: 'center' });
   }
 
   async function save(e: FormEvent) {
@@ -110,13 +118,15 @@ export function DetailsForm() {
   }
 
   return (
-    <form ref={ref} noValidate onSubmit={(e) => void save(e)} className="flex flex-col gap-6">
+    <form noValidate onSubmit={(e) => void save(e)} className="flex flex-col gap-6">
       <Field label="Tournament name" htmlFor="set-name">
         <Input id="set-name" autoComplete="off" value={form.name} onChange={set('name')} />
       </Field>
       <div className="flex flex-col gap-4">
         <SportPicker value={sport} onChange={pickSport} />
-        <RulesFields sport={sport ?? 'other'} value={rules} onChange={setRules} />
+        <div ref={rulesRef}>
+          <RulesFields sport={sport ?? 'other'} value={rules} onChange={setRules} />
+        </div>
         <Field
           label="Points for a win"
           htmlFor="set-win"
@@ -125,7 +135,7 @@ export function DetailsForm() {
         >
           <Input id="set-win" type="number" min={1} max={10} value={form.winPoints} onChange={set('winPoints')} />
         </Field>
-        {problem && <p className="text-destructive">{problem}.</p>}
+        {(rulesError ?? winError) && <p className="text-destructive">{rulesError ?? winError}.</p>}
         {rules.kind !== 'points' && (
           <p className="text-[0.9375rem] text-muted-foreground">
             You can change {rules.kind === 'sets' ? 'the sets' : 'the overs'} at any time, say for a longer final.
@@ -142,7 +152,7 @@ export function DetailsForm() {
       <Preset
         title="Auction settings"
         summary={
-          numbersValid
+          !auctionError
             ? `Teams spend ${formatAmount(Number(form.purse))} on ${form.squad} players. Bids open at ${formatAmount(Number(form.minBid))} and go up by ${formatAmount(Number(form.step))}.`
             : 'Check the numbers below'
         }
@@ -170,8 +180,8 @@ export function DetailsForm() {
           </Field>
         </div>
       </Preset>
-      {!numbersValid ? (
-        <p className="text-destructive">Every number has to be above zero, and squad size a whole number.</p>
+      {auctionError ? (
+        <p className="text-destructive">{auctionError.text}.</p>
       ) : (
         tooSmall && (
           <p className="text-destructive">
@@ -193,7 +203,7 @@ export function DetailsForm() {
             aria-live="polite"
             className={cn('min-w-0 flex-1 leading-tight font-semibold', blocker && 'text-destructive')}
           >
-            {blocker ?? 'Not saved yet'}
+            {blocker?.text ?? 'Not saved yet'}
           </p>
         )}
         {dirty && blocker ? (

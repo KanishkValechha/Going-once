@@ -64,7 +64,7 @@ function Leaders({ data }: { data: BracketView }) {
   const groups = data.standings.filter((g) => g.rows.some((r) => r.played > 0));
   if (groups.length === 0 || groups.length > 2) return null;
   return (
-    <ul aria-label="Top of the table" className="flex flex-col gap-3">
+    <ul aria-label="Top of the table" className="flex flex-col gap-3 sm:flex-row sm:gap-12">
       {groups.map(({ groupIndex, label, rows: [top] }) => (
         <li key={groupIndex} className="flex items-center gap-3">
           <Place n={1} first />
@@ -112,7 +112,7 @@ function Downloads({ data }: { data: BracketView | null }) {
           filename={`${tournament.name} table`}
           detail={champion ? undefined : tableDetail(data)}
           top={champion && <ChampionBanner {...champion} />}
-          narrow={data.standings.length < 2 && !data.matches.some((m) => m.stage === 'knockout')}
+          narrow={data.standings.length < 2 && !data.matches.some((m) => m.stage === 'knockout') ? 'table' : undefined}
         >
           <Standings data={data} onSheet />
           <BracketTree matches={data.matches} onSheet />

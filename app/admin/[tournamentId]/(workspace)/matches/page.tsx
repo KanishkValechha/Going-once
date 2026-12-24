@@ -131,7 +131,7 @@ function ManageMatches({ data }: { data: BracketView }) {
         title={tournament.name}
         detail={`${done} of ${total} matches played.`}
         filename={`${tournament.name} matches`}
-        narrow={narrow}
+        narrow={narrow ? 'list' : undefined}
       >
         <FixtureSheet data={data} narrow={narrow} />
       </SaveImageButton>

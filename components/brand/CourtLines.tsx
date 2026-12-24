@@ -137,6 +137,57 @@ export function CentreLines() {
   );
 }
 
+/** Each whole court from above, in a 300 by 400 box. */
+const TILE: Record<Sport, ReactNode> = {
+  // The net across the middle, with an attack line on each side.
+  volleyball: <path d="M-200 200H500M-200 105H500M-200 295H500" />,
+  // The boundary rope and the inner ring.
+  cricket: (
+    <>
+      <circle cx="150" cy="200" r="186" />
+      <circle cx="150" cy="200" r="128" strokeDasharray="20 14" />
+    </>
+  ),
+  football: (
+    <>
+      <path d="M-200 200H500M60-200V64H240V-200M60 600V336H240V600" />
+      <circle cx="150" cy="200" r="92" />
+    </>
+  ),
+  basketball: (
+    <>
+      <path d="M-200 200H500M95-200V84H205V-200M95 600V316H205V600" />
+      <circle cx="150" cy="200" r="72" />
+    </>
+  ),
+  // The mid line, with a baulk line and a bonus line on each side.
+  kabaddi: <path d="M-200 200H500M-200 120H500M-200 84H500M-200 280H500M-200 316H500" />,
+  other: (
+    <>
+      <path d="M-200 200H500" strokeDasharray="20 14" />
+      <circle cx="150" cy="200" r="110" strokeDasharray="20 14" />
+    </>
+  ),
+};
+
+/** The court painted on the champion's yellow tile, so the prize belongs to the sport it was won in. */
+export function TileLines() {
+  const sport = useSport();
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 300 400"
+      preserveAspectRatio="xMidYMid slice"
+      fill="none"
+      stroke="var(--ball-deep)"
+      strokeWidth={9}
+      className="pointer-events-none absolute inset-0 -z-10 size-full"
+    >
+      {TILE[sport]}
+    </svg>
+  );
+}
+
 /** Interrupts the centre line behind the text of its `relative` parent. */
 export function CentreGap() {
   return (

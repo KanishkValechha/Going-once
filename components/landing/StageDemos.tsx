@@ -201,7 +201,7 @@ export function TableDemo() {
             P
           </th>
           <th scope="col" className="w-14 text-center">
-            Net
+            Diff
           </th>
           <th scope="col" className="w-16 text-right">
             Pts

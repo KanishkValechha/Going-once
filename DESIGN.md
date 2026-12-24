@@ -42,10 +42,11 @@ A match in play shows two names over two huge numbers, with the number in front 
 the side batting is marked "Batting", because the lower score isn't losing yet. Sets won and finished
 sets sit under the digits, each number on its own team's side and the winner's in bold. Two or three
 matches at once stand side by side with a rule between them, and each pair closes up around its own
-middle so scores from different matches never look like one. On a phone, several matches show sets won
-only, so more of the scores fit on the first screen.
+middle so scores from different matches never look like one. On a phone and on a projector, several
+matches show sets won only, so more fits on the first screen.
 
-When a tournament ends, `<ChampionBanner>` puts the logo's 1 on a yellow tile beside the winner, and
+When a tournament ends, `<ChampionBanner>` puts the logo's 1 on a yellow tile beside the winner, over
+the court of the sport they won, and
 the knockout moves above the groups. Names in `.display` never break inside a word: put them in an
 `@container` and cap the size with `nameFit()` from `helpers/fit.ts`. Bids use `figureFit()`.
 
@@ -54,8 +55,8 @@ the knockout moves above the groups. Names in `.display` never break inside a wo
 The live page has a third size, `tv:`, from 1700px wide. While a match is on or a champion is known, the
 tournament name moves into the header and the result fills the band. Digits are 19rem tall for one
 match and 12rem for several. Everything below is 1.3 times its normal size, which fits a four-team
-table on the first screen. A longer league splits into two halves side by side, because nobody can scroll
-a projector. During an auction the squads scale up too, and SOLD, the price and the
+table on the first screen. A longer league splits into two halves side by side, with
+the next matches on one line above it, because nobody can scroll a projector. During an auction the squads scale up too, and SOLD, the price and the
 buyer are the largest things in the room.
 
 ## Rules
@@ -63,7 +64,8 @@ buyer are the largest things in the room.
 1. **One yellow thing.** `ball` marks the next action on a screen, or the number in front when there
    is a score or a bid to read. Outside the logo and first place, use it once. Never use it as text
    on white. On the console it belongs to the next call, so the price and the calls already made are
-   white there. The crowd's screen keeps them yellow.
+   white there. The crowd's screen keeps them yellow. When a player is
+   sold the stamp is the yellow thing, so the price turns white.
 2. **Blue is the stage.** `court` is for what is happening now: the player up for bidding, the live
    match, the next step. Everything else is white.
 3. **Red means live or destructive.** `live` is for something happening right now. `destructive` is

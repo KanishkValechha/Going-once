@@ -77,7 +77,7 @@ export function ResultConsole({
           <div className="flex flex-col items-center gap-4 lg:gap-6">
             <p
               style={figureFit(formatAmount(player.soldPrice))}
-              className="figure text-[calc(6rem*var(--fit))] leading-[0.85]! font-black! text-ball lg:text-[calc(clamp(8rem,25dvh,14rem)*var(--fit))]"
+              className="figure text-[calc(6rem*var(--fit))] leading-[0.85]! font-black! lg:text-[calc(clamp(8rem,25dvh,14rem)*var(--fit))]"
             >
               {formatAmount(player.soldPrice)}
             </p>

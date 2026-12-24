@@ -35,8 +35,8 @@ export function Standings({
     <div className="@container flex flex-col gap-6">
       {split && (
         <div className="hidden grid-cols-2 gap-x-14 tv:grid">
-          <StandingsTable group={groups[0]} title={null} qualify={qualify} data={data} to={half} />
-          <StandingsTable group={groups[0]} title={null} qualify={qualify} data={data} from={half} />
+          <StandingsTable group={groups[0]} title={null} qualify={qualify} data={data} to={half} dense={half > 3} />
+          <StandingsTable group={groups[0]} title={null} qualify={qualify} data={data} from={half} dense={half > 3} />
         </div>
       )}
       <div
@@ -92,6 +92,7 @@ function StandingsTable({
   data: { rules },
   from = 0,
   to,
+  dense = false,
 }: {
   group: StandingGroup;
   title: string | null;
@@ -100,6 +101,7 @@ function StandingsTable({
   /** Show only some of the rows. */
   from?: number;
   to?: number;
+  dense?: boolean;
 }) {
   const inSets = rules.kind === 'sets' && rules.bestOf > 1;
   const nrr = rules.kind === 'innings';
@@ -143,7 +145,8 @@ function StandingsTable({
               <tr
                 key={r.teamId}
                 className={cn(
-                  'h-14 border-b border-border @lg:h-16 @lg:text-lg',
+                  'border-b border-border @lg:text-lg',
+                  dense ? 'h-11' : 'h-14 @lg:h-16',
                   // The cut-off between going through and going home.
                   qualify > 0 && i === qualify - 1 && 'border-b-2 border-b-court',
                 )}

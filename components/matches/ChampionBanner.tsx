@@ -1,5 +1,6 @@
 'use client';
 
+import { TileLines } from '@/components/brand/CourtLines';
 import { LogoOne } from '@/components/brand/Logo';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { nameFit } from '@/helpers/fit';
@@ -17,10 +18,11 @@ export function ChampionBanner({ id, name, how, detail, figure, stage = false }:
     <div className="flex animate-rise items-stretch gap-4 sm:gap-7 tv:gap-12">
       <span
         className={cn(
-          'flex w-[4.75rem] shrink-0 items-center justify-center rounded-2xl bg-ball text-ink sm:w-40 sm:rounded-3xl',
+          'relative isolate flex w-[4.75rem] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-ball text-ink sm:w-40 sm:rounded-3xl',
           stage && 'lg:w-56 tv:w-80 tv:rounded-[2.5rem]',
         )}
       >
+        <TileLines />
         <LogoOne className={cn('h-14 sm:h-28', stage && 'lg:h-40 tv:h-60')} />
       </span>
       <div className={cn('@container min-w-0 flex-1 py-0.5 sm:py-2', stage && 'lg:self-center lg:py-6')}>
@@ -88,7 +90,10 @@ export function ChampionBanner({ id, name, how, detail, figure, stage = false }:
             )}
           </p>
           {figure.under && (
-            <p className="mt-3 text-2xl font-semibold tabular-nums tv:mt-5 tv:text-5xl">{figure.under}</p>
+            // A five-set final wraps to two lines, so the name keeps its size.
+            <p className="mt-3 max-w-[11em] text-2xl font-semibold text-balance tabular-nums tv:mt-5 tv:text-5xl">
+              {figure.under}
+            </p>
           )}
         </div>
       )}

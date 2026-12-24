@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { MatchCard, type SelectMatch } from '@/components/matches/MatchCard';
+import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
-import { groupByRound, isPlayable, isUpcoming, type Match, type MatchRound } from '@/helpers/matches';
+import { groupByRound, isPlayable, sideName, upNext, type Match, type MatchRound } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
 /**
@@ -13,24 +14,28 @@ import { cn } from '@/lib/utils';
  * Only the round being played starts open, so finished results stay out of the
  * way but one tap from view.
  */
-export function MatchList({ matches, onSelect }: { matches: Match[]; onSelect?: SelectMatch }) {
+export function MatchList({
+  matches,
+  onSelect,
+  stripAbove = false,
+}: {
+  matches: Match[];
+  onSelect?: SelectMatch;
+  /** The page has an <UpNextStrip> for projectors, so leave the cards out there. */
+  stripAbove?: boolean;
+}) {
   const playable = matches.filter(isPlayable);
-  // At least as many as are on now, since that many courts will need a match next.
-  const next = Math.max(2, playable.filter((m) => m.isLive).length);
   const rounds = groupByRound(playable);
-  const upNext = rounds
-    .flatMap((r) => r.matches)
-    .filter(isUpcoming)
-    .slice(0, next);
+  const next = upNext(matches);
   const current = rounds.find((r) => r.matches.some((m) => m.status !== 'done')) ?? rounds[rounds.length - 1];
 
   return (
     <div className="@container flex flex-col gap-8">
-      {upNext.length > 0 && (
-        <section aria-label="Up next">
+      {next.length > 0 && (
+        <section aria-label="Up next" className={cn(stripAbove && 'tv:hidden')}>
           <h2 className="heading mb-3 text-2xl">Up next</h2>
-          <div className={cn('grid grid-cols-1 gap-3 @xl:grid-cols-2', upNext.length > 2 && '@3xl:grid-cols-3')}>
-            {upNext.map((m) => (
+          <div className={cn('grid grid-cols-1 gap-3 @xl:grid-cols-2', next.length === 3 && '@3xl:grid-cols-3')}>
+            {next.map((m) => (
               <MatchCard key={m._id} match={m} matches={matches} onSelect={onSelect} />
             ))}
           </div>
@@ -53,6 +58,28 @@ export function MatchList({ matches, onSelect }: { matches: Match[]; onSelect?: 
         </div>
       </section>
     </div>
+  );
+}
+
+/** The next matches on a single line, for a projector whose table takes up the rest of the screen. */
+export function UpNextStrip({ matches }: { matches: Match[] }) {
+  const next = upNext(matches).slice(0, 3);
+  if (next.length === 0) return null;
+  return (
+    <section aria-label="Up next" className="hidden items-center gap-8 tv:flex">
+      <h2 className="heading shrink-0 text-xl">Up next</h2>
+      <ul className="flex min-w-0 flex-1 justify-between gap-8">
+        {next.map((m) => (
+          <li key={m._id} className="flex min-w-0 items-center gap-2 text-lg font-semibold">
+            <TeamBib id={m.teamAId} name={sideName(m, 'A', matches)} size="xs" />
+            <span className="truncate">{sideName(m, 'A', matches)}</span>
+            <span className="font-normal text-muted-foreground">v</span>
+            <TeamBib id={m.teamBId} name={sideName(m, 'B', matches)} size="xs" />
+            <span className="truncate">{sideName(m, 'B', matches)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

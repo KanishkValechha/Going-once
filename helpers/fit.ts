@@ -16,11 +16,14 @@ function charWidth(c: string): number {
   return /[\u0000-\u024f]/.test(c) ? 0.83 : 1.2;
 }
 
+/** Roughly how wide some text is on one line of `.display`, in ems. */
+export const nameWidth = (text: string) => [...text].reduce((sum, c) => sum + charWidth(c), 0);
+
 /**
  * Keeps a name in `.display` from ever breaking inside a word. Put the name in
  * an `@container` and cap its size: `text-[min(9rem,var(--name-fit))]`.
  */
 export function nameFit(name: string): CSSProperties {
-  const longest = Math.max(1, ...name.split(/\s+/).map((w) => [...w].reduce((sum, c) => sum + charWidth(c), 0)));
+  const longest = Math.max(1, ...name.split(/\s+/).map(nameWidth));
   return { '--name-fit': `calc(98cqi / ${longest.toFixed(2)})` } as CSSProperties;
 }

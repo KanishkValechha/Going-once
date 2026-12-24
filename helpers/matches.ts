@@ -19,6 +19,18 @@ export type Match = BracketView['matches'][number];
 export type StandingGroup = BracketView['standings'][number];
 export type { Side };
 
+/**
+ * What to show as up next: the rest of the round that starts next, so nothing
+ * drops off the list just because another court finished. A nearly finished
+ * round borrows from the one after it, and a very big one is cut short.
+ */
+export function upNext(matches: Match[]): Match[] {
+  const rounds = groupByRound(matches.filter(isPlayable)).map((r) => r.matches.filter(isUpcoming));
+  const waiting = rounds.flat();
+  const round = rounds.find((r) => r.length > 0)?.length ?? 0;
+  return waiting.slice(0, round > 4 ? 3 : Math.max(2, round));
+}
+
 /** A real fixture: byes are walkovers nobody plays. */
 export const isPlayable = (m: Match) => !m.isBye;
 export const isUpcoming = (m: Match) => m.status === 'ready' && !m.isLive;
@@ -54,7 +66,14 @@ export function findChampion(data: BracketView): Champion | null {
     // The sentence above it puts the champion first, so the set scores have to as well.
     const championSets =
       final.sets && final.sets.length > 1 && final.sets.map((s) => (side === 'A' ? s : { a: s.b, b: s.a }));
-    const setsOrNote = championSets ? setLine(championSets) : scoreNote(final, data.matches, data.sport);
+    // Level scores make no sense without how they were split: "after a super over".
+    const decider = final.decidedFor && won.main.split('/')[0] === lost.main.split('/')[0];
+    const how = decider ? `, ${SPORTS[data.sport].decider.how}` : '';
+    const setsOrNote = championSets
+      ? setLine(championSets)
+      : decider
+        ? null
+        : scoreNote(final, data.matches, data.sport);
     return {
       id: final.winnerTeamId,
       name: final.winnerName,
@@ -63,8 +82,8 @@ export function findChampion(data: BracketView): Champion | null {
           { label: 'Final', main: won.main, under: `to ${lost.main}` }
         : { label: 'Final', main: won.main, against: lost.main, under: setsOrNote },
       how: {
-        full: final.cricket ? `Beat ${loser} in the final` : `Beat ${loser} ${won.main}–${lost.main} in the final`,
-        short: `Beat ${loser} in the final`,
+        full: `Beat ${loser} ${final.cricket ? '' : `${won.main}\u2060–\u2060${lost.main} `}in the final${how}`,
+        short: `Beat ${loser} in the final${how}`,
       },
       detail: final.cricket ? `${won.main} to ${lost.main}` : setsOrNote,
     };
@@ -219,7 +238,8 @@ export function sideScore(m: Match, side: Side): { main: string; note: string | 
   return { main: String((side === 'A' ? m.scoreA : m.scoreB) ?? 0), note: null };
 }
 
-const setLine = (sets: SetScore[]) => sets.map((s) => `${s.a}–${s.b}`).join(', ');
+/** The word joiners keep each score on one line. */
+const setLine = (sets: SetScore[]) => sets.map((s) => `${s.a}\u2060–\u2060${s.b}`).join(', ');
 
 /** The line under a score: set scores, a run chase, or how a tie was broken. */
 export function scoreNote(m: Match, matches: Match[], sport: Sport): string | null {
