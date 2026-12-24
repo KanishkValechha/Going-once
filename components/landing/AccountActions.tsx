@@ -46,21 +46,3 @@ function Member() {
     </Button>
   );
 }
-
-/** Small header link that matches the visitor's state. */
-export function HeaderAction() {
-  return (
-    <>
-      <Unauthenticated>
-        <Button variant="on-court" asChild>
-          <a href="/sign-in">Sign in</a>
-        </Button>
-      </Unauthenticated>
-      <Authenticated>
-        <Button variant="on-court" asChild>
-          <Link href="/admin">Open app</Link>
-        </Button>
-      </Authenticated>
-    </>
-  );
-}

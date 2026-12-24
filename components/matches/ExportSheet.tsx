@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ImageDown } from 'lucide-react';
 import { toast } from 'sonner';
-import { CourtLines } from '@/components/brand/CourtLines';
 import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/button';
 import { downloadNodeAsPng } from '@/helpers/exportImage';
@@ -68,14 +67,13 @@ function ExportSheet({ title, detail, filename, top, narrow, onDone, children }:
   return createPortal(
     <div aria-hidden inert className="pointer-events-none fixed top-0 left-[-9999px]">
       <div ref={ref} className={cn('bg-background', narrow ? 'w-[44rem]' : 'w-[70rem]')}>
-        <div className="court px-10 py-8">
-          {!narrow && <CourtLines />}
+        <div className="court px-10 py-7">
           <div className="flex items-center justify-between gap-10">
             <div className="min-w-0">
-              <p className={cn('display', narrow ? 'text-[2.625rem]' : 'text-5xl')}>{title}</p>
-              {detail && <p className="mt-3 text-xl text-white/90">{detail}</p>}
+              <p className={cn('display', narrow ? 'text-[2rem]' : 'text-5xl')}>{title}</p>
+              {detail && <p className={cn('text-white/90', narrow ? 'mt-2 text-lg' : 'mt-3 text-xl')}>{detail}</p>}
             </div>
-            <Logo className="h-14 shrink-0" />
+            <Logo className={cn('shrink-0', narrow ? 'h-10' : 'h-14')} />
           </div>
           {top && <div className="mt-8">{top}</div>}
         </div>

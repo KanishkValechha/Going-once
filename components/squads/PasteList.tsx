@@ -129,7 +129,7 @@ export function PasteList({ players }: { players: PlayerWithImage[] }) {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder={example}
-                className="block w-full resize-y rounded-lg border border-input bg-surface p-3 text-base placeholder:text-muted-foreground disabled:opacity-60"
+                className="block w-full resize-y rounded-lg border border-input bg-surface p-3 text-base placeholder:text-muted-foreground disabled:border-transparent disabled:bg-surface-2 disabled:text-muted-foreground"
               />
               {!progress && repeated > 0 && (
                 <p className="mt-1.5 text-warning">

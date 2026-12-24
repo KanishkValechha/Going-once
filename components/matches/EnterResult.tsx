@@ -150,7 +150,7 @@ function NumberBox({
       onFocus={(e) => e.target.select()}
       onChange={(e) => onChange(e.target.value.replace(decimal ? /[^\d.]/g : /\D/g, ''))}
       className={cn(
-        'figure h-14 w-full min-w-0 rounded-lg border border-input bg-surface text-center text-3xl placeholder:text-muted-foreground/40',
+        'figure h-14 w-full min-w-0 rounded-lg border border-input bg-surface text-center text-3xl placeholder:font-normal placeholder:text-muted-foreground',
         className,
       )}
     />

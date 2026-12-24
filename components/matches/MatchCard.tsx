@@ -59,7 +59,6 @@ export function MatchCard({
   const done = match.status === 'done';
   const selectable = decided ? onSelect : undefined;
   const action = done ? 'Open result' : match.isLive ? 'Update score' : 'Score this match';
-  const header = showLabel || match.isLive;
   const note = scoreNote(match, matches, useSport());
   return (
     <Tappable
@@ -67,21 +66,25 @@ export function MatchCard({
       label={`${action}: ${describe(match, matches)}`}
       onSelect={selectable}
       className={cn(
-        'flex w-full items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5',
-        selectable && 'transition-colors hover:border-court',
+        'flex w-full items-center gap-2 rounded-xl border bg-surface px-3 py-2.5',
+        selectable ? 'border-input transition-colors hover:border-court' : 'border-border',
         className,
       )}
     >
       <span className="min-w-0 flex-1">
-        {header && (
-          <span className="mb-1.5 flex min-h-6 items-center justify-between gap-2 text-[0.9375rem] font-semibold text-muted-foreground">
-            {showLabel ? matchLabel(match, matches) : <span />}
-            {match.isLive && <LiveBadge />}
+        {showLabel && (
+          <span className="mb-1.5 block text-[0.9375rem] leading-6 font-semibold text-muted-foreground">
+            {matchLabel(match, matches)}
           </span>
         )}
         <CardSide match={match} side="A" matches={matches} />
         <CardSide match={match} side="B" matches={matches} />
-        {note && <span className="mt-1 block text-[0.9375rem] text-muted-foreground tabular-nums">{note}</span>}
+        {/* The badge sits down here so the teams line up with the card beside it. */}
+        {(note || match.isLive) && (
+          <span className="mt-1 flex items-start gap-2 text-[0.9375rem] text-muted-foreground tabular-nums">
+            {match.isLive && <LiveBadge />} {note}
+          </span>
+        )}
       </span>
       {selectable && <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
     </Tappable>
@@ -105,7 +108,7 @@ function CardSide({ match, side, matches }: { match: Match; side: Side; matches:
       )}
       <span
         className={cn(
-          'min-w-0 flex-1 truncate font-semibold',
+          'min-w-0 flex-1 truncate font-semibold lg:text-lg',
           (lost || !id) && 'text-muted-foreground',
           !id && 'font-normal',
         )}

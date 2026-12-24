@@ -286,12 +286,10 @@
 
 @keyframes rise {
   from {
-    transform: translateY(10px);
-    opacity: 0;
+    transform: translateY(16px);
   }
   to {
     transform: none;
-    opacity: 1;
   }
 }
 

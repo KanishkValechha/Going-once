@@ -174,7 +174,7 @@ function CricketDemo() {
             disabled={over}
             aria-label={code === 'W' ? 'Wicket' : `${code} runs`}
             onClick={() => setGame((g) => ({ ...g, a: addBall(g.a, code) ?? g.a }))}
-            className="figure h-12 rounded-lg border border-input bg-surface text-xl disabled:opacity-40"
+            className="figure h-12 rounded-lg border border-input bg-surface text-xl disabled:border-transparent disabled:bg-surface-2 disabled:text-muted-foreground"
           >
             {code}
           </button>

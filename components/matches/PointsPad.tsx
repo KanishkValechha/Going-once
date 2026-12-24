@@ -66,7 +66,7 @@ export function PointsPad({
             End match
           </Button>
         )}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex gap-2 *:flex-1">
           <Button variant="ghost" onClick={() => setFlipped((f) => !f)}>
             <ArrowLeftRight /> Swap sides
           </Button>
@@ -82,10 +82,11 @@ function BackButton({ match, scoring, onUndoStart }: { match: Match; scoring: Sc
   const sets = match.sets ?? [];
   const last = sets[sets.length - 1];
   if (sets.length > 1) {
+    // Once the new set has points, going back would lose them.
+    if (last.a > 0 || last.b > 0) return null;
     return (
       <Button
         variant="ghost"
-        disabled={last.a > 0 || last.b > 0}
         onClick={() => void attempt(() => scoring.reopenSet({ matchId: match._id }), 'Could not go back a set')}
       >
         <Undo2 /> Back to set {sets.length - 1}
@@ -287,7 +288,7 @@ function ScorePanel({
             disabled={d < 0 && score === 0}
             onClick={() => onAdjust(d)}
             aria-label={d < 0 ? `Take 1 from ${name}` : `Add ${d} to ${name}`}
-            className="figure h-12 flex-1 rounded-lg border border-input bg-surface text-xl select-none active:bg-surface-2 disabled:opacity-40"
+            className="figure h-12 flex-1 rounded-lg border border-input bg-surface text-xl select-none active:bg-surface-2 disabled:border-transparent disabled:bg-surface-2 disabled:text-muted-foreground"
           >
             {d < 0 ? '−1' : `+${d}`}
           </button>

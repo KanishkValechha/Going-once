@@ -19,7 +19,7 @@ export default function TournamentHome() {
 
   return (
     <>
-      <Band artClassName="max-sm:hidden" className="pt-6 pb-9 sm:pt-12 sm:pb-16">
+      <Band className="pt-6 pb-9 sm:pt-12 sm:pb-16">
         {progress.liveMatchCount > 0 && (
           <LiveBadge onCourt className="mb-3">
             On now

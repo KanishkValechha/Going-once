@@ -94,8 +94,8 @@ export function DrawMatches() {
                 disabled={disabled}
                 onClick={() => setFormat(f)}
                 className={cn(
-                  'flex items-start gap-3 rounded-xl border-2 bg-surface p-4 text-left transition-colors disabled:opacity-55',
-                  active ? 'border-court bg-court-tint' : 'border-border hover:border-input',
+                  'flex items-start gap-3 rounded-xl border-2 bg-surface p-4 text-left transition-colors disabled:bg-surface-2 disabled:text-muted-foreground',
+                  active ? 'border-court bg-court-tint' : 'border-input hover:border-court',
                 )}
               >
                 <span

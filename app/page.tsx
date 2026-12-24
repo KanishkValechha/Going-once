@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Logo, Watermark } from '@/components/brand/Logo';
-import { AccountActions, HeaderAction } from '@/components/landing/AccountActions';
+import { AccountActions } from '@/components/landing/AccountActions';
 import { DemoLot } from '@/components/landing/DemoLot';
 import { AuctionDemo, LivePhone, ScoreDemo, TableDemo } from '@/components/landing/StageDemos';
 import { SportIcon } from '@/components/sport/SportIcon';
@@ -18,9 +18,8 @@ export default function Home() {
       <section className="court">
         <Watermark className="max-lg:top-auto max-lg:-right-[45%] max-lg:-bottom-10 max-lg:h-[36rem] max-lg:translate-y-0" />
         <div className="mx-auto max-w-6xl px-4 pt-[env(safe-area-inset-top)] pb-10 sm:px-6 lg:pb-20">
-          <header className="flex h-24 items-center justify-between">
+          <header className="flex h-24 items-center">
             <Logo className="h-11 sm:h-14" />
-            <HeaderAction />
           </header>
           <div className="grid items-center gap-10 pt-6 lg:grid-cols-[1.08fr_1fr] lg:gap-14 lg:pt-12">
             <div>

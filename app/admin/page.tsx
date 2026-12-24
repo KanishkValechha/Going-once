@@ -6,7 +6,7 @@ import { api } from '@/convex/_generated/api';
 import { AppHeader } from '@/components/shell/AppHeader';
 import { Band, PageBody } from '@/components/shell/Band';
 import { CreateTournament } from '@/components/tournaments/CreateTournament';
-import { TournamentCard } from '@/components/tournaments/TournamentCard';
+import { TournamentCard, TournamentRow } from '@/components/tournaments/TournamentCard';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Spinner } from '@/components/ui/spinner';
 import { MAX_ON_AIR } from '@/convex/lib/limits';
@@ -46,6 +46,7 @@ export default function Dashboard() {
               title="On air"
               detail={places && `${places.mine.length + places.othersCount} of ${MAX_ON_AIR} places used`}
               tournaments={onAir}
+              onAir
             />
             <Group title="Off air" tournaments={offAir} />
             <Group title="Finished" tournaments={finished} />
@@ -60,10 +61,13 @@ function Group({
   title,
   detail,
   tournaments,
+  onAir = false,
 }: {
   title: string;
   detail?: string;
   tournaments: ComponentProps<typeof TournamentCard>['tournament'][];
+  /** Cards for what is on air, plain rows for the rest. */
+  onAir?: boolean;
 }) {
   if (tournaments.length === 0) return null;
   return (
@@ -72,11 +76,19 @@ function Group({
         <h2 className="heading text-2xl">{title}</h2>
         {detail && <p className="text-muted-foreground">{detail}</p>}
       </div>
-      <div className="grid gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
-        {tournaments.map((t) => (
-          <TournamentCard key={t._id} tournament={t} />
-        ))}
-      </div>
+      {onAir ? (
+        <div className="grid gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
+          {tournaments.map((t) => (
+            <TournamentCard key={t._id} tournament={t} />
+          ))}
+        </div>
+      ) : (
+        <div className="ruled md:grid md:grid-cols-2 md:gap-x-10 md:border-b-0 md:[&>:nth-child(2)]:border-t-0">
+          {tournaments.map((t) => (
+            <TournamentRow key={t._id} tournament={t} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

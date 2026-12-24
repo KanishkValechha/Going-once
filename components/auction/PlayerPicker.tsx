@@ -146,7 +146,7 @@ function PlayerGrid({
               type="button"
               disabled={disabled}
               onClick={() => onSelect(p._id)}
-              className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2 text-left transition-colors enabled:hover:border-court enabled:hover:bg-court-tint"
+              className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-input bg-surface px-3 py-2 text-left transition-colors enabled:hover:border-court enabled:hover:bg-court-tint"
             >
               <AvatarImage src={p.imageUrl} name={p.name} />
               <span className="min-w-0 flex-1">

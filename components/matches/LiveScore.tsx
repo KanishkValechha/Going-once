@@ -1,17 +1,18 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { CentreGap } from '@/components/brand/CourtLines';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
 import { Band } from '@/components/shell/Band';
 import { Button } from '@/components/ui/button';
 import { describe, type SelectMatch } from '@/components/matches/MatchCard';
-import { battingSide, type SetScore } from '@/convex/lib/scoring';
+import { battingSide, setsWon, type SetScore } from '@/convex/lib/scoring';
 import { chaseLine, matchLabel, sideName, sideOnTop, sideScore, type Match, type Side } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
 /**
- * How much room the score gets. `board` fills a projector with one match.
+ * How much room the score gets. `board` fills a wide screen with one match.
  * `beside` shares the row with a page title. `several` is for two or three at once.
  */
 type Size = 'board' | 'beside' | 'several';
@@ -43,16 +44,16 @@ export function MatchBand({
   const size: Size = live.length > 1 ? 'several' : stage ? 'board' : 'beside';
   return (
     <Band
-      // Scores run to both edges, so there is no clear corner left for the court lines.
-      art={on ? 'none' : 'lines'}
-      artClassName={stage ? 'max-lg:hidden' : undefined}
+      // Scores and champions run to both edges, so there is no clear corner for the court lines.
+      art={on ? (size === 'board' ? 'centre' : 'none') : stage && children ? 'none' : 'lines'}
       className={cn(
         'flex flex-col gap-6',
         on && size === 'beside' && 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start lg:gap-16',
         className,
       )}
     >
-      <div className={cn(on && stage && 'lg:hidden')}>
+      {/* On the public page the header has the name whenever a score or a champion fills the band. */}
+      <div className={cn(stage && (on || children) && 'lg:hidden')}>
         <h1 className={cn('display sm:text-6xl', on && stage ? 'text-[1.625rem]' : 'text-[2.125rem]')}>{title}</h1>
         <p className="mt-2 text-lg text-white/90 sm:mt-3">{detail}</p>
       </div>
@@ -61,7 +62,8 @@ export function MatchBand({
           <div
             className={cn(
               size === 'several' &&
-                'grid divide-y divide-white/30 lg:auto-cols-fr lg:grid-flow-col lg:divide-y-0 lg:gap-x-12 tv:gap-x-24',
+                // Six shared rows, so names, digits and buttons line up from match to match.
+                'divide-y divide-white/40 lg:grid lg:auto-cols-fr lg:grid-flow-col lg:grid-rows-[repeat(6,auto)] lg:divide-x-2 lg:divide-y-0',
             )}
           >
             {live.map((m) => (
@@ -91,39 +93,50 @@ function LiveScore({
   size: Size;
 }) {
   const board = size === 'board';
+  const several = size === 'several';
   const set = match.sets?.length;
+  const finished = match.sets?.slice(0, -1) ?? [];
   const label = [matchLabel(match, matches), set && `set ${set}`].filter(Boolean).join(', ');
   const heading = (className: string) => (
     <p className={cn('flex items-center gap-2.5 font-semibold text-white/90', className)}>
-      <LiveBadge onCourt className={cn(board && 'tv:px-3 tv:py-1 tv:text-2xl')} /> {label}
+      <LiveBadge onCourt className={cn(size !== 'beside' && 'tv:px-3 tv:py-1 tv:text-2xl')} /> {label}
     </p>
   );
   return (
-    <div className={cn(size === 'several' && 'py-6 first:pt-0 last:pb-0 lg:py-0')}>
-      {heading(cn('mb-4', board && 'lg:hidden'))}
+    <div
+      className={cn(
+        'grid grid-cols-2 gap-x-4',
+        board && 'lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-12',
+        several &&
+          'py-6 first:pt-0 last:pb-0 lg:row-span-6 lg:grid-rows-subgrid lg:px-8 lg:py-0 lg:first:pl-0 lg:last:pr-0 tv:px-14',
+      )}
+    >
+      {heading(
+        cn('col-span-2 row-start-1 mb-4', board && 'lg:hidden', several && 'lg:justify-center tv:mb-6 tv:text-3xl'),
+      )}
+      <LiveSide match={match} side="A" matches={matches} size={size} />
+      <LiveSide match={match} side="B" matches={matches} size={size} />
       <div
         className={cn(
-          'grid grid-cols-2 items-end gap-x-4 gap-y-5',
-          board && 'lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-12',
+          'relative col-span-2 row-start-5',
+          board &&
+            'lg:col-span-1 lg:col-start-2 lg:row-span-3 lg:row-start-2 lg:flex lg:flex-col lg:items-center lg:gap-5 lg:self-center lg:text-center',
         )}
       >
-        <LiveSide match={match} side="A" matches={matches} size={size} />
-        <LiveSide match={match} side="B" matches={matches} size={size} />
-        <div
-          className={cn(
-            'col-span-2',
-            board &&
-              'lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col lg:items-center lg:gap-6 lg:self-center lg:text-center',
-          )}
-        >
-          {board && heading('max-lg:hidden lg:text-xl tv:text-3xl')}
-          {match.cricket && (
-            <p className={cn('text-lg font-semibold', board && 'lg:text-3xl tv:text-5xl')}>
-              {chaseLine(match.cricket)}
-            </p>
-          )}
-          {match.sets && match.sets.length > 1 && <FinishedSets sets={match.sets.slice(0, -1)} board={board} />}
-        </div>
+        {board && <CentreGap />}
+        {board && heading('max-lg:hidden lg:text-xl tv:text-3xl')}
+        {match.cricket && (
+          <p
+            className={cn(
+              'mt-4 text-lg font-semibold',
+              board && 'lg:mt-0 lg:text-3xl tv:text-5xl',
+              several && 'lg:text-center tv:text-3xl',
+            )}
+          >
+            {chaseLine(match.cricket)}
+          </p>
+        )}
+        {finished.length > 0 && <FinishedSets sets={finished} size={size} />}
       </div>
       {onSelect && (
         <Button
@@ -131,7 +144,7 @@ function LiveScore({
           size="lg"
           aria-label={`Update score: ${describe(match, matches)}`}
           onClick={() => onSelect(match)}
-          className="mt-5 w-full border-transparent sm:w-auto"
+          className={cn('col-span-2 row-start-6 mt-5 border-transparent', !several && 'sm:justify-self-start')}
         >
           Update score
         </Button>
@@ -140,33 +153,39 @@ function LiveScore({
   );
 }
 
-/** Earlier sets, each number under the team that scored it, with the winner's in bold. */
-function FinishedSets({ sets, board }: { sets: SetScore[]; board: boolean }) {
-  const cell = (won: boolean) => cn('figure', won ? 'font-black!' : 'text-white/80');
+/** Sets won so far, then each finished set. Every number stays on its own team's side. */
+function FinishedSets({ sets, size }: { sets: SetScore[]; size: Size }) {
+  const board = size === 'board';
+  const several = size === 'several';
+  const rows = [{ label: 'Sets won', ...setsWon(sets) }, ...sets.map((s, i) => ({ label: `Set ${i + 1}`, ...s }))];
+  const cell = (won: boolean) => cn('figure', won ? 'font-black!' : 'font-medium! text-white/80');
   return (
-    <ol className={cn('w-full divide-y divide-white/25 border-t border-white/25', board && 'lg:border-t-0')}>
-      {sets.map((s, i) => (
+    <ul className={cn('mt-5 w-full divide-y divide-white/25', board && 'lg:mt-0', several && 'tv:mt-8')}>
+      {rows.map((s) => (
         <li
-          key={i}
+          key={s.label}
           className={cn(
-            'grid grid-cols-[1fr_auto_1fr] items-center gap-6 py-2 text-2xl',
-            board && 'lg:py-3 lg:text-4xl tv:gap-10 tv:py-4 tv:text-6xl',
+            'grid grid-cols-[1fr_auto_1fr] items-center gap-4 py-2 text-2xl',
+            board && 'lg:gap-7 lg:py-2.5 lg:text-4xl tv:gap-10 tv:py-3 tv:text-6xl',
+            several && 'lg:text-center tv:py-3 tv:text-4xl',
           )}
         >
           <span className={cell(s.a > s.b)}>{s.a}</span>
-          <span className={cn('text-base text-white/90', board && 'lg:text-lg tv:text-3xl')}>Set {i + 1}</span>
-          <span className={cn(cell(s.b > s.a), 'text-right')}>{s.b}</span>
+          <span className={cn('text-base text-white/90', board && 'lg:text-lg tv:text-3xl', several && 'tv:text-2xl')}>
+            {s.label}
+          </span>
+          <span className={cn(cell(s.b > s.a), !several && 'text-right', several && 'max-lg:text-right')}>{s.b}</span>
         </li>
       ))}
-    </ol>
+    </ul>
   );
 }
 
 /** Longer scores get smaller digits, so 142/6 fits half a phone. Short, middling, long. */
 const DIGITS: Record<Size, [string, string, string]> = {
   board: [
-    'text-[6.5rem] sm:text-[9rem] lg:text-[13rem] tv:text-[21rem]',
-    'text-[5.25rem] sm:text-[9rem] lg:text-[12rem] tv:text-[18rem]',
+    'text-[6.5rem] sm:text-[9rem] lg:text-[13rem] tv:text-[19rem]',
+    'text-[5.25rem] sm:text-[9rem] lg:text-[12rem] tv:text-[17rem]',
     'text-[4rem] sm:text-[8rem] lg:text-[8rem] tv:text-[12rem]',
   ],
   beside: [
@@ -175,33 +194,40 @@ const DIGITS: Record<Size, [string, string, string]> = {
     'text-[4rem] sm:text-[8rem] lg:text-[6.5rem]',
   ],
   several: [
-    'text-[5rem] lg:text-[7rem] tv:text-[11rem]',
-    'text-[4.5rem] lg:text-[6rem] tv:text-[9rem]',
-    'text-[3.75rem] lg:text-[4.5rem] tv:text-[6rem]',
+    'text-[5rem] lg:text-[6.5rem] tv:text-[12rem]',
+    'text-[4.5rem] lg:text-[5rem] tv:text-[9rem]',
+    'text-[3.75rem] lg:text-[3.25rem] tv:text-[5.5rem]',
   ],
 };
 const digitsFor = (text: string, size: Size) => DIGITS[size][text.length <= 2 ? 0 : text.length === 3 ? 1 : 2];
 
+/** A team's name, digits and small print, each in the row it shares with the other side. */
 function LiveSide({ match, side, matches, size }: { match: Match; side: Side; matches: Match[]; size: Size }) {
   const score = sideScore(match, side);
   const other = sideScore(match, side === 'A' ? 'B' : 'A');
   const name = sideName(match, side, matches);
   const longest = score.main.length >= other.main.length ? score.main : other.main;
   const board = size === 'board';
+  const several = size === 'several';
   const right = side === 'B';
   const batting = !!match.cricket && battingSide(match.cricket) === side;
   const note = [batting && 'Batting', score.note].filter(Boolean).join(', ');
+  const place = cn(
+    right ? 'col-start-2 justify-self-end text-right' : 'col-start-1 justify-self-start',
+    right && board && 'lg:col-start-3',
+    // Two or three matches in a row: each pair closes up around its own middle.
+    several && 'lg:justify-self-center lg:text-center',
+  );
   return (
-    <div
-      className={cn(
-        'flex min-w-0 flex-col gap-3',
-        right && 'items-end text-right',
-        board && 'lg:gap-6',
-        right && board && 'lg:col-start-3',
-      )}
-    >
+    <>
       <p
-        className={cn('flex max-w-full items-center gap-2 sm:gap-3', right && 'flex-row-reverse', board && 'tv:gap-6')}
+        className={cn(
+          'row-start-2 flex max-w-full min-w-0 items-center gap-2 self-center sm:gap-3',
+          right && 'flex-row-reverse',
+          several && 'lg:flex-col lg:gap-2 lg:self-start',
+          board && 'tv:gap-5',
+          place,
+        )}
       >
         <TeamBib
           id={side === 'A' ? match.teamAId : match.teamBId}
@@ -209,14 +235,15 @@ function LiveSide({ match, side, matches, size }: { match: Match; side: Side; ma
           size="sm"
           className={cn(
             'sm:size-10 sm:text-sm',
-            board && 'lg:size-14 lg:rounded-lg lg:pt-1.5 lg:text-lg tv:size-24 tv:rounded-2xl tv:pt-3 tv:text-3xl',
+            board && 'lg:size-14 lg:rounded-lg lg:pt-1.5 lg:text-lg tv:size-20 tv:rounded-xl tv:pt-2 tv:text-2xl',
+            several && 'tv:size-16 tv:rounded-lg tv:pt-1.5 tv:text-xl',
           )}
         />
         <span
           className={cn(
             'line-clamp-2 min-w-0 text-[1.0625rem] leading-tight font-bold wrap-break-word sm:text-2xl',
-            size === 'several' && 'lg:text-lg tv:text-2xl',
-            board && 'lg:heading lg:text-3xl tv:text-6xl',
+            several && 'lg:text-lg tv:text-[2rem]',
+            board && 'lg:heading lg:text-3xl tv:text-[3.25rem]',
           )}
         >
           {name}
@@ -225,15 +252,29 @@ function LiveSide({ match, side, matches, size }: { match: Match; side: Side; ma
       <p
         key={score.main}
         className={cn(
-          'figure animate-bid-pop leading-[0.85]! font-black!',
+          'figure row-start-3 mt-3 animate-bid-pop leading-[0.85]! font-black!',
           right ? 'origin-right' : 'origin-left',
+          several && 'lg:origin-center',
+          board && 'lg:mt-6',
           digitsFor(longest, size),
           sideOnTop(match) === side && 'text-ball',
+          place,
         )}
       >
         {score.main}
       </p>
-      {note && <p className={cn('mt-1 font-semibold tabular-nums', board && 'lg:text-2xl tv:text-4xl')}>{note}</p>}
-    </div>
+      {note && (
+        <p
+          className={cn(
+            'row-start-4 mt-3 font-semibold tabular-nums',
+            board && 'lg:mt-5 lg:text-2xl tv:text-4xl',
+            several && 'tv:text-2xl',
+            place,
+          )}
+        >
+          {note}
+        </p>
+      )}
+    </>
   );
 }

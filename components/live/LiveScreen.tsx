@@ -81,7 +81,9 @@ function LiveHeader({
     <header className={cn('page-header relative z-10 pt-[env(safe-area-inset-top)]', className)}>
       <div className="flex h-18 items-center gap-6 px-4 sm:px-6 lg:h-24 lg:px-10">
         <Logo className="h-10 sm:h-12" />
-        <p className={cn('hidden min-w-0 truncate text-2xl font-semibold lg:block', nameClassName)}>{name}</p>
+        <h1 className={cn('hidden min-w-0 truncate text-2xl font-semibold lg:block tv:text-3xl', nameClassName)}>
+          {name}
+        </h1>
         <div className="ml-auto flex items-center gap-4">
           {actions}
           <ShareButton name={name} />
@@ -121,8 +123,8 @@ function MatchPhase({ token, name, final }: { token: string; name: string; final
     <>
       <LiveHeader
         name={name}
-        // With a match on, the band is all score and the name moves up here.
-        nameClassName={live ? undefined : 'lg:hidden'}
+        // A score or a champion fills the band, so the name moves up here.
+        nameClassName={live || champion ? undefined : 'lg:hidden'}
         actions={
           <Segmented
             onCourt
@@ -143,12 +145,12 @@ function MatchPhase({ token, name, final }: { token: string; name: string; final
         detail={final ? `All ${total} matches played.` : `${done} of ${total} matches played.`}
         matches={data.matches}
         onSelect={onSelect}
-        className="max-w-none pt-2! lg:px-10 lg:pt-4! tv:pb-14"
+        className="max-w-none pt-2! lg:px-10 lg:pt-4! tv:pb-11"
       >
-        {champion && <ChampionBanner {...champion} />}
+        {champion && <ChampionBanner {...champion} stage />}
       </MatchBand>
-      {/* On a projector everything below the score is half as big again. */}
-      <main className="w-full flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12 tv:[zoom:1.5] tv:px-7 tv:pt-7">
+      {/* On a projector everything below the score is a third bigger. */}
+      <main className="w-full flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12 tv:[zoom:1.3] tv:px-[1.9rem] tv:pt-7">
         {tab === 'squads' ? (
           <LiveSquads token={token} />
         ) : (

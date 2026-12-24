@@ -74,28 +74,36 @@ function Stage({ ticker }: { ticker: Ticker }) {
   if (ticker.phase === 'result') {
     return (
       <section className={`${STAGE} items-center justify-center gap-7 py-10! text-center lg:gap-10`}>
-        <CourtLines className="max-lg:hidden" />
+        <CourtLines className="max-lg:hidden lg:size-60" />
         <div className="flex flex-col items-center gap-3 lg:gap-5">
           <AvatarImage
             src={player.imageUrl}
             name={player.name}
-            className="size-24 rounded-xl text-4xl lg:size-36 lg:text-6xl"
+            className="size-24 rounded-xl text-4xl lg:size-36 lg:text-6xl tv:hidden"
           />
-          <h2 className="display text-4xl lg:text-6xl">{player.name}</h2>
+          <h2 className="display text-4xl lg:text-6xl tv:text-8xl">{player.name}</h2>
         </div>
         <ResultStamp
           key={player.name}
           sold={ticker.sold}
           className={
-            ticker.sold ? 'text-7xl lg:text-9xl' : 'text-[clamp(2.5rem,13.5vw,4.5rem)] lg:text-8xl 2xl:text-9xl'
+            ticker.sold
+              ? 'text-7xl lg:text-9xl tv:text-[12rem]'
+              : 'text-[clamp(2.5rem,13.5vw,4.5rem)] lg:text-8xl 2xl:text-9xl'
           }
         />
         {ticker.sold && (
           <div className="flex flex-col items-center gap-3 lg:gap-5">
-            <p className="figure text-7xl font-black! text-ball lg:text-9xl">{formatAmount(ticker.soldPrice)}</p>
-            <p className="flex items-center gap-3 lg:gap-4">
-              <TeamBib name={ticker.soldTeam?.name} size="lg" />
-              <span className="heading text-left text-2xl lg:text-4xl">{ticker.soldTeam?.name}</span>
+            <p className="figure text-7xl font-black! text-ball lg:text-9xl tv:text-[17rem] tv:leading-[0.85]">
+              {formatAmount(ticker.soldPrice)}
+            </p>
+            <p className="flex items-center gap-3 lg:gap-4 tv:gap-6">
+              <TeamBib
+                name={ticker.soldTeam?.name}
+                size="lg"
+                className="tv:size-24 tv:rounded-2xl tv:pt-3 tv:text-3xl"
+              />
+              <span className="heading text-left text-2xl lg:text-4xl tv:text-7xl">{ticker.soldTeam?.name}</span>
             </p>
           </div>
         )}

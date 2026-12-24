@@ -11,9 +11,11 @@ import { FormatPicker } from '@/components/tournaments/FormatPicker';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Preset } from '@/components/ui/preset';
 import { SPORTS, rulesOf, rulesProblem, type Sport } from '@/convex/lib/sports';
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
+import { cn } from '@/lib/utils';
 
 const isPositive = (s: string) => Number.isFinite(Number(s)) && Number(s) > 0;
 
@@ -116,28 +118,37 @@ export function DetailsForm() {
           Used the next time you draw the matches. A draw you already have stays as it is.
         </p>
       </div>
-      <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2">
-        <Field
-          label="Purse per team"
-          htmlFor="set-purse"
-          hint="Raising or lowering it moves every team’s remaining budget by the same amount."
-        >
-          <Input id="set-purse" type="number" min={1} value={form.purse} onChange={set('purse')} />
-        </Field>
-        <Field
-          label="Squad size"
-          htmlFor="set-squad"
-          hint="Players each team must buy. A full team can’t bid any more."
-        >
-          <Input id="set-squad" type="number" min={1} value={form.squad} onChange={set('squad')} />
-        </Field>
-        <Field label="Minimum bid" htmlFor="set-min" hint="Where bidding opens, unless a captain has their own.">
-          <Input id="set-min" type="number" min={1} value={form.minBid} onChange={set('minBid')} />
-        </Field>
-        <Field label="Bid step" htmlFor="set-step" hint="The least a bid goes up by. Steps grow as the price climbs.">
-          <Input id="set-step" type="number" min={1} value={form.step} onChange={set('step')} />
-        </Field>
-      </div>
+      <Preset
+        title="Auction settings"
+        summary={
+          numbersValid
+            ? `Teams spend ${formatAmount(Number(form.purse))} on ${form.squad} players. Bids open at ${formatAmount(Number(form.minBid))} and go up by ${formatAmount(Number(form.step))}.`
+            : 'Check the numbers below'
+        }
+      >
+        <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2">
+          <Field
+            label="Purse per team"
+            htmlFor="set-purse"
+            hint="Raising or lowering it moves every team’s remaining budget by the same amount."
+          >
+            <Input id="set-purse" type="number" min={1} value={form.purse} onChange={set('purse')} />
+          </Field>
+          <Field
+            label="Squad size"
+            htmlFor="set-squad"
+            hint="Players each team must buy. A full team can’t bid any more."
+          >
+            <Input id="set-squad" type="number" min={1} value={form.squad} onChange={set('squad')} />
+          </Field>
+          <Field label="Minimum bid" htmlFor="set-min" hint="Where bidding opens, unless a captain has their own.">
+            <Input id="set-min" type="number" min={1} value={form.minBid} onChange={set('minBid')} />
+          </Field>
+          <Field label="Bid step" htmlFor="set-step" hint="The least a bid goes up by. Steps grow as the price climbs.">
+            <Input id="set-step" type="number" min={1} value={form.step} onChange={set('step')} />
+          </Field>
+        </div>
+      </Preset>
       {!numbersValid ? (
         <p className="text-destructive">Every number has to be above zero, and squad size a whole number.</p>
       ) : (
@@ -148,9 +159,19 @@ export function DetailsForm() {
           </p>
         )
       )}
-      <Button type="submit" disabled={busy || !dirty || !ready} className="sm:self-start">
-        {busy ? 'Saving…' : 'Save settings'}
-      </Button>
+      {/* Follows the page once something changes, so saving is never a scroll away. */}
+      <div
+        className={cn(
+          'flex items-center gap-4',
+          dirty &&
+            'sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-border bg-background px-4 py-3 sm:-mx-6 sm:px-6 md:bottom-0 lg:mx-0 lg:px-0',
+        )}
+      >
+        {dirty && <p className="flex-1 font-semibold">Not saved yet</p>}
+        <Button type="submit" size={dirty ? 'lg' : 'default'} disabled={busy || !dirty || !ready}>
+          {busy ? 'Saving…' : 'Save settings'}
+        </Button>
+      </div>
     </form>
   );
 }

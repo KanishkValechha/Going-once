@@ -47,7 +47,7 @@ const signed = (n: number, digits = 0) => {
   return Number(text) === 0 ? text : n > 0 ? `+${text}` : `−${text}`;
 };
 
-const NUM = 'w-8 @md:w-11 px-0 text-center tabular-nums';
+const NUM = 'w-8 @md:w-11 @4xl:w-20 px-0 text-center tabular-nums';
 const DIFF = 'px-0 text-center text-muted-foreground tabular-nums';
 /** Won, drawn and lost only appear once the table itself has room for them. */
 const WIDE = cn(NUM, 'hidden @md:table-cell');
@@ -83,15 +83,15 @@ function StandingsTable({
             <Head abbr="Won" short="W" className={WIDE} />
             {rules.kind !== 'sets' && <Head abbr={nrr ? 'Tied' : 'Drawn'} short={nrr ? 'T' : 'D'} className={WIDE} />}
             <Head abbr="Lost" short="L" className={WIDE} />
-            {inSets && <Head abbr="Set difference" short="Sets" className="w-11 px-0 text-center" />}
+            {inSets && <Head abbr="Set difference" short="Sets" className="w-11 px-0 text-center @4xl:w-24" />}
             {inSets ? (
-              <Head abbr="Point difference" short="+/−" className="w-11 px-0 text-center @md:w-14" />
+              <Head abbr="Point difference" short="+/−" className="w-11 px-0 text-center @md:w-14 @4xl:w-24" />
             ) : nrr ? (
-              <Head abbr="Net run rate" short="NRR" className="w-16 px-0 text-center" />
+              <Head abbr="Net run rate" short="NRR" className="w-16 px-0 text-center @4xl:w-28" />
             ) : (
-              <Head abbr="Score difference" short="+/−" className="w-12 px-0 text-center" />
+              <Head abbr="Score difference" short="+/−" className="w-12 px-0 text-center @4xl:w-24" />
             )}
-            <Head abbr="Points" short="Pts" className="w-10 @md:w-14 px-0 text-right" />
+            <Head abbr="Points" short="Pts" className="w-10 @md:w-14 @4xl:w-20 px-0 text-right" />
           </tr>
         </thead>
         <tbody>
@@ -102,7 +102,7 @@ function StandingsTable({
               <tr
                 key={r.teamId}
                 className={cn(
-                  'h-14 border-b border-border @xl:h-16 @xl:text-lg',
+                  'h-14 border-b border-border @lg:h-16 @lg:text-lg',
                   // The cut-off between going through and going home.
                   qualify > 0 && i === qualify - 1 && 'border-b-2 border-b-court',
                 )}
@@ -122,7 +122,7 @@ function StandingsTable({
                 <td className={WIDE}>{r.loss}</td>
                 {inSets && <td className={DIFF}>{signed(r.setDiff)}</td>}
                 <td className={DIFF}>{signed(r.net, nrr ? 3 : 0)}</td>
-                <td className="figure text-right text-2xl font-black! @xl:text-3xl">{r.points}</td>
+                <td className="figure text-right text-2xl font-black! @lg:text-3xl">{r.points}</td>
               </tr>
             );
           })}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CourtLines } from '@/components/brand/CourtLines';
+import { CentreLines, CourtLines } from '@/components/brand/CourtLines';
 import { Watermark } from '@/components/brand/Logo';
 import { cn } from '@/lib/utils';
 
@@ -14,14 +14,15 @@ export function Band({
   className,
 }: {
   children: ReactNode;
-  /** `lines` for a tournament, in its own sport. `mark` for pages outside one. */
-  art?: 'lines' | 'mark' | 'none';
+  /** `lines` for a tournament, in its own sport. `centre` behind a scoreboard. `mark` for pages outside one. */
+  art?: 'lines' | 'centre' | 'mark' | 'none';
   artClassName?: string;
   className?: string;
 }) {
   return (
     <section data-band className="court under-header">
       {art === 'lines' && <CourtLines className={artClassName} />}
+      {art === 'centre' && <CentreLines />}
       {art === 'mark' && <Watermark className={artClassName} />}
       <div className={cn('mx-auto w-full max-w-6xl px-4 pt-4 pb-7 sm:px-6 sm:pt-8 sm:pb-10', className)}>
         {children}

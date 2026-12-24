@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery } from 'convex/react';
-import { ChevronDown, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import type { TournamentFormat } from '@/types';
 import { RulesFields, draftOf, readDraft } from '@/components/sport/RulesFields';
@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Preset } from '@/components/ui/preset';
 import { Spinner } from '@/components/ui/spinner';
 import { SPORTS, describeRules, rulesProblem, type Sport } from '@/convex/lib/sports';
 import { attempt } from '@/helpers/errors';
@@ -171,25 +172,5 @@ function CreateForm({ onCancel }: { onCancel: () => void }) {
         </Button>
       </DialogFooter>
     </form>
-  );
-}
-
-/** Settings that already have a sensible answer: a one-line summary that opens to change it. */
-function Preset({ title, summary, children }: { title: string; summary: string; children: ReactNode }) {
-  return (
-    // It can open at the foot of the sheet, so bring the fields out from behind the buttons.
-    <details
-      className="group rounded-lg border border-border"
-      onToggle={(e) => e.currentTarget.open && e.currentTarget.scrollIntoView({ block: 'center' })}
-    >
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2 [&::-webkit-details-marker]:hidden">
-        <span>
-          <span className="block font-semibold">{title}</span>
-          <span className="block text-[0.9375rem] text-muted-foreground">{summary}</span>
-        </span>
-        <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="border-t border-border p-3">{children}</div>
-    </details>
   );
 }

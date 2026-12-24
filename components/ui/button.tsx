@@ -19,10 +19,12 @@ const buttonVariants = cva(
           'border border-input bg-surface text-foreground hover:bg-surface-2/60 disabled:border-transparent disabled:bg-surface-2 disabled:text-muted-foreground',
         'destructive':
           'bg-destructive text-white hover:bg-destructive/90 disabled:bg-surface-2 disabled:text-muted-foreground',
-        'destructive-quiet': 'text-destructive hover:bg-destructive-tint disabled:opacity-60',
-        'ghost': 'text-muted-foreground hover:bg-surface-2 hover:text-foreground disabled:opacity-60',
+        'destructive-quiet':
+          'text-destructive hover:bg-destructive-tint disabled:bg-surface-2 disabled:text-muted-foreground',
+        'ghost': 'text-muted-foreground hover:bg-surface-2 hover:text-foreground disabled:bg-surface-2',
         /** Outlined, for blue court panels. */
-        'on-court': 'border-2 border-white text-white hover:bg-white/16 disabled:opacity-60',
+        'on-court':
+          'border-2 border-white text-white hover:bg-white/16 disabled:border-transparent disabled:bg-white/14',
         /** Quiet, for the blue header. */
         'court-ghost': 'text-white hover:bg-white/16',
         'link': 'h-auto! px-0! text-court underline-offset-4 hover:underline',

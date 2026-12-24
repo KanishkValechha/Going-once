@@ -35,8 +35,10 @@ export type Champion = {
   name: string;
   /** How they won it: "Beat Strikers 2–1 in the final". */
   how: string;
-  /** The final's set scores or small print, when there is any. */
+  /** The final's set scores or small print, when there is any. The champion's number comes first. */
   detail: string | null;
+  /** The same result in as few characters as possible, for a projector. */
+  figure: { label: string; main: string };
 };
 
 /** Winner of the final, or the top of a league once every match is in. */
@@ -49,16 +51,30 @@ export function findChampion(data: BracketView): Champion | null {
     const other = otherSide(side);
     const loser = sideName(final, other, data.matches);
     const [won, lost] = [sideScore(final, side), sideScore(final, other)];
+    // The sentence above it puts the champion first, so the set scores have to as well.
+    const championSets =
+      final.sets && final.sets.length > 1 && final.sets.map((s) => (side === 'A' ? s : { a: s.b, b: s.a }));
     return {
       id: final.winnerTeamId,
       name: final.winnerName,
+      figure: { label: 'Final', main: `${won.main}–${lost.main}` },
       how: final.cricket ? `Beat ${loser} in the final` : `Beat ${loser} ${won.main}–${lost.main} in the final`,
-      detail: final.cricket ? `${won.main} to ${lost.main}` : scoreNote(final, data.matches, data.sport),
+      detail: final.cricket
+        ? `${won.main} to ${lost.main}`
+        : championSets
+          ? setLine(championSets)
+          : scoreNote(final, data.matches, data.sport),
     };
   }
   const top = data.standings[0]?.rows[0];
   return top && matchTally(data.matches).complete
-    ? { id: top.teamId, name: top.name, how: `Top of the table on ${top.points} points`, detail: null }
+    ? {
+        id: top.teamId,
+        name: top.name,
+        how: `Top of the table on ${top.points} points`,
+        detail: null,
+        figure: { label: 'Points', main: String(top.points) },
+      }
     : null;
 }
 

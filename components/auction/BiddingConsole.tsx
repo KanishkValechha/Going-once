@@ -4,7 +4,6 @@ import { useMutation } from 'convex/react';
 import { Undo2 } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/types';
-import { CourtLines } from '@/components/brand/CourtLines';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Button } from '@/components/ui/button';
@@ -116,9 +115,8 @@ export function BiddingConsole({
   });
 
   return (
-    <div className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] ">
+    <div className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
       <div className="lg:court contents lg:flex lg:min-h-0 lg:flex-col lg:gap-5 lg:p-6 lg:pt-[calc(1.5rem+var(--overlap))]">
-        <CourtLines className="max-lg:hidden" />
         <MobileLot player={player} currentBid={currentBid} leader={leader} call={call ?? 0} />
         <DesktopLot player={player} currentBid={currentBid} leader={leader} call={call ?? 0} onSellNow={sell} />
 

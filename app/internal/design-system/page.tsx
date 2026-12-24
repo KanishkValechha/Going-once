@@ -178,7 +178,6 @@ function ButtonSection() {
         <Button disabled>Not yet</Button>
       </div>
       <div className="court mt-4 flex flex-wrap gap-3 rounded-xl p-5">
-        <CourtLines />
         <Button variant="ball" size="xl">
           Going once
         </Button>
