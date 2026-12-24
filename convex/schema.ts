@@ -1,8 +1,10 @@
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
+import { cricketValidator, setValidator, sideValidator } from './lib/scoring';
+import { rulesValidator, sportValidator } from './lib/sports';
 
 // Going Once — offline sports-auction backend.
-// One tournament is `live` at a time; teams, players, the live auction state,
+// Up to MAX_ON_AIR tournaments are `live` at once; teams, players, the live auction state,
 // and the viewer token all scope under a `tournaments` row.
 export default defineSchema({
   // Identity synced from WorkOS on login. `tokenIdentifier` is the canonical,
@@ -34,6 +36,12 @@ export default defineSchema({
         v.literal('groups_knockout'),
       ),
     ),
+    // What is being played and how a match is scored. Optional so tournaments
+    // created before sports existed still validate; read them with `rulesOf`.
+    sport: v.optional(sportValidator),
+    rules: v.optional(rulesValidator),
+    // Table points for a win. A draw is always worth 1.
+    winPoints: v.optional(v.number()),
     viewerToken: v.string(),
     defaultBudget: v.number(),
     rosterSize: v.number(),
@@ -103,6 +111,9 @@ export default defineSchema({
     // 'result' keeps a just-sold/unsold player on screen (console + live) until
     // the auctioneer advances to the next lot.
     phase: v.union(v.literal('idle'), v.literal('bidding'), v.literal('result')),
+    // The auctioneer's closing call on the standing bid: 1 = "going once",
+    // 2 = "going twice". Any new bid, undo or lot change clears it.
+    call: v.optional(v.union(v.literal(1), v.literal(2))),
   }).index('by_tournament', ['tournamentId']),
 
   // Append-only bid history (a child table, never an array on a doc).
@@ -160,13 +171,23 @@ export default defineSchema({
     // (0 => teamA, 1 => teamB). Absent on the final and on group matches.
     nextMatchId: v.optional(v.id('matches')),
     nextSlot: v.optional(v.number()),
+    // Goals or points; sets won when `sets` is present; runs when `cricket` is.
     scoreA: v.optional(v.number()),
     scoreB: v.optional(v.number()),
+    // Every set in order (at most 5). While live, the last one is in play.
+    sets: v.optional(v.array(setValidator)),
+    cricket: v.optional(cricketValidator),
+    // Who won a knockout match that finished level: penalties, a super over.
+    decidedFor: v.optional(sideValidator),
     winnerTeamId: v.optional(v.id('teams')),
     // 'pending' = waiting on a team to be decided; 'ready' = both teams known,
     // playable; 'done' = result recorded. Byes are auto-resolved to 'done'.
     status: v.union(v.literal('pending'), v.literal('ready'), v.literal('done')),
     isBye: v.optional(v.boolean()),
+    // True while the match is being played: scoreA/scoreB are the running score
+    // and `status` stays 'ready'. Cleared when the result is recorded, so a live
+    // score never counts towards the standings.
+    isLive: v.optional(v.boolean()),
   })
     .index('by_bracket', ['bracketId'])
     .index('by_tournament', ['tournamentId']),

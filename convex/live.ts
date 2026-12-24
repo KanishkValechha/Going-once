@@ -2,7 +2,9 @@ import { v } from 'convex/values';
 import { query, QueryCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
 import { resolveViewer } from './lib/viewer';
+import { getCurrentUser } from './lib/auth';
 import { buildBracketView, computeStandings } from './bracket';
+import { rulesOf } from './lib/sports';
 
 /**
  * Public, token-gated lifecycle for the live client. Derives which stage a
@@ -18,14 +20,13 @@ function computeChampion(
   format: Doc<'brackets'>['format'],
   matches: Doc<'matches'>[],
   teamById: Map<Id<'teams'>, Doc<'teams'>>,
+  winPoints: number,
 ): string | null {
   const nameOf = (id?: Id<'teams'>) => (id ? (teamById.get(id)?.name ?? null) : null);
   if (format === 'round_robin' || format === 'double_round_robin') {
     const group = matches.filter((m) => m.stage === 'group');
-    const teamIds = [
-      ...new Set(group.flatMap((m) => [m.teamAId, m.teamBId].filter(Boolean) as Id<'teams'>[])),
-    ];
-    const table = computeStandings(teamIds, group);
+    const teamIds = [...new Set(group.flatMap((m) => [m.teamAId, m.teamBId].filter(Boolean) as Id<'teams'>[]))];
+    const table = computeStandings(teamIds, group, { winPoints });
     return table.length > 0 && table[0].played > 0 ? nameOf(table[0].teamId) : null;
   }
   // Knockout & groups+knockout: the final is the highest-round knockout match.
@@ -73,13 +74,19 @@ export const phase = query({
           .query('teams')
           .withIndex('by_tournament', (q) => q.eq('tournamentId', tournament._id))
           .take(100);
-        champion = computeChampion(bracket.format, matches, new Map(teams.map((t) => [t._id, t])));
+        champion = computeChampion(
+          bracket.format,
+          matches,
+          new Map(teams.map((t) => [t._id, t])),
+          rulesOf(tournament).winPoints,
+        );
       }
     }
 
     return {
       phase,
       tournamentName: tournament.name,
+      sport: rulesOf(tournament).sport,
       status: tournament.status,
       champion,
     };
@@ -98,5 +105,26 @@ export const bracket = query({
     const data = await buildBracketView(ctx, tournament._id);
     if (!data) return { valid: true as const, bracket: null };
     return { valid: true as const, ...data };
+  },
+});
+
+/**
+ * If the person watching a live link is signed in and may edit this tournament,
+ * return its id so the live screen can offer scoring controls. Everyone else —
+ * including signed-out viewers — gets null. The mutations enforce access again.
+ */
+export const scorerAccess = query({
+  args: { token: v.string() },
+  handler: async (ctx, args): Promise<Id<'tournaments'> | null> => {
+    const tournament = await resolveViewer(ctx, args.token);
+    if (!tournament) return null;
+    const user = await getCurrentUser(ctx);
+    if (!user) return null;
+    if (user.role === 'admin') return tournament._id;
+    const membership = await ctx.db
+      .query('tournamentMembers')
+      .withIndex('by_user_and_tournament', (q) => q.eq('userId', user._id).eq('tournamentId', tournament._id))
+      .unique();
+    return membership ? tournament._id : null;
   },
 });

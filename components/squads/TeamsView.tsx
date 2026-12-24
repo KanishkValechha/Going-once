@@ -1,0 +1,259 @@
+'use client';
+
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMutation } from 'convex/react';
+import { ChevronRight, Plus, Shirt, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { api } from '@/convex/_generated/api';
+import type { Id, PlayerWithImage, TeamWithLogo } from '@/types';
+import { PhotoField, type PickedPhoto } from '@/components/squads/PhotoField';
+import { useTournament } from '@/components/shell/TournamentContext';
+import { TeamBib } from '@/components/teams/TeamBib';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { useConfirm } from '@/components/ui/confirm';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { attempt } from '@/helpers/errors';
+import { formatAmount } from '@/helpers/format';
+import { uploadFile } from '@/helpers/upload';
+
+export function TeamsView({ players }: { players: PlayerWithImage[] }) {
+  const { teams, tournament } = useTournament();
+  const [openId, setOpenId] = useState<Id<'teams'> | null>(null);
+  const open = teams.find((t) => t._id === openId) ?? null;
+
+  // Team purses can differ, so spend comes from what the players cost.
+  const squads = useMemo(() => {
+    const map = new Map<string, PlayerWithImage[]>();
+    for (const p of players) {
+      if (p.status !== 'sold' || !p.soldToTeamId) continue;
+      map.set(p.soldToTeamId, [...(map.get(p.soldToTeamId) ?? []), p]);
+    }
+    return map;
+  }, [players]);
+  const spent = (teamId: string) => (squads.get(teamId) ?? []).reduce((sum, p) => sum + (p.soldPrice ?? 0), 0);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <AddTeam />
+      {teams.length === 0 ? (
+        <EmptyState icon={Shirt} title="No teams yet" body="Type a name above and press Add. You need at least two." />
+      ) : (
+        <Card className="divide-y divide-border overflow-hidden">
+          {teams.map((t) => (
+            <button
+              key={t._id}
+              type="button"
+              onClick={() => setOpenId(t._id)}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors -outline-offset-3 hover:bg-background sm:gap-4 sm:px-5"
+            >
+              <TeamBib id={t._id} name={t.name} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-lg leading-snug font-semibold">{t.name}</span>
+                <span className="block text-muted-foreground">
+                  {t.playersWon} of {tournament.rosterSize} players
+                </span>
+              </span>
+              <span className="text-right">
+                <span className="figure block text-xl">{formatAmount(t.remainingBudget)}</span>
+                <span className="block text-[0.9375rem] text-muted-foreground">
+                  {spent(t._id) > 0 ? `${formatAmount(spent(t._id))} spent` : 'to spend'}
+                </span>
+              </span>
+              <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            </button>
+          ))}
+        </Card>
+      )}
+      <Dialog open={open !== null} onOpenChange={(o) => !o && setOpenId(null)}>
+        <DialogContent>
+          {open && (
+            <TeamSheet key={open._id} team={open} squad={squads.get(open._id) ?? []} onClose={() => setOpenId(null)} />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function AddTeam() {
+  const { id, teams } = useTournament();
+  const create = useMutation(api.teams.create);
+  const input = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState('');
+  const trimmed = name.trim();
+  const duplicate = teams.some((t) => t.name.toLowerCase() === trimmed.toLowerCase());
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!trimmed || duplicate) return;
+    // Clear straight away so the next name can be typed while this one saves.
+    setName('');
+    input.current?.focus();
+    if (!(await attempt(() => create({ tournamentId: id, name: trimmed }), `Could not add ${trimmed}`))) {
+      setName((current) => current || trimmed);
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)}>
+      <Field
+        label="Add a team"
+        htmlFor="team-name"
+        hint={
+          duplicate && trimmed ? (
+            <span className="text-destructive">You already have a team called {trimmed}.</span>
+          ) : undefined
+        }
+      >
+        <div className="flex gap-2">
+          <Input
+            ref={input}
+            id="team-name"
+            autoComplete="off"
+            autoCapitalize="words"
+            enterKeyHint="done"
+            placeholder="Team name"
+            aria-invalid={duplicate && !!trimmed}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          {/* Keep the keyboard up when the button is tapped. */}
+          <Button type="submit" disabled={!trimmed || duplicate} onMouseDown={(e) => e.preventDefault()}>
+            <Plus /> Add
+          </Button>
+        </div>
+      </Field>
+    </form>
+  );
+}
+
+function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: PlayerWithImage[]; onClose: () => void }) {
+  const update = useMutation(api.teams.update);
+  const remove = useMutation(api.teams.remove);
+  const uploadUrl = useMutation(api.teams.generateUploadUrl);
+  const confirm = useConfirm();
+  const { tournament } = useTournament();
+  const [name, setName] = useState(team.name);
+  const [budget, setBudget] = useState(String(team.remainingBudget));
+  const [photo, setPhoto] = useState<PickedPhoto | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const budgetValue = Number(budget);
+  const budgetValid = budget.trim() !== '' && Number.isFinite(budgetValue) && budgetValue >= 0;
+  const roster = [...squad].sort(
+    (a, b) => Number(b.isCaptain) - Number(a.isCaptain) || (b.soldPrice ?? 0) - (a.soldPrice ?? 0),
+  );
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim() || !budgetValid) return;
+    setBusy(true);
+    const ok = await attempt(async () => {
+      const logoStorageId = photo ? ((await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>) : undefined;
+      await update({
+        teamId: team._id,
+        name: name.trim(),
+        logoStorageId,
+        remainingBudget: budgetValue !== team.remainingBudget ? budgetValue : undefined,
+      });
+    }, 'Could not save the team');
+    setBusy(false);
+    if (ok) onClose();
+  }
+
+  async function removeTeam() {
+    const ok = await confirm({
+      title: `Remove ${team.name}?`,
+      body: squad.length
+        ? `Its ${squad.length === 1 ? 'player goes' : `${squad.length} players go`} back to the pool. Matches already drawn will be missing this team.`
+        : 'If matches are already drawn, they will be missing this team.',
+      action: 'Remove team',
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    const removed = await attempt(() => remove({ teamId: team._id }), 'Could not remove the team');
+    setBusy(false);
+    if (removed) {
+      toast.success(`${team.name} removed`);
+      onClose();
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void save(e)} className="flex flex-col gap-5">
+      <DialogHeader>
+        <DialogTitle>{team.name}</DialogTitle>
+        <DialogDescription>
+          {team.playersWon} of {tournament.rosterSize} players, {formatAmount(team.remainingBudget)} left to spend
+        </DialogDescription>
+      </DialogHeader>
+
+      {roster.length > 0 && (
+        <ul className="divide-y divide-border rounded-lg border border-border">
+          {roster.map((p) => (
+            <li key={p._id} className="flex items-baseline justify-between gap-3 px-3 py-2">
+              <span className="min-w-0 truncate">
+                <span className="font-semibold">{p.name}</span>
+                {p.isCaptain && <span className="text-muted-foreground"> (captain)</span>}
+              </span>
+              <span className="figure text-lg">{formatAmount(p.soldPrice)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <PhotoField
+        noun="logo"
+        currentUrl={team.logoUrl}
+        picked={photo}
+        onPick={setPhoto}
+        fallback={<TeamBib id={team._id} name={team.name} size="lg" />}
+      />
+      <Field label="Team name" htmlFor="edit-team-name">
+        <Input id="edit-team-name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field
+        label="Left to spend"
+        htmlFor="edit-team-budget"
+        hint="Change this to give one team a bigger or smaller purse than the rest."
+      >
+        <Input
+          id="edit-team-budget"
+          type="number"
+          min={0}
+          aria-invalid={!budgetValid}
+          value={budget}
+          onChange={(e) => setBudget(e.target.value)}
+        />
+      </Field>
+      <Button
+        variant="destructive-quiet"
+        disabled={busy}
+        onClick={() => void removeTeam()}
+        className="-ml-4 self-start"
+      >
+        <Trash2 /> Remove team
+      </Button>
+      <DialogFooter>
+        <Button variant="secondary" onClick={onClose} disabled={busy}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={busy || !name.trim() || !budgetValid}>
+          {busy ? 'Saving…' : 'Save team'}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}

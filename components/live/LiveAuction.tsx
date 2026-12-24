@@ -1,198 +1,149 @@
 'use client';
 
-import { useState } from 'react';
 import { useQuery } from 'convex/react';
-import { FunctionReturnType } from 'convex/server';
+import type { FunctionReturnType } from 'convex/server';
 import { api } from '@/convex/_generated/api';
-import { formatAmount, teamCode } from '@/helpers/format';
+import { CallTrack } from '@/components/auction/CallTrack';
+import { figureFit } from '@/components/auction/figureFit';
+import { ResultStamp } from '@/components/auction/ResultStamp';
+import { CourtLines } from '@/components/brand/CourtLines';
+import { LogoMark } from '@/components/brand/Logo';
+import { LiveSquads } from '@/components/live/LiveSquads';
+import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
+import { Spinner } from '@/components/ui/spinner';
+import { formatAmount } from '@/helpers/format';
 import { cn } from '@/lib/utils';
-import { RosterSheet, type RosterTeam } from './RosterSheet';
 
 type Ticker = FunctionReturnType<typeof api.auction.liveTicker>;
-type Board = Extract<FunctionReturnType<typeof api.auction.liveBoard>, { valid: true }>;
 
-/** Auction stage of the live client: the lot on the block + squads to browse. */
+/**
+ * The auction as the room sees it: one column on a phone, and a stage with the
+ * squads alongside on a projector or TV.
+ */
 export function LiveAuction({ token }: { token: string }) {
   const ticker = useQuery(api.auction.liveTicker, { token });
-  const board = useQuery(api.auction.liveBoard, { token });
-  const [openTeam, setOpenTeam] = useState<RosterTeam | null>(null);
-
-  if (ticker === undefined || board === undefined || !board.valid) {
-    return <p className="py-20 text-center text-muted-foreground">Loading the auction…</p>;
-  }
+  if (ticker === undefined) return <Spinner label="Joining the auction" />;
 
   return (
-    <div className="animate-rise">
-      <LotCard ticker={ticker} />
-
-      <div className="mt-6">
-        <p className="mb-3 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
-          Squads · tap to view roster
-        </p>
-        <div className="flex flex-col gap-2.5">
-          {board.teams.map((t) => (
-            <SquadRow
-              key={t._id}
-              team={t}
-              onOpen={() =>
-                setOpenTeam({
-                  name: t.name,
-                  remainingBudget: t.remainingBudget,
-                  members: t.roster.map((p) => ({ name: p.name, price: p.soldPrice })),
-                })
-              }
-            />
-          ))}
-        </div>
-      </div>
-
-      {openTeam && <RosterSheet team={openTeam} onClose={() => setOpenTeam(null)} />}
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]">
+      <Stage ticker={ticker} />
+      <section>
+        <h2 className="heading mb-3 text-xl">Squads</h2>
+        <LiveSquads token={token} stage />
+      </section>
+      <p className="sr-only" aria-live="polite">
+        {announce(ticker)}
+      </p>
     </div>
   );
 }
 
-function LotCard({ ticker }: { ticker: Ticker }) {
+/** One plain sentence for screen readers each time something changes. */
+function announce(t: Ticker): string {
+  if (t.phase === 'result') {
+    return t.sold
+      ? `${t.player.name} sold to ${t.soldTeam?.name ?? 'a team'} for ${formatAmount(t.soldPrice)}.`
+      : `${t.player.name} unsold.`;
+  }
+  if (t.phase !== 'bidding') return 'Waiting for the next player.';
+  if (!t.leadingTeam) return `${t.player.name} is up. No bids yet.`;
+  const call = t.call === 1 ? ' Going once.' : t.call === 2 ? ' Going twice.' : '';
+  return `${t.leadingTeam.name} lead at ${formatAmount(t.currentBid)}.${call}`;
+}
+
+const STAGE = 'court flex flex-col rounded-xl p-5 sm:p-8 lg:min-h-[calc(100dvh-9rem)] lg:p-10';
+
+function Stage({ ticker }: { ticker: Ticker }) {
   if (ticker.phase === 'idle' || ticker.phase === 'invalid') {
     return (
-      <div className="rounded-[22px] border border-border bg-surface px-6 py-11 text-center text-muted-foreground">
-        <div className="mb-3 text-3xl font-black tracking-tight text-foreground">Going Once</div>
-        <div className="text-base font-bold text-foreground/80">Waiting for the next lot</div>
-        <div className="mt-2 text-[13px]">The auctioneer is lining up the next player.</div>
-      </div>
+      <section className={`${STAGE} min-h-80 items-center justify-center gap-5 text-center`}>
+        <CourtLines variant="centre" />
+        <LogoMark className="h-24 text-ball lg:h-40" />
+        <h2 className="display text-4xl lg:text-7xl">Next player soon</h2>
+        <p className="max-w-md text-lg text-white/85 lg:max-w-2xl lg:text-2xl">
+          Bids show up here the moment they’re called.
+        </p>
+      </section>
     );
   }
 
-  const player = ticker.player;
-  const isResult = ticker.phase === 'result';
-  const sold = isResult && ticker.sold;
-  const dotLabel = isResult ? (sold ? 'SOLD' : 'UNSOLD') : 'BIDDING OPEN';
+  const { player } = ticker;
 
-  return (
-    <div>
-      <div className="mb-3.5 flex items-center gap-2">
-        <span className="size-2 animate-blink rounded-full bg-accent" />
-        <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-accent">
-          {dotLabel}
-        </span>
-      </div>
-
-      <div className="relative overflow-hidden rounded-[22px] border border-border bg-surface px-5 py-6">
-        <div className="flex flex-col items-center gap-2.5 text-center">
-          <div className="relative">
-            <AvatarImage
-              src={player?.imageUrl}
-              name={player?.name ?? '?'}
-              className="size-[104px] rounded-3xl text-4xl"
-            />
-            {!isResult && (
-              <span className="absolute -inset-1.5 animate-ring-pulse rounded-[28px] border-2 border-accent opacity-40" />
-            )}
-          </div>
-          <div className="mt-2 text-2xl font-black tracking-tight">{player?.name}</div>
-          <div className="text-[13px] font-semibold text-muted-foreground">
-            {player?.role ? `${player.role} · ` : ''}Min {formatAmount(player?.minBid)}
-          </div>
+  if (ticker.phase === 'result') {
+    return (
+      <section className={`${STAGE} items-center justify-center gap-7 py-10! text-center lg:gap-10`}>
+        <CourtLines variant="centre" />
+        <div className="flex flex-col items-center gap-3 lg:gap-5">
+          <AvatarImage
+            src={player.imageUrl}
+            name={player.name}
+            className="size-24 rounded-xl text-4xl lg:size-36 lg:text-6xl"
+          />
+          <h2 className="display text-4xl lg:text-6xl">{player.name}</h2>
         </div>
-
-        {!isResult && (
-          <>
-            <div className="mt-5 text-center">
-              <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-                Current bid · points
-              </div>
-              <div
-                key={ticker.currentBid ?? 0}
-                className="mono animate-bid-pop text-5xl font-extrabold leading-none text-accent"
-              >
-                {formatAmount(ticker.currentBid)}
-              </div>
-            </div>
-            {ticker.leadingTeam ? (
-              <div className="mt-4 flex items-center justify-center gap-3 rounded-2xl border border-foreground/80 bg-surface-2 p-3">
-                <AvatarImage
-                  src={ticker.leadingTeam.logoUrl}
-                  name={ticker.leadingTeam.name}
-                  className="size-9 rounded-[10px] text-xs"
-                />
-                <div className="text-left">
-                  <div className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-                    Highest bidder
-                  </div>
-                  <div className="text-[15px] font-extrabold">{ticker.leadingTeam.name}</div>
-                </div>
-              </div>
-            ) : (
-              <p className="mt-4 text-center text-sm text-muted-foreground">Awaiting first bid…</p>
-            )}
-          </>
-        )}
-
-        {/* SOLD / UNSOLD stamp overlay */}
-        {isResult && (
-          <div className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-2 overflow-hidden bg-background/95 backdrop-blur-[2px]">
-            {sold ? (
-              <>
-                <div className="animate-slam text-[clamp(64px,22vw,96px)] font-black tracking-tighter text-foreground">
-                  SOLD
-                </div>
-                <div className="px-5 text-center text-base font-extrabold">
-                  {ticker.player?.name} → {ticker.soldTeam?.name}
-                </div>
-                <div className="mono text-2xl font-extrabold text-accent">
-                  {formatAmount(ticker.soldPrice)} pts
-                </div>
-              </>
-            ) : (
-              <div className="animate-slam rounded-xl border-4 border-muted-foreground px-5 py-1 text-[clamp(44px,14vw,68px)] font-black text-muted-foreground">
-                UNSOLD
-              </div>
-            )}
+        <ResultStamp
+          key={player.name}
+          sold={ticker.sold}
+          className={
+            ticker.sold ? 'text-7xl lg:text-9xl' : 'text-[clamp(2.5rem,13.5vw,4.5rem)] lg:text-8xl 2xl:text-9xl'
+          }
+        />
+        {ticker.sold && (
+          <div className="flex flex-col items-center gap-3 lg:gap-5">
+            <p className="figure text-6xl text-ball lg:text-8xl">{formatAmount(ticker.soldPrice)}</p>
+            <p className="flex items-center gap-3 lg:gap-4">
+              <TeamBib name={ticker.soldTeam?.name} size="lg" />
+              <span className="heading text-left text-2xl lg:text-4xl">{ticker.soldTeam?.name}</span>
+            </p>
           </div>
         )}
-      </div>
-    </div>
-  );
-}
+      </section>
+    );
+  }
 
-function SquadRow({ team, onOpen }: { team: Board['teams'][number]; onOpen: () => void }) {
-  const preview = team.roster.slice(0, 3);
+  const amount = formatAmount(ticker.currentBid ?? player.minBid);
+
   return (
-    <button
-      onClick={onOpen}
-      className="rounded-[13px] border border-border bg-surface p-3.5 text-left transition-colors hover:border-input"
-    >
-      <div className="flex items-center gap-3">
-        <span className="mono flex size-[34px] shrink-0 items-center justify-center rounded-[9px] bg-surface-2 text-[11px] font-extrabold">
-          {teamCode(team.name)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[14.5px] font-extrabold">{team.name}</div>
-          <div className="text-[11.5px] text-muted-foreground">
-            {team.playersWon} players · {formatAmount(team.remainingBudget)} pts left
-          </div>
+    <section className={STAGE}>
+      <CourtLines />
+      <div className="flex items-center gap-4 lg:gap-7">
+        <AvatarImage
+          src={player.imageUrl}
+          name={player.name}
+          className="size-20 rounded-xl text-3xl lg:size-40 lg:text-6xl"
+        />
+        <div className="min-w-0">
+          <h2 className="display text-3xl break-words lg:text-6xl xl:text-7xl">{player.name}</h2>
+          {player.role && <p className="mt-2 text-lg text-white/85 lg:mt-3 lg:text-2xl">{player.role}</p>}
         </div>
-        <span className="text-lg text-muted-foreground/70">›</span>
       </div>
-      {preview.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {preview.map((p, i) => (
-            <span
-              key={i}
-              className={cn(
-                'rounded-[7px] border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold text-foreground/80',
-              )}
-            >
-              {p.name}
-            </span>
-          ))}
-          {team.roster.length > 3 && (
-            <span className="rounded-[7px] px-2 py-1 text-[11px] font-semibold text-muted-foreground">
-              +{team.roster.length - 3}
-            </span>
+
+      <div className="flex flex-1 flex-col justify-center py-7 lg:py-6">
+        <p className="text-lg text-white/85 lg:text-2xl">
+          {ticker.leadingTeam ? 'Current bid' : 'No bids yet, opens at'}
+        </p>
+        <p
+          key={ticker.currentBid ?? 'none'}
+          style={figureFit(amount)}
+          className={cn(
+            'figure animate-bid-pop text-[calc(clamp(6rem,33vw,9rem)*var(--fit))] lg:text-[calc(clamp(10rem,min(17vw,30dvh),20rem)*var(--fit))]',
+            ticker.currentBid === null ? 'text-white/50' : 'text-ball',
+          )}
+        >
+          {amount}
+        </p>
+        <div className="mt-4 flex min-h-14 items-center gap-3 lg:mt-6 lg:min-h-20 lg:gap-5">
+          {ticker.leadingTeam && (
+            <>
+              <TeamBib name={ticker.leadingTeam.name} size="lg" className="lg:size-20 lg:pt-2 lg:text-2xl" />
+              <p className="heading min-w-0 text-2xl break-words lg:text-5xl">{ticker.leadingTeam.name}</p>
+            </>
           )}
         </div>
-      )}
-    </button>
+      </div>
+
+      <CallTrack step={ticker.call ?? 0} size="lg" />
+    </section>
   );
 }

@@ -1,25 +1,39 @@
-import type { Metadata } from 'next';
-import { Archivo, JetBrains_Mono } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { Anybody, Sofia_Sans } from 'next/font/google';
 import './globals.css';
 import { ConvexClientProvider } from '@/components/ConvexClientProvider';
+import { ConfirmProvider } from '@/components/ui/confirm';
 import { Toaster } from '@/components/ui/sonner';
 import { withAuth } from '@workos-inc/authkit-nextjs';
 
-// Clean grotesque for everything — headings lean on weight, not all-caps.
-const archivo = Archivo({
-  variable: '--font-sans',
+// One variable family for headlines (stretched wide) and figures (condensed).
+const anybody = Anybody({
+  variable: '--font-anybody',
+  subsets: ['latin'],
+  axes: ['wdth'],
+});
+
+// Compact and open at small sizes, so long team names fit on a phone.
+const sofiaSans = Sofia_Sans({
+  variable: '--font-body',
   subsets: ['latin'],
 });
 
-// Tabular mono for capability links and monospace fields.
-const jetbrainsMono = JetBrains_Mono({
-  variable: '--font-mono',
-  subsets: ['latin'],
-});
+// The sign-in callback already names the public address, so link previews use it too.
+const siteUrl = process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI;
 
 export const metadata: Metadata = {
-  title: 'Going Once — Live Auction',
-  description: 'Real-time control and display for offline sports auctions.',
+  ...(siteUrl ? { metadataBase: new URL('/', siteUrl) } : {}),
+  title: { default: 'Going Once: player auctions and live tournaments', template: '%s · Going Once' },
+  description: 'Run the player auction, the matches and the table for your tournament, and share one live link.',
+  applicationName: 'Going Once',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#0f4cd6',
 };
 
 export default async function RootLayout({
@@ -29,11 +43,11 @@ export default async function RootLayout({
 }>) {
   const { accessToken } = await withAuth();
   return (
-    <html lang="en">
-      <body
-        className={`${archivo.variable} ${jetbrainsMono.variable} antialiased`}
-      >
-        <ConvexClientProvider expectAuth={!!accessToken}>{children}</ConvexClientProvider>
+    <html lang="en" className={`${anybody.variable} ${sofiaSans.variable}`}>
+      <body>
+        <ConvexClientProvider expectAuth={!!accessToken}>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </ConvexClientProvider>
         <Toaster />
       </body>
     </html>

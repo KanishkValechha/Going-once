@@ -58,30 +58,69 @@ After the initial setup (<2 minutes) you'll have a working full-stack app using:
 
 6. Open [http://localhost:3000](http://localhost:3000) to see your app
 
-## Going Once — auction app
+## Going Once
 
-This app runs offline sports/tournament auctions: an admin drives the bidding from the
-**Auction Console**, and a public, view-only **Live Screen** mirrors it in real time.
+Going Once runs a tournament from the player auction to the final table. Organizers sell players to
+teams, draw the matches and keep the score. Spectators follow along on one public link.
+
+### Sports
+
+You pick the sport when you create a tournament. That fills in the usual rules, which you can change
+before you create it or later in Settings.
+
+| Sport      | Default match                    | Win | Level teams are split by            |
+| ---------- | -------------------------------- | --- | ----------------------------------- |
+| Volleyball | Best of 3 sets to 25, last to 15 | 2   | Set difference, then points         |
+| Cricket    | 10 overs a side, 10 wickets      | 2   | Net run rate                        |
+| Football   | Goals                            | 3   | Goal difference                     |
+| Basketball | Points, with +2 and +3 buttons   | 2   | Score difference                    |
+| Kabaddi    | Points, with +2 and +3 buttons   | 2   | Score difference                    |
+| Another    | Points or sets, your choice      | 2   | Score difference, or set difference |
+
+A draw or tie is worth 1. A level knockout match asks who won the penalties, super over or tiebreak.
+You can't switch between points, sets and overs once a match has a score. Tournaments created before
+sports were added keep plain points and 2 for a win.
 
 ### Grant admin access
 
-Admin status is bootstrapped from an allowlist read server-side by Convex. Set it on your
-Convex deployment (not in `.env.local`):
+Access is invite-only. Make the first admin from the command line:
 
 ```bash
-npx convex env set ADMIN_EMAILS "you@example.com,organizer@example.com"
+npx convex run users:grantRole '{"email":"you@example.com","role":"admin"}'
 ```
 
-The first time an allowlisted email signs in via WorkOS, their Convex user is created with the
-`admin` role. Admins can promote others in-app afterwards.
+That person gets admin access when they sign in with that email. After that, admins add people at
+`/internal`.
+
+### Running several at once
+
+Up to three tournaments can be on air at the same time, across everyone using the site. With three on
+air, creating another or putting another on air asks you to finish one first. The number is
+`MAX_ON_AIR` in `convex/lib/limits.ts`.
+
+### Who can do what
+
+- **Admins** see every tournament and manage people.
+- **Organizers and scorers**, added in a tournament's settings, can run its auction and update its
+  scores. They can also score from the live link while signed in.
+- **Spectators** open the live link without signing in. They can only watch.
 
 ### Routes
 
-- `/admin` — tournaments list and creation (WorkOS + admin role required)
-- `/admin/[tournamentId]` — manage teams, players, captains, and settings
-- `/admin/[tournamentId]/auction` — live auction control console
-- `/live?token=…` — public, view-only live screen (no login; gated by the tournament's
-  viewer token, shareable from the tournament Settings tab)
+- `/admin`: your tournaments
+- `/admin/[tournamentId]`: tournament home, with the next step
+- `/admin/[tournamentId]/squads`: teams, players and captains
+- `/admin/[tournamentId]/auction`: the auctioneer's console
+- `/admin/[tournamentId]/matches`: draw matches and keep the score
+- `/admin/[tournamentId]/table`: standings and downloads
+- `/admin/[tournamentId]/settings`: sport, rules, format, budgets, scorers and the live link
+- `/live?token=…`: the public live screen
+- `/internal`: people and roles, admins only
+- `/internal/design-system`: every design system component, admins only
+
+### Design
+
+Read [DESIGN.md](DESIGN.md) before changing the UI.
 
 ## WorkOS AuthKit Setup
 

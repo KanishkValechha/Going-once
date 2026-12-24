@@ -2,29 +2,22 @@
 
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
+/** Toasts drop from the top so they never cover the bottom action bar. */
 function Toaster(props: ToasterProps) {
   return (
     <Sonner
-      theme="dark"
-      position="bottom-right"
+      theme="light"
+      position="top-center"
       toastOptions={{
+        style: { fontFamily: 'var(--font-body), system-ui, sans-serif', fontSize: '1rem' },
         classNames: {
-          toast:
-            'group rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl',
-          description: 'text-muted-foreground',
-          actionButton: 'bg-accent text-accent-foreground',
-          cancelButton: 'bg-surface-2 text-muted-foreground',
-          error: 'border-destructive/50',
-          success: 'border-positive/50',
+          toast: 'rounded-lg! border-0! bg-ink! text-white! shadow-float!',
+          description: 'text-white/75!',
+          actionButton: 'bg-ball! text-ink! font-semibold!',
+          success: '[&_[data-icon]]:text-ball!',
+          error: 'bg-destructive!',
         },
       }}
-      style={
-        {
-          '--normal-bg': 'var(--popover)',
-          '--normal-text': 'var(--popover-foreground)',
-          '--normal-border': 'var(--border)',
-        } as React.CSSProperties
-      }
       {...props}
     />
   );

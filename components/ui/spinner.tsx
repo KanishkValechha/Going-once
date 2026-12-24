@@ -1,17 +1,16 @@
-import { Loader2Icon } from 'lucide-react';
-
 import { cn } from '@/lib/utils';
 
-function Spinner({ className, label }: { className?: string; label?: string }) {
+/** A ball bouncing on a line. */
+function Spinner({ className, label = 'Loading' }: { className?: string; label?: string }) {
   return (
     <div
-      className={cn(
-        'flex items-center justify-center gap-3 p-10 text-sm text-muted-foreground',
-        className,
-      )}
+      role="status"
+      className={cn('flex flex-col items-center justify-center gap-3 p-10 text-muted-foreground', className)}
     >
-      <Loader2Icon className="size-5 animate-spin text-accent" />
-      {label && <span>{label}</span>}
+      <span aria-hidden className="flex h-7 w-9 flex-col items-center justify-end border-b-[3px] border-court">
+        <span className="size-3 animate-bounce rounded-full bg-court" />
+      </span>
+      <span>{label}</span>
     </div>
   );
 }

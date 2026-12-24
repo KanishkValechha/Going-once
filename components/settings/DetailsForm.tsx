@@ -1,0 +1,156 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { useMutation } from 'convex/react';
+import { toast } from 'sonner';
+import { api } from '@/convex/_generated/api';
+import { useTournament } from '@/components/shell/TournamentContext';
+import { RulesFields, draftOf, readDraft } from '@/components/sport/RulesFields';
+import { SportPicker } from '@/components/sport/SportPicker';
+import { FormatPicker } from '@/components/tournaments/FormatPicker';
+import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { SPORTS, rulesOf, rulesProblem, type Sport } from '@/convex/lib/sports';
+import { attempt } from '@/helpers/errors';
+import { formatAmount } from '@/helpers/format';
+
+const isPositive = (s: string) => Number.isFinite(Number(s)) && Number(s) > 0;
+
+/** Name, format and the auction numbers, saved together. */
+export function DetailsForm() {
+  const { id, tournament } = useTournament();
+  const update = useMutation(api.tournaments.update);
+  const saved = {
+    name: tournament.name,
+    format: tournament.format ?? ('round_robin' as const),
+    purse: String(tournament.defaultBudget),
+    squad: String(tournament.rosterSize),
+    step: String(tournament.minBidIncrement),
+    minBid: String(tournament.minBid ?? 100),
+    winPoints: String(rulesOf(tournament).winPoints),
+  };
+  const savedRules = draftOf(rulesOf(tournament).rules);
+  const [form, setForm] = useState(saved);
+  const [sport, setSport] = useState<Sport | null>(tournament.sport ?? null);
+  const [rules, setRules] = useState(savedRules);
+  const [busy, setBusy] = useState(false);
+
+  function pickSport(next: Sport) {
+    setSport(next);
+    // Coming back to the saved sport brings its saved rules back too.
+    const back = next === tournament.sport;
+    setRules(back ? savedRules : draftOf(SPORTS[next].rules));
+    setForm((f) => ({ ...f, winPoints: back ? saved.winPoints : String(SPORTS[next].winPoints) }));
+  }
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const numbersValid =
+    [form.purse, form.squad, form.step, form.minBid].every(isPositive) && Number.isInteger(Number(form.squad));
+  const cheapestSquad = Number(form.squad) * Number(form.minBid);
+  const tooSmall = numbersValid && Number(form.purse) < cheapestSquad;
+  const winPoints = Number(form.winPoints);
+  const problem =
+    rulesProblem(readDraft(rules)) ??
+    (Number.isInteger(winPoints) && winPoints >= 1 && winPoints <= 10
+      ? null
+      : 'Points for a win must be a whole number from 1 to 10');
+  const dirty =
+    (Object.keys(saved) as (keyof typeof saved)[]).some((k) => form[k] !== saved[k]) ||
+    sport !== (tournament.sport ?? null) ||
+    JSON.stringify(readDraft(rules)) !== JSON.stringify(readDraft(savedRules));
+  const ready = !!form.name.trim() && numbersValid && !tooSmall && !problem;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    const ok = await attempt(
+      () =>
+        update({
+          tournamentId: id,
+          name: form.name.trim(),
+          sport: sport ?? undefined,
+          rules: readDraft(rules),
+          winPoints,
+          format: form.format,
+          defaultBudget: Number(form.purse),
+          rosterSize: Number(form.squad),
+          minBidIncrement: Number(form.step),
+          minBid: Number(form.minBid),
+        }),
+      'Could not save the settings',
+    );
+    setBusy(false);
+    if (ok) toast.success('Settings saved');
+  }
+
+  return (
+    <form onSubmit={(e) => void save(e)} className="flex flex-col gap-6">
+      <Field label="Tournament name" htmlFor="set-name">
+        <Input id="set-name" autoComplete="off" value={form.name} onChange={set('name')} />
+      </Field>
+      <div className="flex flex-col gap-4">
+        <SportPicker value={sport} onChange={pickSport} />
+        <RulesFields sport={sport ?? 'other'} value={rules} onChange={setRules} />
+        <Field
+          label="Points for a win"
+          htmlFor="set-win"
+          hint={rules.kind === 'sets' ? undefined : 'A draw is worth 1.'}
+          className="max-w-44"
+        >
+          <Input id="set-win" type="number" min={1} max={10} value={form.winPoints} onChange={set('winPoints')} />
+        </Field>
+        {problem && <p className="text-destructive">{problem}.</p>}
+        {rules.kind !== 'points' && (
+          <p className="text-[0.9375rem] text-muted-foreground">
+            You can change {rules.kind === 'sets' ? 'the sets' : 'the overs'} at any time, say for a longer final.
+            Matches already played keep their score.
+          </p>
+        )}
+      </div>
+      <div>
+        <FormatPicker value={form.format} onChange={(format) => setForm((f) => ({ ...f, format }))} />
+        <p className="mt-2 text-[0.9375rem] text-muted-foreground">
+          Used the next time you draw the matches. A draw you already have stays as it is.
+        </p>
+      </div>
+      <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2">
+        <Field
+          label="Purse per team"
+          htmlFor="set-purse"
+          hint="Raising or lowering it moves every team’s remaining budget by the same amount."
+        >
+          <Input id="set-purse" type="number" min={1} value={form.purse} onChange={set('purse')} />
+        </Field>
+        <Field
+          label="Squad size"
+          htmlFor="set-squad"
+          hint="Players each team must buy. A full team can’t bid any more."
+        >
+          <Input id="set-squad" type="number" min={1} value={form.squad} onChange={set('squad')} />
+        </Field>
+        <Field label="Minimum bid" htmlFor="set-min" hint="Where bidding opens, unless a captain has their own.">
+          <Input id="set-min" type="number" min={1} value={form.minBid} onChange={set('minBid')} />
+        </Field>
+        <Field label="Bid step" htmlFor="set-step" hint="The least a bid goes up by. Steps grow as the price climbs.">
+          <Input id="set-step" type="number" min={1} value={form.step} onChange={set('step')} />
+        </Field>
+      </div>
+      {!numbersValid ? (
+        <p className="text-destructive">Every number has to be above zero, and squad size a whole number.</p>
+      ) : (
+        tooSmall && (
+          <p className="text-destructive">
+            A squad of {form.squad} costs at least {formatAmount(cheapestSquad)} at that minimum bid. Raise the purse,
+            or lower the squad size or minimum bid.
+          </p>
+        )
+      )}
+      <Button type="submit" disabled={busy || !dirty || !ready} className="sm:self-start">
+        {busy ? 'Saving…' : 'Save settings'}
+      </Button>
+    </form>
+  );
+}

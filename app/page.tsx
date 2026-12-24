@@ -1,78 +1,100 @@
-'use client';
+import type { ReactNode } from 'react';
+import { CourtLines } from '@/components/brand/CourtLines';
+import { Logo } from '@/components/brand/Logo';
+import { AccountActions, HeaderAction } from '@/components/landing/AccountActions';
+import { DemoLot } from '@/components/landing/DemoLot';
+import { AuctionDemo, ScoreDemo, TableDemo } from '@/components/landing/StageDemos';
+import { SportIcon } from '@/components/sport/SportIcon';
+import { SPORTS, SPORT_ORDER } from '@/convex/lib/sports';
+import { TeamsProvider } from '@/components/teams/TeamsProvider';
 
-import Link from 'next/link';
-import { Authenticated, Unauthenticated, AuthLoading, useQuery } from 'convex/react';
-import { ArrowRight, Radio } from 'lucide-react';
-import { api } from '@/convex/_generated/api';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Spinner } from '@/components/ui/spinner';
-import { Wordmark } from '@/components/Wordmark';
+const SAMPLE_TEAMS = ['Riverside Royals', 'Hilltop Hawks', 'Strikers', 'Old Town Warriors'].map((name) => ({
+  _id: name,
+  name,
+}));
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center gap-12 px-6 py-16">
-      <div className="flex flex-col items-center text-center">
-        <Wordmark size="lg" />
-        <h1 className="display mt-8 text-6xl tracking-tight sm:text-7xl">
-          Run the auction.
-          <br />
-          <span className="text-accent">Host the tournament.</span>
-        </h1>
-        <p className="mt-5 max-w-lg text-balance text-muted-foreground">
-          Build your squads, run the live player auction, then play out the fixtures — with a shared live screen showing
-          the auction, matches and standings the whole way through.
-        </p>
-      </div>
+    <TeamsProvider teams={SAMPLE_TEAMS}>
+      <section className="court">
+        <CourtLines className="max-xl:hidden" />
+        <div className="mx-auto max-w-6xl px-4 pt-[env(safe-area-inset-top)] pb-10 sm:px-6 lg:pb-20">
+          <header className="flex h-20 items-center justify-between">
+            <Logo markClassName="text-ball" />
+            <HeaderAction />
+          </header>
+          <div className="grid items-center gap-10 pt-6 lg:grid-cols-[1.08fr_1fr] lg:gap-14 lg:pt-12">
+            <div>
+              <h1 className="display text-[clamp(2.6rem,11.5vw,4.75rem)]">From first bid to final table.</h1>
+              <p className="mt-5 max-w-md text-lg text-white/90 sm:text-xl">
+                Auction players to teams, score the matches from your phone, and let everyone follow on one link.
+              </p>
+              <ul aria-label="Sports" className="mt-5 flex flex-wrap gap-x-4 gap-y-2 font-semibold text-white/90">
+                {SPORT_ORDER.filter((s) => s !== 'other').map((s) => (
+                  <li key={s} className="flex items-center gap-1.5">
+                    <SportIcon sport={s} className="size-5 text-ball" /> {SPORTS[s].label}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-7">
+                <AccountActions />
+              </div>
+            </div>
+            <DemoLot />
+          </div>
+        </div>
+      </section>
 
-      <AuthLoading>
-        <Spinner />
-      </AuthLoading>
+      <main className="mx-auto max-w-6xl px-4 sm:px-6">
+        <Stage
+          title="The auction"
+          body="Paddle goes up, you tap the team. The next bid is worked out for you, and a team that can’t afford it is locked out, with enough held back to fill its squad."
+          hint="Tap a team to place a bid."
+        >
+          <AuctionDemo />
+        </Stage>
+        <Stage
+          title="The matches"
+          body="Draw a league, a knockout, or groups with a knockout. Whoever is on the sideline keeps score from their phone: sets in volleyball, ball by ball in cricket, goals in football. Spectators see it change."
+          hint="Pick a sport and add to the score."
+        >
+          <ScoreDemo />
+        </Stage>
+        <Stage
+          title="The table"
+          body="It updates when a match is finished, and splits level teams the way your sport does: set difference, net run rate or goal difference. In a knockout, winners move into the next round of the bracket."
+        >
+          <TableDemo />
+        </Stage>
+      </main>
 
-      <Unauthenticated>
-        <Card className="flex w-full max-w-sm flex-col gap-3 p-6">
-          <p className="text-center text-sm text-muted-foreground">
-            Sign in to manage tournaments and run the auction.
+      <section className="court mt-6">
+        <CourtLines className="max-sm:hidden" />
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-14 sm:px-6 lg:py-20">
+          <h2 className="display max-w-xl text-4xl sm:text-5xl">One link for everyone watching</h2>
+          <p className="max-w-lg text-lg text-white/90">
+            Put the QR code on the wall or drop the link in your group. It shows the auction, then the scores, then the
+            table, on a phone or a projector. Nobody needs an account to watch.
           </p>
-          <a href="/sign-in">
-            <Button className="w-full" size="lg">
-              Sign in <ArrowRight className="size-4" />
-            </Button>
-          </a>
-          <a href="/sign-up">
-            <Button variant="secondary" className="w-full" size="lg">
-              Create an account
-            </Button>
-          </a>
-        </Card>
-      </Unauthenticated>
-
-      <Authenticated>
-        <AdminGate />
-      </Authenticated>
-    </main>
+          <AccountActions />
+        </div>
+      </section>
+      <footer className="mx-auto flex max-w-6xl items-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6">
+        <Logo size="sm" inline />
+      </footer>
+    </TeamsProvider>
   );
 }
 
-function AdminGate() {
-  const me = useQuery(api.users.currentUser);
-
-  if (me === undefined) return <Spinner />;
-
-  if (me?.role === 'admin') {
-    return (
-      <Link href="/admin">
-        <Button size="xl">
-          <Radio className="size-5" /> Open admin portal <ArrowRight className="size-5" />
-        </Button>
-      </Link>
-    );
-  }
-
+function Stage({ title, body, hint, children }: { title: string; body: string; hint?: string; children: ReactNode }) {
   return (
-    <Card className="max-w-sm p-6 text-center text-sm text-muted-foreground">
-      You&apos;re signed in as <span className="font-semibold text-foreground">{me?.email}</span>, but you don&apos;t
-      have admin access. Ask a tournament organizer to grant your account the admin role.
-    </Card>
+    <section className="grid items-center gap-6 border-border py-12 not-last:border-b max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_1.15fr] lg:gap-16 lg:py-20">
+      <div>
+        <h2 className="display text-3xl sm:text-4xl">{title}</h2>
+        <p className="mt-3 max-w-md text-lg text-muted-foreground">{body}</p>
+        {hint && <p className="mt-3 font-semibold text-court">{hint}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
   );
 }

@@ -1,0 +1,219 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { useMutation } from 'convex/react';
+import { ChevronRight, Crown, Search } from 'lucide-react';
+import { api } from '@/convex/_generated/api';
+import type { Id, PlayerWithImage } from '@/types';
+import { PlayerSheet } from '@/components/squads/PlayerSheet';
+import { useTournament } from '@/components/shell/TournamentContext';
+import { TeamBib } from '@/components/teams/TeamBib';
+import { AvatarImage } from '@/components/ui/avatar-image';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { attempt } from '@/helpers/errors';
+import { formatAmount } from '@/helpers/format';
+
+export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
+  const { teams } = useTournament();
+  const [openId, setOpenId] = useState<Id<'players'> | null>(null);
+  const captains = players.filter((p) => p.isCaptain);
+  const waiting = captains.filter((p) => p.status !== 'sold');
+  const assigned = captains.filter((p) => p.status === 'sold');
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="max-w-xl text-muted-foreground">
+          Give a captain to a team for a set price now, or leave them in the pool to be auctioned like everyone else.
+        </p>
+        {players.length > 0 && captains.length > 0 && <ChooseCaptains players={players} />}
+      </div>
+
+      {captains.length === 0 && (
+        <EmptyState
+          icon={Crown}
+          title="No captains yet"
+          body={
+            players.length === 0 ? 'Add players first, then choose who leads each team.' : 'Choose who leads each team.'
+          }
+          action={players.length > 0 && <ChooseCaptains players={players} />}
+        />
+      )}
+
+      {waiting.length > 0 && (
+        <Card className="divide-y divide-border">
+          {waiting.map((p) => (
+            <AssignRow key={p._id} player={p} />
+          ))}
+        </Card>
+      )}
+
+      {assigned.length > 0 && (
+        <Card className="divide-y divide-border overflow-hidden">
+          {assigned.map((p) => {
+            const team = teams.find((t) => t._id === p.soldToTeamId);
+            return (
+              <button
+                key={p._id}
+                type="button"
+                onClick={() => setOpenId(p._id)}
+                className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors -outline-offset-3 hover:bg-background sm:px-5"
+              >
+                <TeamBib id={p.soldToTeamId} name={team?.name} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{p.name}</span>
+                  <span className="block truncate text-[0.9375rem] text-muted-foreground">
+                    {team?.name ?? 'Team removed'}
+                  </span>
+                </span>
+                <span className="figure text-lg">{p.soldPrice ? formatAmount(p.soldPrice) : 'Free'}</span>
+                <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+              </button>
+            );
+          })}
+        </Card>
+      )}
+      <PlayerSheet player={players.find((p) => p._id === openId) ?? null} onClose={() => setOpenId(null)} />
+    </div>
+  );
+}
+
+function AssignRow({ player }: { player: PlayerWithImage }) {
+  const { teams, tournament } = useTournament();
+  const directAssign = useMutation(api.players.directAssign);
+  const [teamId, setTeamId] = useState('');
+  const [price, setPrice] = useState(String(player.captainMinBid ?? 0));
+  const [busy, setBusy] = useState(false);
+  const priceValue = Number(price);
+  const priceValid = price.trim() !== '' && Number.isFinite(priceValue) && priceValue >= 0;
+
+  async function assign(e: FormEvent) {
+    e.preventDefault();
+    if (!teamId || !priceValid) return;
+    setBusy(true);
+    await attempt(
+      () => directAssign({ playerId: player._id, teamId: teamId as Id<'teams'>, price: priceValue }),
+      `Could not assign ${player.name}`,
+    );
+    setBusy(false);
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void assign(e)}
+      className="flex flex-col gap-3 px-4 py-3 sm:px-5 md:flex-row md:items-center"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <AvatarImage src={player.imageUrl} name={player.name} />
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{player.name}</p>
+          <p className="text-[0.9375rem] text-muted-foreground">
+            In the pool, bidding opens at {formatAmount(player.captainMinBid ?? tournament.minBid ?? 100)}
+          </p>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <Select value={teamId} onValueChange={setTeamId}>
+          <SelectTrigger aria-label={`Team for ${player.name}`} className="min-w-0 flex-1 md:w-52 [&>span]:truncate">
+            <SelectValue placeholder="Team" />
+          </SelectTrigger>
+          <SelectContent>
+            {teams.map((t) => (
+              <SelectItem key={t._id} value={t._id}>
+                {t.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input
+          type="number"
+          min={0}
+          aria-label={`Price for ${player.name}`}
+          aria-invalid={!priceValid}
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          className="w-22 shrink-0"
+        />
+        <Button type="submit" disabled={busy || !teamId || !priceValid}>
+          Assign
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Tick players on and off as captains. Each tick saves on its own. */
+function ChooseCaptains({ players }: { players: PlayerWithImage[] }) {
+  const update = useMutation(api.players.update);
+  const [search, setSearch] = useState('');
+  const needle = search.trim().toLowerCase();
+  const visible = players.filter((p) => p.name.toLowerCase().includes(needle));
+  const chosen = players.filter((p) => p.isCaptain).length;
+
+  return (
+    <Dialog onOpenChange={() => setSearch('')}>
+      <DialogTrigger asChild>
+        <Button variant="secondary" className="sm:self-start">
+          <Crown /> Choose captains
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Choose captains</DialogTitle>
+          <DialogDescription>{chosen === 1 ? '1 captain so far' : `${chosen} captains so far`}</DialogDescription>
+        </DialogHeader>
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            type="search"
+            aria-label="Search players"
+            placeholder="Search players"
+            className="pl-10"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <ul className="-my-2 divide-y divide-border sm:max-h-[45vh] sm:overflow-y-auto">
+          {visible.map((p) => (
+            <li key={p._id}>
+              <label className="flex min-h-13 cursor-pointer items-center gap-3 px-1 py-1.5">
+                <Checkbox
+                  checked={p.isCaptain}
+                  onCheckedChange={(c) =>
+                    void attempt(() => update({ playerId: p._id, isCaptain: c === true }), `Could not update ${p.name}`)
+                  }
+                />
+                <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
+                <span className="text-[0.9375rem] text-muted-foreground">{p.role}</span>
+              </label>
+            </li>
+          ))}
+          {visible.length === 0 && <li className="py-6 text-center text-muted-foreground">Nobody matches.</li>}
+        </ul>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button>Done</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

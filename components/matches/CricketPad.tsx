@@ -1,0 +1,308 @@
+'use client';
+
+import { useState } from 'react';
+import { Pencil, Undo2 } from 'lucide-react';
+import { CourtLines } from '@/components/brand/CourtLines';
+import { TeamBib } from '@/components/teams/TeamBib';
+import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm';
+import {
+  battingSide,
+  formatOvers,
+  inningsOf,
+  isAllOut,
+  isInningsOver,
+  otherSide,
+  parseOvers,
+  thisOver,
+  type Cricket,
+  type Innings,
+} from '@/convex/lib/scoring';
+import { attempt } from '@/helpers/errors';
+import { chaseLine, resultLine, sideScore, type Match, type Side } from '@/helpers/matches';
+import { cn } from '@/lib/utils';
+import { InningsFields, readInnings, type InningsText } from './EnterResult';
+import type { Scoring } from './useScoring';
+
+const RUNS = [0, 1, 2, 3, 4, 6];
+
+/** Ball by ball for the side batting. One tap per delivery. */
+export function CricketPad({
+  match,
+  cricket: c,
+  names,
+  scoring,
+  onEnd,
+  onUndoStart,
+}: {
+  match: Match;
+  cricket: Cricket;
+  names: Record<Side, string>;
+  scoring: Scoring;
+  onEnd: () => void;
+  onUndoStart: () => void;
+}) {
+  const confirm = useConfirm();
+  const [noBall, setNoBall] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const side = battingSide(c);
+  const other = otherSide(side);
+  const inn = inningsOf(c, side);
+  const over = isInningsOver(c);
+  const matchId = match._id;
+
+  const ball = (code: string) => {
+    setNoBall(false);
+    void attempt(() => scoring.ball({ matchId, code }), 'That ball didn’t save. Check your connection.');
+  };
+
+  async function changeInnings(innings: 1 | 2) {
+    setBusy(true);
+    await attempt(() => scoring.changeInnings({ matchId, innings }), 'Could not change the innings');
+    setBusy(false);
+  }
+
+  async function finish() {
+    if (
+      !over &&
+      !(await confirm({
+        title: c.innings === 1 ? 'End this innings early?' : 'End the match early?',
+        body: `${names[side]} have faced ${formatOvers(inn.balls)} of ${c.overs} overs.`,
+        action: c.innings === 1 ? 'End innings' : 'End match',
+      }))
+    )
+      return;
+    if (c.innings === 1) await changeInnings(2);
+    else onEnd();
+  }
+
+  if (correcting) {
+    return (
+      <CorrectScore
+        cricket={c}
+        innings={inn}
+        name={names[side]}
+        onBack={() => setCorrecting(false)}
+        onSave={async (next) => {
+          const ok = await attempt(() => scoring.correct({ matchId, ...next }), 'Could not correct the score');
+          if (ok) setCorrecting(false);
+        }}
+      />
+    );
+  }
+
+  const first = sideScore(match, other);
+  return (
+    <>
+      <div className="court rounded-xl p-4">
+        <CourtLines variant="centre" sport="cricket" />
+        <div className="flex items-center gap-3">
+          <TeamBib id={side === 'A' ? match.teamAId : match.teamBId} name={names[side]} />
+          <p className="heading min-w-0 flex-1 text-lg wrap-anywhere">{names[side]}</p>
+          <button
+            type="button"
+            onClick={() => setCorrecting(true)}
+            aria-label="Correct the score"
+            className="-m-1 flex size-11 items-center justify-center rounded-lg text-white/85 hover:bg-white/14"
+          >
+            <Pencil className="size-5" />
+          </button>
+        </div>
+        <p className="mt-2 flex items-baseline gap-3" aria-live="polite">
+          <span key={`${inn.runs}/${inn.wickets}`} className="figure animate-bid-pop text-7xl text-ball">
+            {inn.runs}/{inn.wickets}
+          </span>
+          <span className="text-lg text-white/90 tabular-nums">
+            {formatOvers(inn.balls)} of {c.overs} overs
+          </span>
+        </p>
+        <p className="mt-2 font-semibold">{chaseLine(c)}</p>
+        {c.innings === 2 && (
+          <p className="text-white/85">
+            {names[other]} {first.main} ({first.note})
+          </p>
+        )}
+        <ThisOver innings={inn} />
+      </div>
+
+      {over ? (
+        <p className="text-center font-semibold" aria-live="polite">
+          {c.innings === 2
+            ? resultLine(names.A, names.B, match, 'cricket')
+            : isAllOut(c, side)
+              ? 'All out.'
+              : 'That’s the overs done.'}
+        </p>
+      ) : (
+        <div>
+          {noBall && <p className="mb-2 text-center font-semibold">Runs off the no ball, on top of the 1?</p>}
+          <div className="grid grid-cols-3 gap-2">
+            {RUNS.map((n) => (
+              <PadKey
+                key={n}
+                onClick={() => ball(noBall ? `nb${n}` : String(n))}
+                label={`${n} ${n === 1 ? 'run' : 'runs'}`}
+                className={n >= 4 ? 'border-court bg-court-tint text-court' : undefined}
+              >
+                {n}
+              </PadKey>
+            ))}
+            {noBall ? (
+              <Button variant="secondary" className="col-span-3 h-13" onClick={() => setNoBall(false)}>
+                Not a no ball
+              </Button>
+            ) : (
+              <>
+                <PadKey small onClick={() => ball('wd')}>
+                  Wide
+                </PadKey>
+                <PadKey small onClick={() => setNoBall(true)}>
+                  No ball
+                </PadKey>
+                <PadKey
+                  small
+                  onClick={() => ball('W')}
+                  className="border-destructive/40 bg-destructive-tint text-destructive"
+                >
+                  Wicket
+                </PadKey>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-1">
+        <div className="grid grid-cols-[auto_1fr] gap-2">
+          <Button
+            variant="secondary"
+            size="lg"
+            disabled={inn.log.length === 0}
+            onClick={() =>
+              void attempt(() => scoring.undoBall({ matchId }), 'Could not undo that ball. Check your connection.')
+            }
+          >
+            <Undo2 /> Undo ball
+          </Button>
+          <Button variant={over ? 'ball' : 'secondary'} size="lg" disabled={busy} onClick={() => void finish()}>
+            <span className="truncate">
+              {c.innings === 1 ? (over ? 'Start the chase' : 'End innings') : 'End match'}
+            </span>
+          </Button>
+        </div>
+        {c.innings === 1 ? (
+          <Button variant="ghost" onClick={onUndoStart}>
+            Undo start
+          </Button>
+        ) : (
+          inn.balls === 0 &&
+          inn.runs === 0 && (
+            <Button variant="ghost" disabled={busy} onClick={() => void changeInnings(1)}>
+              Back to the first innings
+            </Button>
+          )
+        )}
+      </div>
+    </>
+  );
+}
+
+function PadKey({
+  onClick,
+  label,
+  small = false,
+  className,
+  children,
+}: {
+  onClick: () => void;
+  label?: string;
+  small?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        'rounded-lg border border-input/60 bg-surface select-none active:brightness-95',
+        small ? 'h-13 text-lg font-semibold' : 'figure h-16 text-3xl',
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+const ballText = (code: string) => (code.startsWith('nb') ? (code === 'nb0' ? 'nb' : `nb${code[2]}`) : code);
+
+/** The deliveries of the over being bowled, on a blue panel. */
+export function ThisOver({ innings, className }: { innings: Innings; className?: string }) {
+  const balls = thisOver(innings);
+  return (
+    <span className={cn('mt-3 flex min-h-8 flex-wrap items-center gap-1.5', className)}>
+      <span className="mr-1 text-[0.9375rem] text-white/85">This over</span>
+      {balls.length === 0 && <span className="text-white/85">–</span>}
+      {balls.map((code, i) => (
+        <span
+          key={i}
+          className={cn(
+            'figure flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-base',
+            code === 'W' ? 'bg-live text-white' : code === '4' || code === '6' ? 'bg-ball text-ink' : 'bg-white/16',
+          )}
+        >
+          {ballText(code)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function CorrectScore({
+  cricket,
+  innings,
+  name,
+  onSave,
+  onBack,
+}: {
+  cricket: Cricket;
+  innings: Innings;
+  name: string;
+  onSave: (next: { runs: number; wickets: number; balls: number }) => Promise<void>;
+  onBack: () => void;
+}) {
+  const [text, setText] = useState<InningsText>({
+    runs: String(innings.runs),
+    wickets: String(innings.wickets),
+    overs: formatOvers(innings.balls),
+  });
+  const next = readInnings(text, cricket);
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (next) void onSave(next);
+      }}
+    >
+      <p className="heading text-lg">Correct the score for {name}</p>
+      <InningsFields value={text} onChange={setText} name={name} />
+      <p className="text-muted-foreground">
+        {parseOvers(text.overs) === null
+          ? 'Write overs like 9.2, for nine overs and two balls.'
+          : `Up to ${cricket.wickets} wickets and ${cricket.overs} overs.`}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" size="lg" onClick={onBack}>
+          Back
+        </Button>
+        <Button type="submit" size="lg" disabled={!next}>
+          Save score
+        </Button>
+      </div>
+    </form>
+  );
+}

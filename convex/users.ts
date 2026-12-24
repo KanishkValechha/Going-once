@@ -1,4 +1,4 @@
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import { action, internalMutation, mutation, query, MutationCtx } from './_generated/server';
 import { internal } from './_generated/api';
 import { Id } from './_generated/dataModel';
@@ -137,7 +137,7 @@ export const remove = mutation({
   args: { userId: v.id('users') },
   handler: async (ctx, args) => {
     const admin = await requireSuperAdmin(ctx);
-    if (args.userId === admin._id) throw new Error('You cannot remove yourself');
+    if (args.userId === admin._id) throw new ConvexError('You cannot remove yourself');
     const memberships = await ctx.db
       .query('tournamentMembers')
       .withIndex('by_user_and_tournament', (q) => q.eq('userId', args.userId))
@@ -175,7 +175,7 @@ export async function upsertUserByEmail(
   invitedBy?: Id<'users'>,
 ): Promise<Id<'users'>> {
   const email = rawEmail.trim().toLowerCase();
-  if (!email) throw new Error('Email is required');
+  if (!email) throw new ConvexError('Email is required');
   const existing = await ctx.db
     .query('users')
     .withIndex('by_email', (q) => q.eq('email', email))

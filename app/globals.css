@@ -1,51 +1,66 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 /*
-  Going Once — warm near-black broadcast theme with a gold accent.
-  Off-white text, charcoal surfaces, JetBrains Mono for every number.
+  Going Once design system: "Hard court".
+
+  Painted-court blue, white line markings and one tennis-ball yellow. Light by
+  design: scores get entered on phones, outdoors, in daylight. See DESIGN.md
+  for the rules and /internal/design-system for the living reference.
 */
 :root {
-  color-scheme: dark;
-  --radius: 0.85rem;
+  color-scheme: light;
 
-  --background: #121211;
-  --foreground: #efece5;
-  --surface: #1b1a18;
-  --surface-2: #232220;
-  --card: #1b1a18;
-  --card-foreground: #efece5;
-  --popover: #1b1a18;
-  --popover-foreground: #efece5;
+  /* Brand */
+  --court: #0f4cd6; /* the painted court: primary actions, stage panels */
+  --court-deep: #0a349b; /* pressed state, shading on the court */
+  --court-tint: #e4ecfd; /* selected rows, soft highlights */
+  --ball: #ddf247; /* the one thing to look at or press next. Fill only. */
+  --ball-deep: #cbe02f;
+  --ink: #0a1b3d;
 
-  --muted: #232220;
-  --muted-foreground: #8f8b82;
+  /* Surfaces */
+  --background: #f1f4f9;
+  --foreground: var(--ink);
+  --surface: #ffffff;
+  --surface-2: #e8edf5;
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --muted: #e8edf5;
+  --muted-foreground: #4d5c78;
+  --border: #d3dbe8;
+  --input: #8593ac;
+  --ring: #0f4cd6;
 
-  --border: #2c2a26;
-  --input: #38342e;
-  --ring: #d6a043;
+  /* Roles */
+  --primary: var(--court);
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: var(--ink);
+  --accent: var(--ball);
+  --accent-foreground: var(--ink);
 
-  /* Signature accent — auction-house gold, used for numbers and live cues. */
-  --accent: #d6a043;
-  --accent-foreground: #1b1a18;
-  /* Primary actions are confident off-white with dark ink. */
-  --primary: #efece5;
-  --primary-foreground: #1b1a18;
-  --secondary: #232220;
-  --secondary-foreground: #efece5;
-
-  --positive: #57b06f;
-  --positive-foreground: #10140f;
-  --destructive: #d2562f;
-  --destructive-foreground: #fbeee7;
-  --warning: #d99a3c;
-  --warning-foreground: #221704;
-  --live: #d6a043;
+  /* Status. Tints carry the text colour beside them at AA or better. */
+  --positive: #0a7548;
+  --positive-tint: #ddf4e8;
+  --destructive: #bf1d1d;
+  --destructive-tint: #fde8e6;
+  --warning: #8a5200;
+  --warning-tint: #fff0cf;
+  --live: #e0261b;
+  --live-tint: #fde7e5;
 }
 
 @theme inline {
+  --color-court: var(--court);
+  --color-court-deep: var(--court-deep);
+  --color-court-tint: var(--court-tint);
+  --color-ball: var(--ball);
+  --color-ball-deep: var(--ball-deep);
+  --color-ink: var(--ink);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -60,36 +75,40 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
 
   --color-positive: var(--positive);
-  --color-positive-foreground: var(--positive-foreground);
+  --color-positive-tint: var(--positive-tint);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-tint: var(--destructive-tint);
   --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-tint: var(--warning-tint);
   --color-live: var(--live);
+  --color-live-tint: var(--live-tint);
 
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-anybody), system-ui, sans-serif;
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Controls 10, cards 16, sheets 24. Nothing in between. */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
 
-  --animate-bid-pop: bid-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-rise: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-live-pulse: live-pulse 1.6s ease-in-out infinite;
-  --animate-slam: slam 0.5s cubic-bezier(0.2, 1.3, 0.5, 1) both;
-  --animate-ring-pulse: ring-pulse 1.8s ease-out infinite;
-  --animate-sheet: sheet 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-blink: blink 1.1s ease-in-out infinite;
+  /* One shadow, for things that float above the page. */
+  --shadow-float: 0 1px 2px rgb(10 27 61 / 0.08), 0 12px 32px -8px rgb(10 27 61 / 0.28);
+
+  --animate-bid-pop: bid-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-stamp: stamp 0.45s cubic-bezier(0.2, 1.3, 0.5, 1) both;
+  --animate-blink: blink 1.4s ease-in-out infinite;
 }
 
 @layer base {
@@ -97,18 +116,43 @@
     border-color: var(--border);
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    /* Keep anchored/focused content clear of sticky headers and mobile bars. */
+    scroll-padding-block: 5rem 7rem;
+  }
+
   body {
     color: var(--foreground);
     background-color: var(--background);
-    font-family: var(--font-sans), system-ui, sans-serif;
+    font-family: var(--font-body), system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
   }
 
   ::selection {
-    background: color-mix(in oklch, var(--accent) 22%, transparent);
+    background: var(--ball);
+    color: var(--ink);
   }
 
-  /* Strip the clashing native number-input spinners; we drive amounts by keyboard. */
   input[type='number']::-webkit-outer-spin-button,
   input[type='number']::-webkit-inner-spin-button {
     -webkit-appearance: none;
@@ -121,112 +165,98 @@
 }
 
 @layer components {
-  /* Tabular numerals keep live bid amounts from jittering as they change. */
-  .tnum {
-    font-variant-numeric: tabular-nums;
-    font-feature-settings: 'tnum';
-  }
-
-  /* Clean, confident heading — tight tracking and heavy weight, no shouting. */
+  /* Page and stage headlines: Anybody, stretched wide. */
   .display {
-    font-family: var(--font-sans), system-ui, sans-serif;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-stretch: 112%;
+    letter-spacing: -0.025em;
+    line-height: 1;
+    text-wrap: balance;
+  }
+
+  /* Section and card headings: same family at normal width. */
+  .heading {
+    font-family: var(--font-display);
     font-weight: 800;
-    letter-spacing: -0.022em;
-    line-height: 1.05;
+    font-stretch: 98%;
+    letter-spacing: -0.012em;
+    line-height: 1.15;
   }
 
-  .eyebrow {
-    text-transform: uppercase;
-    letter-spacing: 0.16em;
-    font-size: 0.6875rem;
-    font-weight: 700;
-    color: var(--muted-foreground);
-  }
-
-  /* Monospace stat figures — scores, points, budgets, team codes. */
-  .mono {
-    font-family: var(--font-mono), ui-monospace, monospace;
+  /* Every score, price, budget and position: same family, condensed, with
+     tabular digits so live numbers never shift sideways. */
+  .figure {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-stretch: 78%;
     font-variant-numeric: tabular-nums;
+    letter-spacing: -0.005em;
+    line-height: 1;
+  }
+
+  /* Blue painted panel. Pair with <CourtLines /> for the markings. */
+  .court {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: var(--court);
+    color: #ffffff;
+  }
+
+  /* A bib: square with a neck scoop, used for teams without a logo. */
+  .bib {
+    -webkit-mask-image: radial-gradient(ellipse 24% 17% at 50% 0, transparent 97%, #000 100%);
+    mask-image: radial-gradient(ellipse 24% 17% at 50% 0, transparent 97%, #000 100%);
+  }
+
+  .pb-safe {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
 @keyframes bid-pop {
   0% {
-    transform: scale(0.78);
+    transform: translateY(0.35em);
     opacity: 0;
-    filter: blur(3px);
-  }
-  60% {
-    transform: scale(1.06);
   }
   100% {
-    transform: scale(1);
+    transform: none;
     opacity: 1;
-    filter: blur(0);
   }
 }
 
 @keyframes rise {
   from {
-    transform: translateY(12px);
+    transform: translateY(10px);
     opacity: 0;
   }
   to {
-    transform: translateY(0);
+    transform: none;
     opacity: 1;
   }
 }
 
-@keyframes live-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 color-mix(in oklch, var(--live) 55%, transparent);
-  }
-  50% {
-    opacity: 0.65;
-    box-shadow: 0 0 0 5px color-mix(in oklch, var(--live) 0%, transparent);
-  }
-}
-
-/* The auctioneer's gavel coming down — used for the SOLD / UNSOLD stamp. */
-@keyframes slam {
+/* The gavel coming down: SOLD / UNSOLD. */
+@keyframes stamp {
   0% {
-    transform: scale(2.2) rotate(-10deg);
+    transform: scale(1.8) rotate(-9deg);
     opacity: 0;
   }
-  40% {
-    transform: scale(0.9) rotate(-7deg);
+  45% {
+    transform: scale(0.94) rotate(-4deg);
     opacity: 1;
   }
-  58% {
-    transform: scale(1.04) rotate(-7deg);
-  }
   100% {
-    transform: scale(1) rotate(-7deg);
+    transform: scale(1) rotate(-4deg);
     opacity: 1;
-  }
-}
-
-/* Expanding ring around the lot avatar while bidding is open. */
-@keyframes ring-pulse {
-  0% {
-    transform: scale(0.75);
-    opacity: 0.5;
-  }
-  100% {
-    transform: scale(1.7);
-    opacity: 0;
-  }
-}
-
-/* Bottom-sheet slide-up (roster overlay on the live client). */
-@keyframes sheet {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
   }
 }
 
@@ -236,6 +266,17 @@
     opacity: 1;
   }
   50% {
-    opacity: 0.3;
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

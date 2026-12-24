@@ -1,0 +1,50 @@
+'use client';
+
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useQuery } from 'convex/react';
+import { api } from '@/convex/_generated/api';
+import { CaptainsView } from '@/components/squads/CaptainsView';
+import { PlayersView } from '@/components/squads/PlayersView';
+import { TeamsView } from '@/components/squads/TeamsView';
+import { useTournament } from '@/components/shell/TournamentContext';
+import { Segmented } from '@/components/ui/segmented';
+import { Spinner } from '@/components/ui/spinner';
+
+const VIEWS = ['teams', 'players', 'captains'] as const;
+type View = (typeof VIEWS)[number];
+
+export default function SquadsPage() {
+  const { id, teams, progress } = useTournament();
+  const players = useQuery(api.players.listByTournament, { tournamentId: id });
+  const router = useRouter();
+  const pathname = usePathname();
+  const requested = useSearchParams().get('view');
+  const view: View = VIEWS.find((v) => v === requested) ?? 'teams';
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="display text-3xl sm:text-4xl">Squads</h1>
+        <Segmented
+          label="Squads view"
+          value={view}
+          onChange={(v) => router.replace(v === 'teams' ? pathname : `${pathname}?view=${v}`, { scroll: false })}
+          options={[
+            { value: 'teams', label: 'Teams', count: teams.length },
+            { value: 'players', label: 'Players', count: players?.length ?? progress.playerCount },
+            { value: 'captains', label: 'Captains', count: players?.filter((p) => p.isCaptain).length },
+          ]}
+        />
+      </div>
+      {players === undefined ? (
+        <Spinner label="Loading squads" />
+      ) : view === 'teams' ? (
+        <TeamsView players={players} />
+      ) : view === 'players' ? (
+        <PlayersView players={players} />
+      ) : (
+        <CaptainsView players={players} />
+      )}
+    </div>
+  );
+}

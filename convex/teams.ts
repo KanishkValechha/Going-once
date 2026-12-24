@@ -1,4 +1,4 @@
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import { mutation, query } from './_generated/server';
 import { requireAccessForTeam, requireTournamentAccess, requireUser } from './lib/auth';
 
@@ -30,7 +30,7 @@ export const create = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
-    if (!tournament) throw new Error('Tournament not found');
+    if (!tournament) throw new ConvexError('Tournament not found');
     return await ctx.db.insert('teams', {
       tournamentId: args.tournamentId,
       name: args.name,
@@ -61,6 +61,32 @@ export const remove = mutation({
   args: { teamId: v.id('teams') },
   handler: async (ctx, args) => {
     await requireAccessForTeam(ctx, args.teamId);
+    const team = await ctx.db.get('teams', args.teamId);
+    if (!team) return null;
+
+    // A team that is winning the current lot can't vanish from under it.
+    const state = await ctx.db
+      .query('auctionState')
+      .withIndex('by_tournament', (q) => q.eq('tournamentId', team.tournamentId))
+      .unique();
+    if (state?.leadingTeamId === args.teamId) {
+      throw new ConvexError('This team is leading the current bid. Finish that player first.');
+    }
+
+    // Everyone it bought goes back to the pool.
+    const sold = await ctx.db
+      .query('players')
+      .withIndex('by_tournament_and_status', (q) => q.eq('tournamentId', team.tournamentId).eq('status', 'sold'))
+      .take(1000);
+    for (const p of sold) {
+      if (p.soldToTeamId !== args.teamId) continue;
+      await ctx.db.patch('players', p._id, {
+        status: 'available',
+        soldToTeamId: undefined,
+        soldPrice: undefined,
+      });
+    }
+
     await ctx.db.delete('teams', args.teamId);
     return null;
   },

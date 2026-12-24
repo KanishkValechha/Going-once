@@ -1,0 +1,54 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { Authenticated, AuthLoading, Unauthenticated } from 'convex/react';
+import { CourtLines } from '@/components/brand/CourtLines';
+import { Logo } from '@/components/brand/Logo';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+
+/** Full-screen message for anyone who can't go further yet. */
+export function GateScreen({ title, body, action }: { title: string; body: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="court flex min-h-dvh flex-col p-6 sm:p-10">
+      <CourtLines variant="centre" />
+      <Logo markClassName="text-ball" />
+      <div className="mt-auto flex max-w-md flex-col items-start gap-4 sm:my-auto">
+        <h1 className="display text-4xl sm:text-5xl">{title}</h1>
+        <p className="text-lg text-white/85">{body}</p>
+        {action}
+      </div>
+    </div>
+  );
+}
+
+export function FullScreenSpinner({ label }: { label?: string }) {
+  return (
+    <div className="flex min-h-dvh items-center justify-center">
+      <Spinner label={label} />
+    </div>
+  );
+}
+
+/** Shows children only once the visitor is signed in. */
+export function SignedIn({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <AuthLoading>
+        <FullScreenSpinner label="Signing you in" />
+      </AuthLoading>
+      <Unauthenticated>
+        <GateScreen
+          title="Sign in to run your tournament"
+          body="Set up teams, run the auction and keep the score."
+          action={
+            <Button variant="ball" size="lg" asChild>
+              <a href="/sign-in">Sign in</a>
+            </Button>
+          }
+        />
+      </Unauthenticated>
+      <Authenticated>{children}</Authenticated>
+    </>
+  );
+}

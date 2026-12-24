@@ -1,0 +1,169 @@
+'use client';
+
+import { useState } from 'react';
+import { useMutation, useQuery } from 'convex/react';
+import { Check, Copy, ExternalLink, Pause, Share2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { renderSVG } from 'uqr';
+import { api } from '@/convex/_generated/api';
+import { FinishOneFirst } from '@/components/tournaments/FinishOneFirst';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { MAX_ON_AIR } from '@/convex/lib/limits';
+import { attempt } from '@/helpers/errors';
+import { buildLiveUrl } from '@/helpers/live';
+import { cn } from '@/lib/utils';
+import { useTournament } from './TournamentContext';
+
+/**
+ * "On air" means the public link works. It is separate from which stage the
+ * tournament is in, so it gets its own control in every tournament header.
+ */
+export function LiveLinkButton({ onCourt = false }: { onCourt?: boolean }) {
+  const { tournament } = useTournament();
+  const onAir = tournament.status === 'live';
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button
+          variant={onCourt ? 'on-court' : 'secondary'}
+          aria-label={onAir ? 'On air. Share live link' : 'Off air. Go on air'}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'size-2.5 rounded-full',
+              onAir ? 'bg-live ring-2 ring-white' : onCourt ? 'bg-white/45' : 'bg-input',
+            )}
+          />
+          {onAir ? 'On air' : 'Off air'}
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <LiveLinkPanel />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LiveLinkPanel() {
+  const { id, tournament, progress } = useTournament();
+  const setLive = useMutation(api.tournaments.setLive);
+  const pause = useMutation(api.tournaments.pause);
+  const [busy, setBusy] = useState(false);
+
+  const onAir = tournament.status === 'live';
+  const places = useQuery(api.tournaments.onAir, onAir ? 'skip' : {});
+  // Finished tournaments keep showing their final table on the same link.
+  const viewable = onAir || tournament.status === 'completed';
+  const needed = tournament.rosterSize * progress.teamCount;
+  const blocker =
+    progress.teamCount < 2
+      ? 'Add at least two teams first.'
+      : progress.playerCount < needed
+        ? `Add ${needed - progress.playerCount} more players first, so ${progress.teamCount} teams can fill squads of ${tournament.rosterSize}. You can also lower the squad size in Settings.`
+        : null;
+
+  async function toggle() {
+    setBusy(true);
+    const ok = onAir
+      ? await attempt(() => pause({ tournamentId: id }), 'Could not go off air')
+      : await attempt(() => setLive({ tournamentId: id }), 'Could not go on air');
+    setBusy(false);
+    if (ok) toast.success(onAir ? 'Off air. Nothing was lost.' : 'You’re on air. The live link is open.');
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{onAir ? 'You’re on air' : viewable ? 'The link is still open' : 'You’re off air'}</DialogTitle>
+        <DialogDescription>
+          {onAir
+            ? 'Anyone with this link can follow along. No sign-in needed.'
+            : viewable
+              ? 'This tournament is closed, but its link keeps showing the latest results.'
+              : 'Go on air to open the public link for players and spectators.'}
+        </DialogDescription>
+      </DialogHeader>
+
+      {viewable && <ShareLink token={tournament.viewerToken} name={tournament.name} />}
+
+      {!onAir && !blocker && places?.full && <FinishOneFirst places={places} />}
+      {!onAir && (blocker || !places?.full) && (
+        <div className="flex flex-col gap-3">
+          <Button variant="ball" size="lg" disabled={busy || !!blocker || !places} onClick={() => void toggle()}>
+            {busy ? 'Going on air…' : 'Go on air'}
+          </Button>
+          {blocker ? (
+            <p className="text-warning">{blocker}</p>
+          ) : (
+            <p className="text-muted-foreground">Up to {MAX_ON_AIR} tournaments can be on air at once.</p>
+          )}
+        </div>
+      )}
+      {onAir && (
+        <Button variant="ghost" disabled={busy} onClick={() => void toggle()} className="self-start">
+          <Pause /> {busy ? 'Going off air…' : 'Go off air'}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** QR code, copy, native share and open, for one live link. */
+export function ShareLink({ token, name }: { token: string; name: string }) {
+  const [copied, setCopied] = useState(false);
+  const url = buildLiveUrl(token);
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
+
+  async function copy() {
+    if (!(await attempt(() => navigator.clipboard.writeText(url), 'Could not copy. Long-press the link instead.')))
+      return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  }
+
+  async function share() {
+    try {
+      await navigator.share({ title: name, text: `Follow ${name} live`, url });
+    } catch {
+      // The person closed the share sheet; nothing to report.
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div
+        role="img"
+        aria-label={`QR code for the ${name} live link`}
+        className="mx-auto size-44 shrink-0 overflow-hidden rounded-lg border border-border bg-white p-1.5 sm:mx-0 [&>svg]:size-full"
+        dangerouslySetInnerHTML={{ __html: renderSVG(url, { border: 1, blackColor: '#0a1b3d' }) }}
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="text-muted-foreground max-sm:text-center">
+          Scan it at the venue, or send the link to your group.
+        </p>
+        {canShare && (
+          <Button onClick={() => void share()}>
+            <Share2 /> Share link
+          </Button>
+        )}
+        <Button variant={canShare ? 'secondary' : 'default'} onClick={() => void copy()}>
+          {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy link'}
+        </Button>
+        <Button variant="secondary" asChild>
+          <a href={url} target="_blank" rel="noreferrer">
+            <ExternalLink /> Open live screen
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+}
