@@ -19,6 +19,11 @@ export function playerMinBid(tournament: Doc<'tournaments'>, player: Doc<'player
   return baseMinBid(tournament);
 }
 
+/** Whether a team has every player its squad can hold. */
+export function isSquadFull(team: Doc<'teams'>, tournament: Doc<'tournaments'>): boolean {
+  return team.playersWon >= tournament.rosterSize;
+}
+
 /**
  * Maximum a team may commit to the lot currently being bid on, while still
  * leaving enough budget to fill its remaining required roster slots at the
@@ -49,7 +54,7 @@ export function canTeamAfford(team: Doc<'teams'>, tournament: Doc<'tournaments'>
  *   'ok'  — comfortable headroom.
  */
 export function budgetStatus(team: Doc<'teams'>, tournament: Doc<'tournaments'>): 'ok' | 'low' | 'out' {
-  if (team.playersWon >= tournament.rosterSize) return 'out';
+  if (isSquadFull(team, tournament)) return 'out';
   const max = maxAffordableBid(team, tournament);
   if (max <= 0) return 'out';
   if (max < baseMinBid(tournament) * 3) return 'low';

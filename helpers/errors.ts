@@ -18,7 +18,9 @@ export async function attempt(run: () => Promise<unknown>, fallback: string): Pr
     await run();
     return true;
   } catch (e) {
-    toast.error(errorMessage(e, fallback));
+    const message = errorMessage(e, fallback);
+    // Four seconds is the usual time, too short to read a message of two or three sentences.
+    toast.error(message, { duration: Math.max(4000, message.length * 60) });
     return false;
   }
 }

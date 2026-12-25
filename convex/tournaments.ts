@@ -3,6 +3,7 @@ import { mutation, query, MutationCtx, QueryCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess, requireUser } from './lib/auth';
 import { MAX_ON_AIR } from './lib/limits';
+import { guardLeadingBid } from './lib/leadingBid';
 import { SPORTS, rulesOf, rulesProblem, rulesValidator, sportValidator, type Rules } from './lib/sports';
 import { upsertUserByEmail } from './users';
 
@@ -297,6 +298,8 @@ export const update = mutation({
       }
     }
 
+    const checkLeadingBid = await guardLeadingBid(ctx, tournamentId);
+
     // Changing the per-team budget shifts every existing team's current balance
     // by the same delta (raise it and everyone gains headroom; lower it and
     // everyone loses some). A decrease that would push any team's balance below
@@ -325,6 +328,7 @@ export const update = mutation({
     }
 
     await ctx.db.patch('tournaments', tournamentId, fields);
+    await checkLeadingBid();
     return null;
   },
 });
