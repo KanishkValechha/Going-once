@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 
 /*
   Pages before their data is in: the real header, the real band and the title if we know it. They are drawn on the
-  server too, so a full load starts blue, and nothing moves when the page takes over.
+  server too, so a full load starts blue, and the page keeps its shape when it takes over.
 */
 
 /** The dashboard around its list. Leave `action` out while you don't know if there is one, and its place is kept. */
@@ -100,7 +100,7 @@ export function AuctionFrame({ id, children }: { id: string; children: ReactNode
       <header className="page-header relative z-10 pt-[env(safe-area-inset-top)]">
         <div className="flex h-14 items-center gap-1 px-2 lg:h-16 lg:px-6">
           <Button variant="court-ghost" size="icon" asChild className="lg:-ml-3">
-            <Link href={`/admin/${id}`} aria-label="Back to the tournament">
+            <Link href={`/admin/${id}`} prefetch aria-label="Back to the tournament">
               <ArrowLeft className="size-5" />
             </Link>
           </Button>

@@ -54,7 +54,7 @@ the knockout moves above the groups. Names in `.display` never break inside a wo
 ## Loading
 
 A page never goes blank or turns white while its data loads. It opens with the real header, the real band and the title if
-we know it, so nothing moves when the data arrives. `components/shell/Frames.tsx` has a frame for the dashboard, for
+we know it, so the page keeps its shape when the data arrives. `components/shell/Frames.tsx` has a frame for the dashboard, for
 People, for every page of a tournament and for the auction console. A full load shows the same frame while it signs you
 in.
 
@@ -62,7 +62,7 @@ in.
 - Put `<LoadingNote>` where the content will be. It is a line of text that only appears after half a second, because words
   that come and go faster than you can read them look like a flash. Waits that follow each other count as one.
 - No grey shapes or shimmer. They move without anything having changed (rule 7).
-- Links between these pages carry `prefetch`, so a tap doesn't wait for the server.
+- Give links between these pages `prefetch`, so a tap doesn't wait for the server.
 
 ## Projector
 
@@ -205,7 +205,7 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Player role, with suggestions     | `<RoleInput>`                         |
 | Start, score and finish a match   | `useScorePad()`                       |
 | Nothing here yet                  | `<EmptyState>`                        |
-| Still loading                     | `<LoadingNote>`, inside a real band   |
+| Still loading                     | `<LoadingNote>`, under a real band    |
 | Share a tournament                | `<ShareButton>`, `<ShareOptions>`     |
 | Dialog, or bottom sheet on phones | `<Dialog>`                            |
 

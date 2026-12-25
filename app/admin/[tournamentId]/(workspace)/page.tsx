@@ -27,7 +27,7 @@ export default function TournamentHome() {
         {progress.liveMatchCount > 0 && <LiveMatches />}
         <p className="mt-3 max-w-md text-lg text-white/90">{next.detail}</p>
         <Button variant="ball" size="lg" asChild className="mt-6 max-sm:w-full">
-          <Link href={next.href}>
+          <Link href={next.href} prefetch>
             {next.cta} <ArrowRight />
           </Link>
         </Button>
@@ -125,6 +125,7 @@ function RunOrder() {
         <li key={s.title}>
           <Link
             href={s.href}
+            prefetch
             aria-current={i === current ? 'step' : undefined}
             className="ruled-row flex min-h-20 items-center gap-4 py-3 transition-colors -outline-offset-3 hover:bg-court-tint"
           >
