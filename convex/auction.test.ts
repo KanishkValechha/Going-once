@@ -176,3 +176,122 @@ test('another player coming up leaves the first player’s bids alone', async ()
   const bids = await t.run((ctx) => ctx.db.query('bids').collect());
   expect(bids.filter((x) => x.playerId === playerId)).toHaveLength(3);
 });
+
+describe('what is saved after each step', () => {
+  // The console leaves out what doesn't count in a phase, so read the row itself.
+  const saved = () =>
+    t.run(async (ctx) => {
+      const { activePlayerId, currentBid, leadingTeamId, bidCount, call, phase } = (await ctx.db
+        .query('auctionState')
+        .first())!;
+      return { activePlayerId, currentBid, leadingTeamId, bidCount, call, phase };
+    });
+  const emptyLot = { phase: 'idle', bidCount: 0 };
+  let other: Id<'players'>;
+
+  // Every field is set: Asha is up, A leads at 300, and it is going twice.
+  beforeEach(async () => {
+    other = await addPlayer('Dev Patel');
+    await firstLotBids();
+    await organizer().mutation(api.auction.setCall, { tournamentId, call: 2, expectedBidCount: 3 });
+  });
+
+  test.each(['markSold', 'markUnsold'] as const)('%s keeps only the player, and Next clears them', async (end) => {
+    await act(end);
+    expect(await saved()).toEqual({ phase: 'result', activePlayerId: playerId, bidCount: 0 });
+    await act('nextLot');
+    expect(await saved()).toEqual(emptyLot);
+  });
+
+  test('reopening brings back the last bid without its call', async () => {
+    await act('markSold');
+    await act('reopenLot');
+    const lastBid = { currentBid: 300, leadingTeamId: a, bidCount: 3 };
+    expect(await saved()).toEqual({ phase: 'bidding', activePlayerId: playerId, ...lastBid });
+  });
+
+  test('undoing the sale on screen clears it', async () => {
+    await act('markSold');
+    await undoSold();
+    expect(await saved()).toEqual(emptyLot);
+  });
+
+  test('undoing an earlier sale leaves the player who is up alone', async () => {
+    await act('markSold');
+    await select(other);
+    await bid(b, 100);
+    const before = await saved();
+    await undoSold();
+    expect(await saved()).toEqual(before);
+  });
+
+  test('starting over clears a lot that has bids', async () => {
+    await act('resetAuction');
+    expect(await saved()).toEqual(emptyLot);
+  });
+
+  test('bringing up a player when nobody is left clears the last result', async () => {
+    await organizer().mutation(api.players.remove, { playerId: other });
+    await act('markSold');
+    expect(await act('revealNextPlayer')).toEqual({ revealed: false });
+    expect(await saved()).toEqual(emptyLot);
+  });
+
+  test.each([
+    ['chosen by hand', () => select(other)],
+    ['drawn at random', () => act('revealNextPlayer')],
+  ])('a player %s starts clean after one who was deleted with bids on them', async (_, start) => {
+    await t.run((ctx) => ctx.db.delete('players', playerId));
+    await start();
+    expect(await saved()).toEqual({ phase: 'bidding', activePlayerId: other, bidCount: 0 });
+  });
+});
+
+describe('paying teams back', () => {
+  /** Each team's points left and players won. */
+  const money = async () => {
+    const teams = await organizer().query(api.teams.listByTournament, { tournamentId });
+    return Object.fromEntries(teams.map((team) => [team.name, [team.remainingBudget, team.playersWon]]));
+  };
+  const assign = async (teamId: Id<'teams'>, price: number) =>
+    organizer().mutation(api.players.directAssign, { playerId: await addPlayer('Assigned'), teamId, price });
+
+  test('undoing a sale pays back that sale only', async () => {
+    await assign(a, 500);
+    await firstLotBids();
+    await act('markSold');
+    expect(await money()).toEqual({ A: [9200, 2], B: [10000, 0], C: [10000, 0] });
+    await undoSold();
+    expect(await money()).toEqual({ A: [9500, 1], B: [10000, 0], C: [10000, 0] });
+    expect(await t.run((ctx) => ctx.db.get('players', playerId))).toMatchObject({ status: 'available' });
+    await expect(undoSold()).rejects.toThrow('Player is not sold');
+    expect(await money()).toEqual({ A: [9500, 1], B: [10000, 0], C: [10000, 0] });
+  });
+
+  test('starting over pays back every sale and empties every squad', async () => {
+    await organizer().mutation(api.teams.update, { teamId: b, remainingBudget: 8000 });
+    await assign(a, 500);
+    await assign(a, 0);
+    await assign(b, 700);
+    await firstLotBids();
+    await act('markSold');
+    // Older versions could leave a squad count too high, or a team on a player who went unsold.
+    await t.run(async (ctx) => {
+      await ctx.db.patch('teams', c, { playersWon: 1 });
+      const unsold = { name: 'Unsold', isCaptain: false, status: 'unsold', sortOrder: 9 } as const;
+      await ctx.db.insert('players', { tournamentId, ...unsold, soldToTeamId: c, soldPrice: 400 });
+    });
+    expect(await money()).toEqual({ A: [9200, 3], B: [7300, 1], C: [10000, 1] });
+
+    await act('resetAuction');
+    expect(await money()).toEqual({ A: [10000, 0], B: [8000, 0], C: [10000, 0] });
+    const players = await t.run((ctx) => ctx.db.query('players').collect());
+    expect(players).toHaveLength(5);
+    for (const player of players) {
+      expect(player.status).toBe('available');
+      expect(player).not.toHaveProperty('soldToTeamId');
+      expect(player).not.toHaveProperty('soldPrice');
+    }
+    expect(await t.run((ctx) => ctx.db.query('bids').collect())).toEqual([]);
+  });
+});
