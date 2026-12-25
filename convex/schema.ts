@@ -121,8 +121,8 @@ export default defineSchema({
   // organizer approves them, because the auction draws from every available player.
   registrations: defineTable({
     tournamentId: v.id('tournaments'),
-    // Made up by the player's browser, so sending the same form again after a
-    // dropped connection updates this row instead of being refused.
+    // Made up by the player's browser, so a form sent again after a dropped
+    // connection is recognised instead of refused or saved twice.
     submissionId: v.optional(v.string()),
     status: v.union(v.literal('pending'), v.literal('approved'), v.literal('rejected')),
     name: v.string(),

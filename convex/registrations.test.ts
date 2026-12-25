@@ -146,48 +146,44 @@ describe('review', () => {
 });
 
 describe('sending again after a lost connection', () => {
-  test('keeps one sign-up, with the latest details and no leftover files', async () => {
-    await save({ ...PAID, maxPlayers: 1 });
-    const first = paid({ photo: JPEG });
-    await submit(first);
-    // The first try took the only spot and used the UTR. Neither may block the second.
-    await submit({ ...first, name: 'Asha R. Rao', photo: undefined });
-    await organizer().mutation(api.registrationForms.setOpen, { tournamentId, isOpen: false });
-    await submit({ ...first, name: 'Asha R. Rao', photo: undefined });
+  const receivedAs = (submissionId: string) => t.query(api.registrations.receivedAs, { token, submissionId });
 
-    const pending = await listed('pending');
-    expect(pending).toHaveLength(1);
-    expect(pending[0]).toMatchObject({ name: 'Asha R. Rao', utr: '123456789012', photoUrl: null });
-    expect(await form()).toMatchObject({ pendingCount: 1, approvedCount: 0 });
-    expect(await fileCount()).toBe(1);
-  });
-
-  test('changes nothing once approved, and is a new sign-up once rejected', async () => {
+  test('keeps the sign-up that arrived, whatever has changed since', async () => {
+    await save({ ...FREE, maxPlayers: 1 });
     const first = entry({ photo: JPEG });
-    await submit(first);
+    expect(await receivedAs(first.submissionId)).toBeNull();
+    expect(await submit(first)).toBe('Asha Rao');
+    expect(await receivedAs(first.submissionId)).toBe('Asha Rao');
+
+    // The form is full, now costs money, and closes.
+    await save({ ...PAID, maxPlayers: 1, utrMode: 'required' });
+    await organizer().mutation(api.registrationForms.setOpen, { tournamentId, isOpen: false });
+    expect(await submit({ ...first, name: 'Someone Else' })).toBe('Asha Rao');
     const [r] = await listed('pending');
     await organizer().mutation(api.registrations.approve, { registrationId: r._id });
-    await submit({ ...first, role: 'Bowler' });
-    expect((await listed('approved'))[0].role).toBeUndefined();
-    expect(await listed('pending')).toHaveLength(0);
-    expect(await fileCount()).toBe(1);
+    expect(await submit(first)).toBe('Asha Rao');
 
-    await organizer().mutation(api.players.remove, { playerId: (await players())[0]._id });
-    await submit(first);
-    await submit(first);
-    expect(await listed('pending')).toHaveLength(1);
-    expect(await listed('rejected')).toHaveLength(1);
-    expect(await form()).toMatchObject({ pendingCount: 1, approvedCount: 0 });
+    expect(await listed('pending')).toHaveLength(0);
+    expect(await players()).toHaveLength(1);
+    expect(await form()).toMatchObject({ pendingCount: 0, approvedCount: 1 });
+    expect(await fileCount()).toBe(1);
   });
 
-  test('does not get around the duplicate checks', async () => {
-    await save(PAID);
-    await submit(paid());
-    const other = paid({ name: 'Ravi', phone: '9000000001', utr: undefined });
-    await submit(other);
-    await expect(submit({ ...other, utr: '123456789012' })).rejects.toThrow('already been used');
-    await expect(submit({ ...other, name: 'Asha Rao', phone: '9876543210' })).rejects.toThrow('already registered');
-    expect(await fileCount()).toBe(2);
+  test('two copies sent at once save one sign-up', async () => {
+    const twice = entry();
+    expect(await Promise.all([submit(twice), submit(twice)])).toEqual(['Asha Rao', 'Asha Rao']);
+    expect(await listed('pending')).toHaveLength(1);
+  });
+
+  test('does not bring back a rejected sign-up, but a new form still can', async () => {
+    const first = entry();
+    await submit(first);
+    const [r] = await listed('pending');
+    await organizer().mutation(api.registrations.reject, { registrationId: r._id });
+    expect(await submit(first)).toBe('Asha Rao');
+    expect(await listed('pending')).toHaveLength(0);
+    await submit(entry());
+    expect(await listed('pending')).toHaveLength(1);
   });
 });
 

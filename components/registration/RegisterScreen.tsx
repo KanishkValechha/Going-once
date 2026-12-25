@@ -2,10 +2,11 @@
 
 import { useState, type ReactNode } from 'react';
 import { useAction, useQuery } from 'convex/react';
+import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
 import { api } from '@/convex/_generated/api';
 import { Logo } from '@/components/brand/Logo';
-import { isUnconfirmed, RegistrationForm } from '@/components/registration/RegistrationForm';
+import { RegistrationForm, storeDraft, unconfirmedSubmission } from '@/components/registration/RegistrationForm';
 import { Band, PageBody } from '@/components/shell/Band';
 import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
 import { SportProvider } from '@/components/sport/SportProvider';
@@ -28,7 +29,18 @@ export function RegisterScreen({ token, initialForm }: { token: string; initialF
   const now = useNow();
   const [registeredName, setRegisteredName] = useState<string | null>(null);
   const draftKey = `registration-draft:${token}`;
-  const [hasStarted, setHasStarted] = useState(() => isUnconfirmed(draftKey));
+  // Sent, but the reply got lost. The server knows whether it arrived.
+  const [lostId, setLostId] = useState(() => unconfirmedSubmission(draftKey));
+  const receivedAs = useQuery(api.registrations.receivedAs, lostId ? { token, submissionId: lostId } : 'skip');
+  const doneName = registeredName ?? receivedAs ?? null;
+  const [hasStarted, setHasStarted] = useState(lostId !== null);
+
+  function startOver() {
+    storeDraft(draftKey, null);
+    setRegisteredName(null);
+    setLostId(null);
+    setHasStarted(false);
+  }
 
   if (form === undefined) {
     if (!initialForm?.isOpen || initialForm.isFull) return <FullScreenSpinner label="Opening the form" />;
@@ -38,13 +50,13 @@ export function RegisterScreen({ token, initialForm }: { token: string; initialF
       </Page>
     );
   }
-  if (registeredName !== null) {
+  if (doneName !== null) {
     return (
       <GateScreen
         title="You’re registered"
-        body={`Thanks, ${registeredName}. The organizer will check your details and add you to the player list.`}
+        body={`Thanks, ${doneName}. The organizer will check your details and add you to the player list.`}
         action={
-          <Button variant="ball" size="lg" onClick={() => setRegisteredName(null)}>
+          <Button variant="ball" size="lg" onClick={startOver}>
             Register someone else
           </Button>
         }
@@ -90,9 +102,12 @@ export function RegisterScreen({ token, initialForm }: { token: string; initialF
         closedReason={closedReason}
         onStart={() => setHasStarted(true)}
         onSubmit={async (entry) => {
-          await submit({ token, ...entry });
-          setRegisteredName(entry.name.trim());
-          setHasStarted(false);
+          try {
+            setRegisteredName(await submit({ token, ...entry }));
+          } catch (e) {
+            if (!(e instanceof ConvexError)) setLostId(entry.submissionId);
+            throw e;
+          }
           window.scrollTo(0, 0);
         }}
       />

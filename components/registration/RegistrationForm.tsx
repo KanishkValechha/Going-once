@@ -73,8 +73,11 @@ function loadDraft(key: string | undefined): Draft {
   }
 }
 
-/** Whether a sent form never got its answer. It must stay open for another try, even after a reload or once full. */
-export const isUnconfirmed = (draftKey: string) => loadDraft(draftKey).unconfirmed;
+/** The id of a saved form that was sent but never got its answer, if there is one. */
+export function unconfirmedSubmission(draftKey: string): string | null {
+  const draft = loadDraft(draftKey);
+  return draft.unconfirmed ? draft.submissionId : null;
+}
 
 /** Answers belong to a question and its type, so one that turns into a tick box doesn't start out ticked. */
 const answerKey = (field: CustomField) => `${field.id}:${field.type}`;
@@ -84,7 +87,7 @@ function stillOffered(values: string[] | undefined, options: string[] | undefine
   return (values ?? []).filter((value) => !options?.length || options.includes(value));
 }
 
-function storeDraft(key: string | undefined, draft: Draft | null) {
+export function storeDraft(key: string | undefined, draft: Draft | null) {
   if (!key) return;
   try {
     if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
