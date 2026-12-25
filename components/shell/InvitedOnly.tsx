@@ -25,7 +25,7 @@ function CheckInvite({ loading }: { loading: ReactNode }) {
   const { signOut, user } = useAuth();
   const [answer, setAnswer] = useState<'no' | 'failed'>();
   const [checking, setChecking] = useState(true);
-  const [sameAgain, setSameAgain] = useState(false);
+  const [checkedAgain, setCheckedAgain] = useState(false);
 
   const ask = useCallback(
     () =>
@@ -50,11 +50,10 @@ function CheckInvite({ loading }: { loading: ReactNode }) {
 
   const failed = answer === 'failed';
   const again = async () => {
+    if (checking) return;
     setChecking(true);
-    setSameAgain(false);
-    const result = await ask();
-    show(result);
-    setSameAgain(result === answer);
+    show(await ask());
+    setCheckedAgain(true);
   };
 
   return (
@@ -68,17 +67,27 @@ function CheckInvite({ loading }: { loading: ReactNode }) {
       action={
         <>
           <div className="flex flex-wrap gap-3">
-            <Button variant="ball" size="lg" disabled={checking} onClick={() => void again()}>
+            {/* Not `disabled`, which would drop keyboard focus in the middle of a check. */}
+            <Button
+              variant="ball"
+              size="lg"
+              aria-disabled={checking}
+              className="aria-disabled:pointer-events-none aria-disabled:bg-court-deep aria-disabled:text-white"
+              onClick={() => void again()}
+            >
               {checking ? 'Checking…' : failed ? 'Try again' : 'Check again'}
             </Button>
             <Button variant="on-court" size="lg" onClick={() => void signOut()}>
               Sign out
             </Button>
           </div>
-          {/* Nothing else on the screen changes, so say that it did check. */}
+          {/* The screen often looks the same as before, so say that it did check. */}
           <p role="status" className="min-h-6">
-            {sameAgain &&
-              (failed ? 'Still couldn’t check. Try again in a moment.' : 'Checked just now. Still not on the list.')}
+            {checkedAgain &&
+              !checking &&
+              (failed
+                ? 'Couldn’t check just now. Try again in a moment.'
+                : 'Checked just now. You’re not on the list.')}
           </p>
         </>
       }

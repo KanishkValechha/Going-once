@@ -4,21 +4,15 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useAction, useConvexAuth } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import { createSharedCheck } from '@/helpers/sharedCheck';
 
-let running: Promise<Id<'users'> | null> | undefined;
+/** A little longer than the server waits for WorkOS. It runs out when this browser has lost its connection. */
+const shared = createSharedCheck<Id<'users'> | null>(15_000);
 
-/**
- * Asks the server to link this account to its invite. Null means there is no
- * invite. Anyone who asks while a check is running gets the answer to that one.
- */
+/** Asks the server to link this account to its invite. Null means there is no invite. */
 export function useSyncUser() {
   const syncUser = useAction(api.users.syncUser);
-  return useCallback(() => {
-    running ??= syncUser().finally(() => {
-      running = undefined;
-    });
-    return running;
-  }, [syncUser]);
+  return useCallback(() => shared(() => syncUser()), [syncUser]);
 }
 
 /**
