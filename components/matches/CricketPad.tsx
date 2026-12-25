@@ -90,7 +90,9 @@ export function CricketPad({
           // A quick second tap on Save must not land on the pad and count as a wicket.
           await wait(500);
           // A refused score stays here to try again. Scoring goes on without an answer when the connection is gone.
-          if (await Promise.race([saving, wait(1000)])) setCorrecting(false);
+          const ok = await Promise.race([saving, wait(1000)]);
+          if (ok) setCorrecting(false);
+          return ok;
         }}
       />
     );
@@ -277,7 +279,7 @@ function CorrectScore({
   cricket: Cricket;
   innings: Innings;
   name: string;
-  onSave: (next: { runs: number; wickets: number; balls: number }) => Promise<void>;
+  onSave: (next: { runs: number; wickets: number; balls: number }) => Promise<boolean>;
   onBack: () => void;
 }) {
   const confirm = useConfirm();
@@ -290,6 +292,7 @@ function CorrectScore({
     form: text,
     set,
     resolve,
+    send,
   } = useEdits(saved, {
     runs: ['Runs', (v) => v],
     wickets: ['Wickets', (v) => v],
@@ -303,10 +306,14 @@ function CorrectScore({
     const edits = await resolve(confirm);
     const score = edits && readInnings(edits.form, cricket);
     if (!score) return;
-    // Saving clears the balls so far, so don't when there is nothing to correct.
-    if (JSON.stringify(score) === JSON.stringify(readInnings(edits.saved, cricket))) return onBack();
     setBusy(true);
-    await onSave(score);
+    // Saving clears the balls so far, so don't when there is nothing to correct.
+    if (JSON.stringify(score) === JSON.stringify(readInnings(edits.saved, cricket))) {
+      await wait(500); // For a second tap, as above.
+      return onBack();
+    }
+    // The pad shows the new score before the server agrees. `send` keeps what was typed in case it doesn't.
+    await send(edits.changed, () => onSave(score));
     setBusy(false);
   }
 
@@ -330,7 +337,7 @@ function CorrectScore({
             Back
           </Button>
           <Button type="submit" size="lg" disabled={!next}>
-            Save score
+            {busy ? 'Saving…' : 'Save score'}
           </Button>
         </div>
       </fieldset>
