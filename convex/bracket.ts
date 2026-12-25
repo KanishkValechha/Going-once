@@ -487,11 +487,12 @@ async function fillKnockout(ctx: MutationCtx, bracket: Doc<'brackets'>): Promise
   const size = nextPow2(groupCount * advancePerGroup);
   const before = round0.flatMap((m) => [m.teamAId, m.teamBId]);
   const slots = seedSlots(size);
-  // Two teams from one group can meet first. If they only swapped places in it,
-  // that is still the same match, so it keeps its sides.
-  for (let i = 0; i < size; i += 2) {
-    const [a, b] = [slots[i] - 1, slots[i + 1] - 1];
-    if (before[i] && ordered[a] === before[i + 1] && ordered[b] === before[i]) {
+  // Two teams from one group can meet in their first knockout match. If they only
+  // swapped places in the group, that is still the same match, so it keeps its sides.
+  for (const m of all) {
+    if (m.stage !== 'knockout' || m.status !== 'ready') continue;
+    const [a, b] = [m.teamAId, m.teamBId].map((id) => slots[before.indexOf(id)] - 1);
+    if (ordered[a] === m.teamBId && ordered[b] === m.teamAId) {
       [ordered[a], ordered[b]] = [ordered[b], ordered[a]];
     }
   }

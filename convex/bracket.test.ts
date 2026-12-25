@@ -137,14 +137,19 @@ describe('correcting the last group result', () => {
     expect(now.label).toBe('Centre court');
   });
 
-  test('a match between two teams of one group stays as it is when they swap places', async () => {
-    // Three groups with two going through: first and second in Group C meet straight away.
-    const last = await playGroups(9, 3, 2);
+  test.each([
+    { teams: 9, advance: 2, round: 0 },
+    // Here both of them have a bye first.
+    { teams: 12, advance: 3, round: 1 },
+  ])('two teams of one group who meet and swap places still have the same match: $teams teams', async (c) => {
+    // First and second in Group C meet in their first knockout match.
+    const last = await playGroups(c.teams, 3, c.advance);
     await record(last, 3, 1);
     const seed = await seeds();
     const [first, second] = [seed(2, 1), seed(2, 2)];
     const before = await stored();
-    expect(before.some((m) => m.teamAId === first && m.teamBId === second)).toBe(true);
+    const match = before.find((m) => m.teamAId === first && m.teamBId === second);
+    expect(match).toMatchObject({ round: c.round, status: 'ready' });
 
     const between = (await view()).matches.find(
       (m) => m.stage === 'group' && [m.teamAId, m.teamBId].every((id) => id === first || id === second),
