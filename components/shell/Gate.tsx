@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { Authenticated, AuthLoading, Unauthenticated } from 'convex/react';
 import { Logo, Watermark } from '@/components/brand/Logo';
+import { useWarnAboutUnsavedEdits } from '@/components/registration/unsavedEdits';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -31,6 +32,7 @@ export function FullScreenSpinner({ label }: { label?: string }) {
 
 /** Shows children only once the visitor is signed in, and `loading` until we know. */
 export function SignedIn({ loading, children }: { loading: ReactNode; children: ReactNode }) {
+  useWarnAboutUnsavedEdits();
   return (
     <>
       <AuthLoading>{loading}</AuthLoading>

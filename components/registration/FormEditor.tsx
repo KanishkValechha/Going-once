@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation } from 'convex/react';
 import { ArrowDown, ArrowUp, Eye, Lock, Plus, Trash2 } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import type { Doc } from '@/convex/_generated/dataModel';
 import { cleanConfig, LIMITS, type CustomField, type FieldMode, type FormConfig } from '@/convex/lib/registration';
 import { RegistrationForm } from '@/components/registration/RegistrationForm';
+import { loadUnsavedEdits, storeUnsavedEdits } from '@/components/registration/unsavedEdits';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { useSport } from '@/components/sport/SportProvider';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { SPORTS } from '@/convex/lib/sports';
 import { errorMessage } from '@/helpers/errors';
+import { same } from '@/helpers/useEdits';
 import { cn } from '@/lib/utils';
 
 const TYPE_LABEL: Record<CustomField['type'], string> = {
@@ -37,7 +39,7 @@ const MODE_LABEL: Record<FieldMode, string> = { required: 'Required', optional: 
 // Inputs hold text while being edited, so numbers, dates and option lists stay
 // as typed until the form is saved.
 type QuestionDraft = Omit<CustomField, 'options' | 'helpText'> & { helpText: string; options: string };
-type FormDraft = {
+export type FormDraft = {
   description: string;
   closesAt: string;
   maxPlayers: string;
@@ -100,24 +102,17 @@ function toConfig(draft: FormDraft): FormConfig {
   });
 }
 
-/**
- * Unsaved edits by form, so a look at another screen doesn't throw them away.
- * `base` is the revision they started from, to notice if someone saved another since.
- */
-const unsaved = new Map<string, { draft: FormDraft; base: number }>();
-
-export const hasUnsavedEdits = (formId: string) => unsaved.has(formId);
-
 /** Lets organizers choose what the registration form asks and how the entry fee is paid. */
 export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
   const { tournament } = useTournament();
   const { roles } = SPORTS[useSport()];
   const save = useMutation(api.registrationForms.save);
   const confirm = useConfirm();
-  const [draft, setDraft] = useState(() => unsaved.get(form._id)?.draft ?? toDraft(form));
-  const [isDirty, setIsDirty] = useState(() => unsaved.has(form._id));
+  const [unsaved] = useState(() => loadUnsavedEdits(form.tournamentId));
+  const [draft, setDraft] = useState(() => unsaved?.draft ?? toDraft(form));
+  const [isDirty, setIsDirty] = useState(unsaved !== null);
   const revision = form.revision ?? 0;
-  const [base, setBase] = useState(() => unsaved.get(form._id)?.base ?? revision);
+  const [base, setBase] = useState(unsaved?.base ?? revision);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<FormConfig | null>(null);
@@ -129,18 +124,13 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
     setDraft(toDraft(form));
   }
 
-  useEffect(() => {
-    if (!isDirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [isDirty]);
-
   function change(patch: Partial<FormDraft>) {
     const next = { ...draft, ...patch };
+    // While a save is on its way, going back to the old value is a change too.
+    const differs = saving || !same(next, toDraft(form));
     setDraft(next);
-    unsaved.set(form._id, { draft: next, base });
-    setIsDirty(true);
+    storeUnsavedEdits(form.tournamentId, differs ? { draft: next, base } : null);
+    setIsDirty(differs);
     setError(null);
   }
   function changeQuestion(id: string, patch: Partial<QuestionDraft>) {
@@ -162,7 +152,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
     if (revision > base) {
       const ok = await confirm({
         title: 'Replace the other changes?',
-        body: 'Someone else saved this form while you were editing. Saving yours undoes their changes. To keep theirs, cancel and reload this page.',
+        body: 'Someone else saved this form while you were editing. Saving yours undoes their changes. To keep theirs, cancel and discard your changes.',
         action: 'Save mine',
         destructive: true,
       });
@@ -177,17 +167,35 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
       // The server refuses if yet another save lands before this one does.
       const saved = await save({ tournamentId: form.tournamentId, config, replaces: revision });
       setBase(saved);
-      const later = unsaved.get(form._id);
-      if (later?.draft === draft) {
-        unsaved.delete(form._id);
+      const later = loadUnsavedEdits(form.tournamentId);
+      if (later && !same(later.draft, draft)) {
+        storeUnsavedEdits(form.tournamentId, { ...later, base: saved });
+      } else {
+        storeUnsavedEdits(form.tournamentId, null);
         setDraft(toDraft(config));
-      } else if (later) unsaved.set(form._id, { ...later, base: saved });
+        setIsDirty(false);
+      }
     } catch (e) {
       setIsDirty(true);
       setError(errorMessage(e, 'Could not save the form. Check your connection and try again.'));
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleDiscard() {
+    const ok = await confirm({
+      title: 'Discard your changes?',
+      body: 'The form goes back to how it was last saved.',
+      action: 'Discard changes',
+      destructive: true,
+    });
+    if (!ok) return;
+    storeUnsavedEdits(form.tournamentId, null);
+    setDraft(toDraft(form));
+    setBase(revision);
+    setIsDirty(false);
+    setError(null);
   }
 
   function openPreview() {
@@ -418,11 +426,22 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
           role="status"
           className={cn(
             'min-w-0 flex-1 leading-tight font-semibold',
-            error ? 'text-destructive max-sm:basis-full' : !isDirty && 'font-normal text-muted-foreground',
+            (error || isDirty) && 'max-sm:basis-full',
+            error ? 'text-destructive' : !isDirty && 'font-normal text-muted-foreground',
           )}
         >
           {error ?? (saving ? 'Saving…' : isDirty ? 'Not saved yet' : 'All changes saved')}
         </p>
+        {isDirty && (
+          <Button
+            variant="ghost"
+            disabled={saving}
+            onClick={() => void handleDiscard()}
+            className="max-sm:mr-auto max-sm:-ml-4"
+          >
+            Discard
+          </Button>
+        )}
         <Button variant="secondary" onClick={openPreview}>
           <Eye /> Preview
         </Button>
