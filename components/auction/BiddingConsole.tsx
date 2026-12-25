@@ -52,9 +52,15 @@ export function BiddingConsole({
     resetKey: `${player._id}:${bidCount}:${currentBid}`,
   });
 
-  /** The leader can't raise itself by accident, only with an amount typed in. */
+  /**
+   * The leader can't raise itself by accident, only with an amount typed in.
+   * A full squad's `maxBid` is 0, which would still allow a bid of 0.
+   */
   const canBid = (t: ConsoleState['teams'][number]) =>
-    next.valid && next.amount <= t.maxBid && (t._id !== leadingTeamId || !next.isAuto);
+    next.valid &&
+    t.playersWon < tournament.rosterSize &&
+    next.amount <= t.maxBid &&
+    (t._id !== leadingTeamId || !next.isAuto);
 
   function bid(team: ConsoleState['teams'][number]) {
     if (!canBid(team)) return;

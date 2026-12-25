@@ -41,10 +41,11 @@ export function maxAffordableBid(team: Doc<'teams'>, tournament: Doc<'tournament
 
 /**
  * Whether `amount` is a bid this team can honor given its budget and the slots
- * it still must fill. Used as a soft warning on placeBid and a hard check on Sold.
+ * it still must fill. A full squad can't honor any bid, not even 0. Bids and
+ * Sold are refused without it.
  */
 export function canTeamAfford(team: Doc<'teams'>, tournament: Doc<'tournaments'>, amount: number): boolean {
-  return amount <= maxAffordableBid(team, tournament);
+  return !isSquadFull(team, tournament) && amount <= maxAffordableBid(team, tournament);
 }
 
 /**
