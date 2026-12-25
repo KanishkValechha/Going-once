@@ -126,8 +126,9 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
 
   function change(patch: Partial<FormDraft>) {
     const next = { ...draft, ...patch };
-    // While a save is on its way, going back to the old value is a change too.
-    const differs = saving || !same(next, toDraft(form));
+    // While a save is on its way, going back to the old value is a change too. Edits from before this editor opened may
+    // have one on its way that we can't see here.
+    const differs = saving || unsaved !== null || !same(next, toDraft(form));
     setDraft(next);
     storeUnsavedEdits(form.tournamentId, differs ? { draft: next, base } : null);
     setIsDirty(differs);

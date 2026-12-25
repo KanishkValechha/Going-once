@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect } from 'react';
 import type { FormDraft } from '@/components/registration/FormEditor';
 import type { Id } from '@/convex/_generated/dataModel';
@@ -21,8 +23,8 @@ export function storeUnsavedEdits(id: Id<'tournaments'>, edits: UnsavedEdits | n
   else sessionStorage.removeItem(PREFIX + id);
 }
 
-/** Closing the tab does lose them, so the browser asks first, whichever screen is open. */
-export function useWarnAboutUnsavedEdits() {
+/** Closing the tab does lose them, so the browser asks first. Lives in the root layout, to work on every screen. */
+export function UnsavedEditsWarning() {
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (Object.keys(sessionStorage).some((key) => key.startsWith(PREFIX))) event.preventDefault();
@@ -30,4 +32,5 @@ export function useWarnAboutUnsavedEdits() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
+  return null;
 }
