@@ -49,6 +49,19 @@ async function displayedLot(ctx: QueryCtx | MutationCtx, state: AuctionState) {
 // Admin: auction control console
 // ---------------------------------------------------------------------------
 
+/**
+ * Forget a player's bids from an earlier lot. Called whenever they come up, so
+ * undo and reopen only ever see bids from the current lot. This happens at the
+ * start of a lot, not the end, because `reopenLot` still needs the bids of one
+ * that was just resolved. Bids are entered by hand, so there are only ever a
+ * few per player.
+ */
+async function clearOldBids(ctx: MutationCtx, playerId: Id<'players'>) {
+  for await (const b of ctx.db.query('bids').withIndex('by_player_and_seq', (q) => q.eq('playerId', playerId))) {
+    await ctx.db.delete('bids', b._id);
+  }
+}
+
 /** Put a player into active bidding. Rejected if a lot is already live. */
 export const selectPlayer = mutation({
   args: { tournamentId: v.id('tournaments'), playerId: v.id('players') },
@@ -60,6 +73,7 @@ export const selectPlayer = mutation({
     if (!player || player.tournamentId !== args.tournamentId) throw new ConvexError('Player not found');
     if (player.status === 'sold') throw new ConvexError('Player already sold');
 
+    await clearOldBids(ctx, player._id);
     await ctx.db.patch('auctionState', state._id, {
       activePlayerId: args.playerId,
       currentBid: undefined,
@@ -118,6 +132,7 @@ export const revealNextPlayer = mutation({
     }
 
     const pick = pool[Math.floor(Math.random() * pool.length)];
+    await clearOldBids(ctx, pick._id);
     await ctx.db.patch('auctionState', state._id, {
       activePlayerId: pick._id,
       currentBid: undefined,
