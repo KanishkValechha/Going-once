@@ -17,7 +17,7 @@ import { SPORTS, describeRules, rulesOf, rulesProblem, type Sport } from '@/conv
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
 import { FORMAT_LABEL } from '@/helpers/tournament';
-import { clashPrompt, useEdits } from '@/helpers/useEdits';
+import { useEdits } from '@/helpers/useEdits';
 import { cn } from '@/lib/utils';
 
 const isPositive = (s: string) => Number.isFinite(Number(s)) && Number(s) > 0;
@@ -40,9 +40,9 @@ export function DetailsForm() {
     minBid: String(tournament.minBid ?? 100),
     winPoints: String(rulesOf(tournament).winPoints),
   };
-  const { form, set, changed, clashes, markSaved } = useEdits(saved);
-  const { sport, rules } = form.game;
   const [busy, setBusy] = useState(false);
+  const { form, set, changed, resolve, markSaved } = useEdits(saved, busy);
+  const { sport, rules } = form.game;
 
   function pickSport(next: Sport) {
     // Coming back to the saved sport brings its saved rules back too.
@@ -107,39 +107,38 @@ export function DetailsForm() {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (blocker) return showBlocker();
-    if (clashes.length > 0) {
-      const prompt = clashPrompt(saved, form, clashes, {
-        name: ['Tournament name', (v) => v],
-        game: ['Sport', (v) => `${SPORTS[v.sport ?? 'other'].label} (${describeRules(readDraft(v.rules))})`],
-        winPoints: ['Points for a win', (v) => v],
-        format: ['Format', (v) => FORMAT_LABEL[v]],
-        purse: ['Purse per team', showAmount],
-        squad: ['Squad size', (v) => v],
-        minBid: ['Minimum bid', showAmount],
-        step: ['Bid step', showAmount],
-      });
-      if (!(await confirm(prompt))) return;
-    }
+    const edits = await resolve(confirm, {
+      name: ['Tournament name', (v) => v],
+      game: ['Sport', (v) => `${SPORTS[v.sport ?? 'other'].label} (${describeRules(readDraft(v.rules))})`],
+      winPoints: ['Points for a win', (v) => v],
+      format: ['Format', (v) => FORMAT_LABEL[v]],
+      purse: ['Purse per team', showAmount],
+      squad: ['Squad size', (v) => v],
+      minBid: ['Minimum bid', showAmount],
+      step: ['Bid step', showAmount],
+    });
+    if (!edits) return;
+    const send = edits.changed;
     setBusy(true);
     const ok = await attempt(
       () =>
         update({
           tournamentId: id,
-          name: changed.name?.trim(),
-          sport: changed.game?.sport ?? undefined,
-          rules: changed.game && readDraft(changed.game.rules),
-          winPoints: toNumber(changed.winPoints),
-          format: changed.format,
-          defaultBudget: toNumber(changed.purse),
-          rosterSize: toNumber(changed.squad),
-          minBidIncrement: toNumber(changed.step),
-          minBid: toNumber(changed.minBid),
+          name: send.name?.trim(),
+          sport: send.game?.sport ?? undefined,
+          rules: send.game && readDraft(send.game.rules),
+          winPoints: toNumber(send.winPoints),
+          format: send.format,
+          defaultBudget: toNumber(send.purse),
+          rosterSize: toNumber(send.squad),
+          minBidIncrement: toNumber(send.step),
+          minBid: toNumber(send.minBid),
         }),
       'Could not save the settings',
     );
     setBusy(false);
     if (!ok) return;
-    markSaved(changed);
+    markSaved(send);
     toast.success('Settings saved');
   }
 

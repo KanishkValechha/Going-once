@@ -19,7 +19,7 @@ import {
 } from '@/convex/lib/scoring';
 import { attempt } from '@/helpers/errors';
 import { chaseLine, resultLine, sideScore, type Match, type Side } from '@/helpers/matches';
-import { clashPrompt, useEdits } from '@/helpers/useEdits';
+import { useEdits } from '@/helpers/useEdits';
 import { cn } from '@/lib/utils';
 import { InningsFields, readInnings, type InningsText } from './EnterResult';
 import type { Scoring } from './useScoring';
@@ -289,20 +289,21 @@ function CorrectScore({
     wickets: String(innings.wickets),
     overs: formatOvers(innings.balls),
   };
-  const { form: text, set, clashes } = useEdits(saved);
+  const { form: text, set, resolve } = useEdits(saved);
   const next = readInnings(text, cricket);
 
   async function save() {
     if (!next) return;
-    if (clashes.length > 0) {
-      const prompt = clashPrompt(saved, text, clashes, {
-        runs: ['Runs', (v) => v],
-        wickets: ['Wickets', (v) => v],
-        overs: ['Overs', (v) => v],
-      });
-      if (!(await confirm(prompt))) return;
-    }
-    await onSave(next);
+    const edits = await resolve(confirm, {
+      runs: ['Runs', (v) => v],
+      wickets: ['Wickets', (v) => v],
+      overs: ['Overs', (v) => v],
+    });
+    if (!edits) return;
+    // Saving clears the balls so far, so don't when there is nothing to correct.
+    if (Object.keys(edits.changed).length === 0) return onBack();
+    const score = readInnings(edits.form, cricket);
+    if (score) await onSave(score);
   }
 
   return (

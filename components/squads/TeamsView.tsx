@@ -25,7 +25,7 @@ import { Input } from '@/components/ui/input';
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
 import { uploadFile } from '@/helpers/upload';
-import { clashPrompt, useEdits } from '@/helpers/useEdits';
+import { useEdits } from '@/helpers/useEdits';
 
 export function TeamsView({ players }: { players: PlayerWithImage[] }) {
   const { teams, tournament } = useTournament();
@@ -147,7 +147,7 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
   const confirm = useConfirm();
   const { tournament } = useTournament();
   const saved = { name: team.name, budget: String(team.remainingBudget) };
-  const { form, set, changed, clashes } = useEdits(saved);
+  const { form, set, resolve } = useEdits(saved);
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -160,13 +160,12 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form.name.trim() || !budgetValid) return;
-    if (clashes.length > 0) {
-      const prompt = clashPrompt(saved, form, clashes, {
-        name: ['Team name', (v) => v],
-        budget: ['Left to spend', (v) => formatAmount(Number(v))],
-      });
-      if (!(await confirm(prompt))) return;
-    }
+    const edits = await resolve(confirm, {
+      name: ['Team name', (v) => v],
+      budget: ['Left to spend', (v) => formatAmount(Number(v))],
+    });
+    if (!edits) return;
+    const { changed } = edits;
     setBusy(true);
     const ok = await attempt(async () => {
       const logoStorageId = photo ? ((await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>) : undefined;
@@ -174,7 +173,7 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
         teamId: team._id,
         name: changed.name?.trim(),
         logoStorageId,
-        remainingBudget: changed.budget !== undefined ? budgetValue : undefined,
+        remainingBudget: changed.budget !== undefined ? Number(changed.budget) : undefined,
       });
     }, 'Could not save the team');
     setBusy(false);

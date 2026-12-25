@@ -27,7 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
 import { uploadFile } from '@/helpers/upload';
-import { clashPrompt, useEdits } from '@/helpers/useEdits';
+import { useEdits } from '@/helpers/useEdits';
 
 const NO_TEAM = 'none';
 
@@ -61,7 +61,7 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
       price: sold ? String(player.soldPrice ?? 0) : '0',
     },
   };
-  const { form, set, changed, clashes } = useEdits(saved);
+  const { form, set, resolve } = useEdits(saved);
   const { captain, deal } = form;
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,24 +70,31 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
   const priceValid =
     deal.teamId === NO_TEAM || (deal.price.trim() !== '' && Number.isFinite(priceValue) && priceValue >= 0);
 
+  // Going back to the start also forgets the amount typed in the field that is now hidden.
+  function pickTeam(teamId: string) {
+    set({ deal: teamId === NO_TEAM && !sold ? saved.deal : { ...deal, teamId } });
+  }
+  function setCaptain(on: boolean) {
+    set({ captain: !on && !saved.captain.on ? saved.captain : { ...captain, on } });
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form.name.trim() || !priceValid) return;
-    if (clashes.length > 0) {
-      const prompt = clashPrompt(saved, form, clashes, {
-        name: ['Name', (v) => v],
-        role: ['Role', (v) => v.trim() || 'none'],
-        captain: ['Captain', (v) => (v.on ? `yes, opening at ${formatAmount(Number(v.min || defaultMin))}` : 'no')],
-        deal: [
-          'Team',
-          (v) =>
-            v.teamId === NO_TEAM
-              ? 'none'
-              : `${teams.find((t) => t._id === v.teamId)?.name ?? 'a removed team'} for ${formatAmount(Number(v.price))}`,
-        ],
-      });
-      if (!(await confirm(prompt))) return;
-    }
+    const edits = await resolve(confirm, {
+      name: ['Name', (v) => v],
+      role: ['Role', (v) => v.trim() || 'none'],
+      captain: ['Captain', (v) => (v.on ? `yes, opening at ${formatAmount(Number(v.min || defaultMin))}` : 'no')],
+      deal: [
+        'Team',
+        (v) =>
+          v.teamId === NO_TEAM
+            ? 'none'
+            : `${teams.find((t) => t._id === v.teamId)?.name ?? 'a removed team'} for ${formatAmount(Number(v.price))}`,
+      ],
+    });
+    if (!edits) return;
+    const { changed } = edits;
     setBusy(true);
     const ok = await attempt(async () => {
       const imageStorageId = photo ? ((await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>) : undefined;
@@ -100,8 +107,9 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
         imageStorageId,
       });
       if (!changed.deal) return;
-      if (deal.teamId !== NO_TEAM) {
-        await directAssign({ playerId: player._id, teamId: deal.teamId as Id<'teams'>, price: priceValue });
+      const { teamId, price } = changed.deal;
+      if (teamId !== NO_TEAM) {
+        await directAssign({ playerId: player._id, teamId: teamId as Id<'teams'>, price: Number(price) });
       } else {
         await unassign({ playerId: player._id });
       }
@@ -168,7 +176,7 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
 
       <div>
         <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
-          <Checkbox checked={captain.on} onCheckedChange={(c) => set({ captain: { ...captain, on: c === true } })} />
+          <Checkbox checked={captain.on} onCheckedChange={(c) => setCaptain(c === true)} />
           Captain
         </label>
         {captain.on && (
@@ -192,7 +200,7 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
 
       <div className="grid grid-cols-[1fr_7rem] gap-3">
         <Field label="Team" htmlFor="edit-player-team">
-          <Select value={deal.teamId} onValueChange={(teamId) => set({ deal: { ...deal, teamId } })}>
+          <Select value={deal.teamId} onValueChange={pickTeam}>
             <SelectTrigger id="edit-player-team">
               <SelectValue />
             </SelectTrigger>
