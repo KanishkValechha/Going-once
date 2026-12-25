@@ -159,6 +159,7 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
 
   async function save(e: FormEvent) {
     e.preventDefault();
+    const sheet = e.currentTarget;
     if (!form.name.trim() || !budgetValid) return;
     const edits = await resolve(confirm, {
       name: ['Team name', (v) => v],
@@ -180,7 +181,8 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
       }
     }, 'Could not save the team');
     setBusy(false);
-    if (ok) onClose();
+    // Closed early, there may be another sheet open by now.
+    if (ok && sheet.isConnected) onClose();
   }
 
   async function removeTeam() {
@@ -225,35 +227,37 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
         </ul>
       )}
 
-      <PhotoField
-        noun="logo"
-        currentUrl={team.logoUrl}
-        picked={photo}
-        onPick={setPhoto}
-        fallback={<TeamBib id={team._id} name={team.name} size="lg" />}
-      />
-      <Field label="Team name" htmlFor="edit-team-name">
-        <Input
-          id="edit-team-name"
-          autoComplete="off"
-          value={form.name}
-          onChange={(e) => set({ name: e.target.value })}
+      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
+        <PhotoField
+          noun="logo"
+          currentUrl={team.logoUrl}
+          picked={photo}
+          onPick={setPhoto}
+          fallback={<TeamBib id={team._id} name={team.name} size="lg" />}
         />
-      </Field>
-      <Field
-        label="Left to spend"
-        htmlFor="edit-team-budget"
-        hint="Change this to give one team a bigger or smaller purse than the rest."
-      >
-        <Input
-          id="edit-team-budget"
-          type="number"
-          min={0}
-          aria-invalid={!budgetValid}
-          value={form.budget}
-          onChange={(e) => set({ budget: e.target.value })}
-        />
-      </Field>
+        <Field label="Team name" htmlFor="edit-team-name">
+          <Input
+            id="edit-team-name"
+            autoComplete="off"
+            value={form.name}
+            onChange={(e) => set({ name: e.target.value })}
+          />
+        </Field>
+        <Field
+          label="Left to spend"
+          htmlFor="edit-team-budget"
+          hint="Change this to give one team a bigger or smaller purse than the rest."
+        >
+          <Input
+            id="edit-team-budget"
+            type="number"
+            min={0}
+            aria-invalid={!budgetValid}
+            value={form.budget}
+            onChange={(e) => set({ budget: e.target.value })}
+          />
+        </Field>
+      </fieldset>
       <Button
         variant="destructive-quiet"
         disabled={busy}

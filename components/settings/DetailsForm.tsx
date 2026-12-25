@@ -141,7 +141,8 @@ export function DetailsForm() {
           update({
             tournamentId: id,
             name: sent.name?.trim(),
-            sport: sent.game?.sport ?? undefined,
+            // Rules never go without their sport, or they could end up on somebody else's pick.
+            sport: sent.game && (sent.game.sport ?? 'other'),
             rules: sent.game && readDraft(sent.game.rules),
             winPoints: toNumber(sent.winPoints),
             format: sent.format,
