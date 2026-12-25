@@ -424,7 +424,7 @@ export const generate = mutation({
       await buildRoundRobin(ctx, args.tournamentId, bracketId, groups[g], g, label);
     }
     // Pre-build the knockout shells with "Group X #n" placeholders; teams land
-    // once the group stage finishes (see maybeSeedKnockout).
+    // once the group stage finishes (see fillKnockout).
     const qualifiers = groupCount * advancePerGroup;
     const size = nextPow2(qualifiers);
     const round0 = await buildKnockoutShells(ctx, args.tournamentId, bracketId, size);
@@ -447,15 +447,27 @@ function orderedQualifierLabels(groupCount: number, advancePerGroup: number): st
   return labels;
 }
 
-/** Once every group match is done, seed the knockout from the group standings. */
-async function maybeSeedKnockout(ctx: MutationCtx, bracket: Doc<'brackets'>) {
-  if (bracket.format !== 'groups_knockout' || bracket.knockoutSeeded) return;
+/** Teams that got into the knockout, or dropped out of it, when a group result was corrected. */
+type KnockoutChange = { through: Id<'teams'>[]; out: Id<'teams'>[] };
+
+/**
+ * Once every group match is done, fill the knockout from the group standings.
+ * Correcting a group result after that fills it again, and returns who changed
+ * if the pairings did. Throws once a knockout match has started, which also
+ * undoes the correction.
+ */
+async function fillKnockout(ctx: MutationCtx, bracket: Doc<'brackets'>): Promise<KnockoutChange | null> {
+  if (bracket.format !== 'groups_knockout') return null;
   const all = await ctx.db
     .query('matches')
     .withIndex('by_bracket', (q) => q.eq('bracketId', bracket._id))
     .take(2000);
   const groupMatches = all.filter((m) => m.stage === 'group');
-  if (groupMatches.some((m) => m.status !== 'done')) return; // group stage unfinished
+  if (groupMatches.some((m) => m.status !== 'done')) return null; // group stage unfinished
+  // Filling the knockout finishes its byes, so those don't count as played.
+  if (all.some((m) => m.stage === 'knockout' && !m.isBye && (m.isLive || m.status === 'done'))) {
+    throw new ConvexError('A knockout match has already started, so group results are locked');
+  }
 
   const tournament = await ctx.db.get('tournaments', bracket.tournamentId);
   const scoring = rulesOf(tournament ?? {});
@@ -471,13 +483,36 @@ async function maybeSeedKnockout(ctx: MutationCtx, bracket: Doc<'brackets'>) {
       if (standing[pos]) ordered.push(standing[pos].teamId);
     }
   }
-  const round0 = all
-    .filter((m) => m.stage === 'knockout' && m.round === 0)
-    .sort((a, b) => a.slot - b.slot)
-    .map((m) => m._id);
+  const round0 = all.filter((m) => m.stage === 'knockout' && m.round === 0).sort((a, b) => a.slot - b.slot);
   const size = nextPow2(groupCount * advancePerGroup);
-  await seedKnockout(ctx, round0, ordered, size);
-  await ctx.db.patch('brackets', bracket._id, { knockoutSeeded: true });
+  const before = round0.flatMap((m) => [m.teamAId, m.teamBId]);
+  if (bracket.knockoutSeeded && seedSlots(size).every((seed, i) => ordered[seed - 1] === before[i])) return null;
+
+  // Nothing has been played and the byes stay in the same places, so this
+  // replaces every team the last filling put in, including those a bye moved on.
+  await seedKnockout(
+    ctx,
+    round0.map((m) => m._id),
+    ordered,
+    size,
+  );
+  if (!bracket.knockoutSeeded) {
+    await ctx.db.patch('brackets', bracket._id, { knockoutSeeded: true });
+    return null;
+  }
+  return {
+    through: ordered.filter((id) => !before.includes(id)),
+    out: before.filter((id) => id !== undefined).filter((id) => !ordered.includes(id)),
+  };
+}
+
+/** The teams somebody saw when they acted, in case a correction has swapped them since. */
+const teamsValidator = v.object({ a: v.optional(v.id('teams')), b: v.optional(v.id('teams')) });
+
+function checkTeams(match: Doc<'matches'>, seen: Infer<typeof teamsValidator> | undefined) {
+  if (seen && (seen.a !== match.teamAId || seen.b !== match.teamBId)) {
+    throw new ConvexError('The teams in this match have changed. Check who is playing and try again');
+  }
 }
 
 const isCount = (n: number, max = 9999) => Number.isInteger(n) && n >= 0 && n <= max;
@@ -530,19 +565,22 @@ function readResult(result: Infer<typeof resultValidator>): {
 /**
  * Record (or correct) a match result. Knockout matches must have a winner, so a
  * level one also needs `decidedFor`. Group matches may be drawn. A knockout
- * result advances the winner; the last group result seeds the knockout.
+ * result advances the winner; the last group result fills the knockout. Returns
+ * who changed if a corrected group result changed the knockout, otherwise null.
  */
 export const recordResult = mutation({
   args: {
     matchId: v.id('matches'),
     result: resultValidator,
     decidedFor: v.optional(sideValidator),
+    teams: v.optional(teamsValidator),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<KnockoutChange | null> => {
     const match = await ctx.db.get('matches', args.matchId);
     if (!match) throw new ConvexError('Match not found');
     await requireTournamentAccess(ctx, match.tournamentId);
     if (!match.teamAId || !match.teamBId) throw new ConvexError('Both teams must be decided first');
+    checkTeams(match, args.teams);
     const tournament = await ctx.db.get('tournaments', match.tournamentId);
     if (rulesOf(tournament ?? {}).rules.kind !== args.result.kind) {
       throw new ConvexError('The scoring for this tournament has changed. Reload the page and try again');
@@ -574,17 +612,13 @@ export const recordResult = mutation({
     }
 
     // Group / round-robin match.
-    if (bracket.knockoutSeeded) {
-      throw new ConvexError('Group results are locked once the knockout stage is seeded');
-    }
     await ctx.db.patch('matches', match._id, {
       ...fields,
       winnerTeamId: scoreA > scoreB ? match.teamAId : scoreB > scoreA ? match.teamBId : undefined,
       status: 'done',
       isLive: undefined,
     });
-    await maybeSeedKnockout(ctx, bracket);
-    return null;
+    return await fillKnockout(ctx, bracket);
   },
 });
 
@@ -625,9 +659,11 @@ export const startMatch = mutation({
     matchId: v.id('matches'),
     /** Cricket only: who bats first. */
     battingFirst: v.optional(sideValidator),
+    teams: v.optional(teamsValidator),
   },
   handler: async (ctx, args) => {
     const match = await requireScorableMatch(ctx, args.matchId);
+    checkTeams(match, args.teams);
     if (match.isLive) return null;
     const tournament = await ctx.db.get('tournaments', match.tournamentId);
     const { rules } = rulesOf(tournament ?? {});

@@ -193,7 +193,8 @@ export default defineSchema({
     groupCount: v.optional(v.number()),
     advancePerGroup: v.optional(v.number()),
     // groups_knockout: flips true once the group stage finishes and the knockout
-    // round has been seeded from the group standings (so we only seed once).
+    // round has been filled from the group standings. Correcting a group result
+    // fills it again, until a knockout match starts.
     knockoutSeeded: v.optional(v.boolean()),
   }).index('by_tournament', ['tournamentId']),
 

@@ -185,12 +185,28 @@ export function liveLine(m: Match, matches: Match[]): string {
 /** Why a finished match can no longer be corrected, or null if it still can. */
 export function lockReason(m: Match, data: BracketView): string | null {
   if (m.stage === 'group') {
-    return data.bracket.knockoutSeeded ? 'Group results are locked now that the knockout teams are set.' : null;
+    const started = data.matches.some(
+      (x) => x.stage === 'knockout' && isPlayable(x) && (x.isLive || x.status === 'done'),
+    );
+    return started ? 'Group results are locked because a knockout match has already started.' : null;
   }
   const next = m.nextMatchId ? data.matches.find((x) => x._id === m.nextMatchId) : undefined;
   return next && (next.status === 'done' || next.isLive)
     ? 'This result is locked because the next match has already started.'
     : null;
+}
+
+/** What a corrected group result did to the knockout: "Titans go through instead of Hawks." */
+export function knockoutChangeLine(
+  change: NonNullable<FunctionReturnType<typeof api.bracket.recordResult>>,
+  data: BracketView,
+): string {
+  const teams = data.standings.flatMap((g) => g.rows);
+  const names = (ids: string[]) =>
+    new Intl.ListFormat('en').format(ids.map((id) => teams.find((t) => t.teamId === id)?.name ?? 'Another team'));
+  return change.through.length > 0
+    ? `${names(change.through)} go through instead of ${names(change.out)}.`
+    : 'The same teams go through, but the knockout pairings have changed.';
 }
 
 /** The scoring half of a match, saved or still being typed in. */

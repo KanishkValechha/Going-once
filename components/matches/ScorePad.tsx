@@ -10,6 +10,7 @@ import { useConfirm } from '@/components/ui/confirm';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { attempt } from '@/helpers/errors';
 import {
+  knockoutChangeLine,
   lockReason,
   matchLabel,
   resultLine,
@@ -50,7 +51,13 @@ export function useScorePad(data: BracketView | null | undefined) {
       <Dialog open={open && !!match} onOpenChange={setOpen}>
         {data && match && (
           <DialogContent className="short:gap-3">
-            <ScorePad key={match._id} match={match} data={data} onClose={() => setOpen(false)} />
+            {/* Starts over if a correction swaps the teams, so a score never goes to the wrong ones. */}
+            <ScorePad
+              key={`${match._id}-${match.teamAId}-${match.teamBId}`}
+              match={match}
+              data={data}
+              onClose={() => setOpen(false)}
+            />
           </DialogContent>
         )}
       </Dialog>
@@ -70,21 +77,26 @@ function ScorePad({ match, data, onClose }: { match: Match; data: BracketView; o
   const names = { A: sideName(match, 'A', data.matches), B: sideName(match, 'B', data.matches) };
   const locked = match.status === 'done' ? lockReason(match, data) : null;
 
+  const teams = { a: match.teamAId, b: match.teamBId };
+
   async function save(result: Result, decidedFor?: Side) {
     setBusy(true);
-    const ok = await attempt(
-      () => scoring.record({ matchId: match._id, result, decidedFor }),
-      'Could not save the result. Try again.',
-    );
+    let change: Awaited<ReturnType<typeof scoring.record>> = null;
+    const ok = await attempt(async () => {
+      change = await scoring.record({ matchId: match._id, result, decidedFor, teams });
+    }, 'Could not save the result. Try again.');
     setBusy(false);
     if (!ok) return;
-    toast.success(`Result saved. ${resultLine(names.A, names.B, scoredFrom(result, decidedFor), data.sport)}.`);
+    toast.success(
+      `Result saved. ${resultLine(names.A, names.B, scoredFrom(result, decidedFor), data.sport)}.`,
+      change ? { description: knockoutChangeLine(change, data), duration: 8000 } : undefined,
+    );
     onClose();
   }
 
   async function start(battingFirst?: Side) {
     setBusy(true);
-    await attempt(() => scoring.start({ matchId: match._id, battingFirst }), 'Could not start the match');
+    await attempt(() => scoring.start({ matchId: match._id, battingFirst, teams }), 'Could not start the match');
     setBusy(false);
   }
 
