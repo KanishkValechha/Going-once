@@ -172,14 +172,11 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
       // The server refuses if yet another save lands before this one does.
       const saved = await save({ tournamentId: form.tournamentId, config, replaces: revision });
       setBase(saved);
+      // Keeps what was typed meanwhile. The stored edits can't tell, because storing them may have failed.
+      setDraft((current) => (same(current, draft) ? toDraft(config) : current));
       const later = loadUnsavedEdits(form.tournamentId);
-      if (later && !same(later.draft, draft)) {
-        storeUnsavedEdits(form.tournamentId, { ...later, base: saved });
-      } else {
-        storeUnsavedEdits(form.tournamentId, null);
-        setDraft(toDraft(config));
-        setIsDirty(false);
-      }
+      const typedLater = later && !same(later.draft, draft);
+      storeUnsavedEdits(form.tournamentId, typedLater ? { ...later, base: saved } : null);
     } catch (e) {
       setIsDirty(true);
       setError(errorMessage(e, 'Could not save the form. Check your connection and try again.'));
