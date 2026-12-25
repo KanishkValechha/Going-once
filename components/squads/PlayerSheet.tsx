@@ -61,7 +61,7 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
       price: sold ? String(player.soldPrice ?? 0) : '0',
     },
   };
-  const { form, set, resolve } = useEdits(saved);
+  const { form, set, resolve, send } = useEdits(saved);
   const { captain, deal } = form;
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
@@ -106,24 +106,30 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
     if (!edits) return;
     const { changed } = edits;
     setBusy(true);
-    const ok = await attempt(async () => {
-      // Sent together, so a sale can't come in between and be undone.
-      await Promise.all([
-        update({
-          playerId: player._id,
-          name: changed.name?.trim(),
-          role: changed.role?.trim(),
-          isCaptain: changed.captain?.on,
-          captainMinBid: changed.captain?.on && changed.captain.min ? Number(changed.captain.min) : undefined,
-        }),
-        changed.deal && saveDeal(changed.deal),
-      ]);
-      // Last, because somebody else may save while it uploads.
-      if (photo) {
+    let ok = await send(changed, () =>
+      attempt(
+        () =>
+          // Sent together, so a sale can't come in between and be undone.
+          Promise.all([
+            update({
+              playerId: player._id,
+              name: changed.name?.trim(),
+              role: changed.role?.trim(),
+              isCaptain: changed.captain?.on,
+              captainMinBid: changed.captain?.on && changed.captain.min ? Number(changed.captain.min) : undefined,
+            }),
+            changed.deal && saveDeal(changed.deal),
+          ]),
+        'Could not save the player',
+      ),
+    );
+    // Last, because somebody else may save while it uploads.
+    if (ok && photo) {
+      ok = await attempt(async () => {
         const imageStorageId = (await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>;
         await update({ playerId: player._id, imageStorageId });
-      }
-    }, 'Could not save the player');
+      }, 'Could not save the photo');
+    }
     setBusy(false);
     // Closed early, there may be another sheet open by now.
     if (ok && sheet.isConnected) onClose();

@@ -4,6 +4,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 export type Edits<T> = { [K in keyof T]?: { mine: T[K]; was: T[K] } };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Names are saved without the spaces around them. */
+const trimmed = (value: unknown) => JSON.stringify(value, (_, v: unknown) => (typeof v === 'string' ? v.trim() : v));
 const keysOf = <T extends object>(value: T) => Object.keys(value) as (keyof T)[];
 
 export function addEdits<T extends object>(saved: T, edits: Edits<T>, patch: Partial<T>): Edits<T> {
@@ -51,7 +53,9 @@ export function dropSent<T extends object>(edits: Edits<T>, sent: Partial<T>): E
 
 /** Fields this person changed that somebody else has changed since. */
 export function clashingFields<T extends object>(saved: T, edits: Edits<T>): (keyof T)[] {
-  return keysOf(changedFields(saved, edits)).filter((key) => !same(edits[key]?.was, saved[key]));
+  return keysOf(changedFields(saved, edits)).filter(
+    (key) => !same(edits[key]?.was, saved[key]) && trimmed(edits[key]?.mine) !== trimmed(saved[key]),
+  );
 }
 
 /** How to name a field and its value when asking about a clash. */

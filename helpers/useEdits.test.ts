@@ -42,6 +42,11 @@ describe('two people editing the same thing', () => {
     expect(asks(sold, edits)).not.toBeNull();
   });
 
+  test('a space at the end of a saved name is not a clash', () => {
+    const edits = addEdits(opened, {}, { name: 'Royals XI ' });
+    expect(asks({ ...opened, name: 'Royals XI' }, edits)).toBeNull();
+  });
+
   test('a change made after seeing the new value is not a clash', () => {
     expect(asks(sold, addEdits(sold, {}, { budget: '12000' }))).toBeNull();
   });

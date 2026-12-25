@@ -291,6 +291,7 @@ function CorrectScore({
   };
   const { form: text, set, resolve } = useEdits(saved);
   const next = readInnings(text, cricket);
+  const [busy, setBusy] = useState(false);
 
   async function save() {
     if (!next) return;
@@ -303,32 +304,35 @@ function CorrectScore({
     if (!score) return;
     // Saving clears the balls so far, so don't when there is nothing to correct.
     if (JSON.stringify(score) === JSON.stringify(readInnings(edits.saved, cricket))) return onBack();
+    setBusy(true);
     await onSave(score);
+    setBusy(false);
   }
 
   return (
     <form
-      className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
       }}
     >
-      <p className="heading text-lg">Correct the score for {name}</p>
-      <InningsFields value={text} onChange={set} name={name} />
-      <p className="text-muted-foreground">
-        {parseOvers(text.overs) === null
-          ? 'Write overs like 9.2, for nine overs and two balls.'
-          : `Up to ${cricket.wickets} wickets and ${cricket.overs} overs.`}
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" size="lg" onClick={onBack}>
-          Back
-        </Button>
-        <Button type="submit" size="lg" disabled={!next}>
-          Save score
-        </Button>
-      </div>
+      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
+        <p className="heading text-lg">Correct the score for {name}</p>
+        <InningsFields value={text} onChange={set} name={name} />
+        <p className="text-muted-foreground">
+          {parseOvers(text.overs) === null
+            ? 'Write overs like 9.2, for nine overs and two balls.'
+            : `Up to ${cricket.wickets} wickets and ${cricket.overs} overs.`}
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" size="lg" onClick={onBack}>
+            Back
+          </Button>
+          <Button type="submit" size="lg" disabled={!next}>
+            Save score
+          </Button>
+        </div>
+      </fieldset>
     </form>
   );
 }

@@ -144,7 +144,8 @@ export function DetailsForm() {
             // Rules never go without their sport, or they could end up on somebody else's pick.
             sport: sent.game && (sent.game.sport ?? 'other'),
             rules: sent.game && readDraft(sent.game.rules),
-            winPoints: toNumber(sent.winPoints),
+            // A new sport brings its own points for a win, so say which ones to use.
+            winPoints: toNumber(sent.game ? edits.form.winPoints : sent.winPoints),
             format: sent.format,
             defaultBudget: toNumber(sent.purse),
             rosterSize: toNumber(sent.squad),
