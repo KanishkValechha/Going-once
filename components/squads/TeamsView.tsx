@@ -140,8 +140,6 @@ function AddTeam() {
   );
 }
 
-const isAmount = (text: string) => text.trim() !== '' && Number.isFinite(Number(text)) && Number(text) >= 0;
-
 function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: PlayerWithImage[]; onClose: () => void }) {
   const update = useMutation(api.teams.update);
   const remove = useMutation(api.teams.remove);
@@ -153,7 +151,8 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const budgetValid = isAmount(form.budget);
+  const budgetValue = Number(form.budget);
+  const budgetValid = form.budget.trim() !== '' && Number.isFinite(budgetValue) && budgetValue >= 0;
   const roster = [...squad].sort(
     (a, b) => Number(b.isCaptain) - Number(a.isCaptain) || (b.soldPrice ?? 0) - (a.soldPrice ?? 0),
   );
@@ -161,25 +160,27 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form.name.trim() || !budgetValid) return;
+    const edits = await resolve(confirm, {
+      name: ['Team name', (v) => v],
+      budget: ['Left to spend', (v) => formatAmount(Number(v))],
+    });
+    if (!edits) return;
+    const { changed } = edits;
     setBusy(true);
-    await attempt(async () => {
-      const logoStorageId = photo ? ((await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>) : undefined;
-      // After the upload, which is long enough for somebody else to save.
-      const edits = await resolve(confirm, {
-        name: ['Team name', (v) => v],
-        budget: ['Left to spend', (v) => formatAmount(Number(v))],
-      });
-      if (!edits || !edits.form.name.trim() || !isAmount(edits.form.budget)) return;
-      const { changed } = edits;
+    const ok = await attempt(async () => {
       await update({
         teamId: team._id,
         name: changed.name?.trim(),
-        logoStorageId,
         remainingBudget: changed.budget !== undefined ? Number(changed.budget) : undefined,
       });
-      onClose();
+      // Last, because somebody else may save while it uploads.
+      if (photo) {
+        const logoStorageId = (await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>;
+        await update({ teamId: team._id, logoStorageId });
+      }
     }, 'Could not save the team');
     setBusy(false);
+    if (ok) onClose();
   }
 
   async function removeTeam() {

@@ -74,26 +74,25 @@ export function clashPrompt<T extends object>(saved: T, edits: Edits<T>, words: 
 }
 
 type Prompt = NonNullable<ReturnType<typeof clashPrompt>>;
-type Snapshot<T> = { saved: T; edits: Edits<T>; gone?: boolean };
+type Snapshot<T> = { saved: T; edits: Edits<T> };
 
 /**
  * Asks about clashes, and again if another one turns up while the question is open.
- * Resolves to what to save, or null if the person backs out. A form that closed can
- * still save, but not once there is something to ask.
+ * Resolves to what to save, or null if the person backs out or the form is gone.
  */
 export async function resolveClashes<T extends object>(
-  latest: () => Snapshot<T>,
+  latest: () => Snapshot<T> | null,
   ask: (prompt: Prompt) => Promise<boolean>,
   words: FieldWords<T>,
 ): Promise<{ saved: T; form: T; changed: Partial<T> } | null> {
   let agreed: unknown = null;
   for (;;) {
     const now = latest();
+    if (!now) return null;
     const changed = changedFields(now.saved, now.edits);
     const prompt = clashPrompt(now.saved, now.edits, words);
     // Compared by value, because two teams can share a name.
     const clash = clashingFields(now.saved, now.edits).map((key) => [key, now.saved[key], changed[key]]);
-    if (now.gone && (prompt || agreed)) return null;
     if (!prompt || same(clash, agreed)) return { saved: now.saved, form: { ...now.saved, ...changed }, changed };
     if (!(await ask(prompt))) return null;
     agreed = clash;
@@ -111,11 +110,11 @@ export function useEdits<T extends object>(saved: T) {
   const edits = dropMatching(saved, stored, sending);
   if (edits !== stored) setStored(edits);
 
-  const latest = useRef<Snapshot<T>>({ saved, edits });
+  const latest = useRef<Snapshot<T> | null>(null);
   useLayoutEffect(() => {
     latest.current = { saved, edits };
     return () => {
-      latest.current = { saved, edits, gone: true };
+      latest.current = null;
     };
   });
 

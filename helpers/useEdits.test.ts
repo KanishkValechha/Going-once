@@ -98,15 +98,14 @@ test('values that belong together count as one field', () => {
 
 describe('asking before a save', () => {
   /** Answers yes to every question, changing the live data while each one is open. */
-  async function answer(start: Team, edits: Edits<Team>, whileOpen: (Team | 'gone')[]) {
-    let live: { saved: Team; edits: Edits<Team>; gone?: boolean } = { saved: start, edits };
+  async function answer(start: Team, edits: Edits<Team>, whileOpen: (Team | null)[]) {
+    let live: Team | null = start;
     const questions: string[] = [];
     const result = await resolveClashes(
-      () => live,
+      () => live && { saved: live, edits },
       async ({ body }) => {
         questions.push(body);
-        const next = whileOpen.shift();
-        if (next) live = next === 'gone' ? { ...live, gone: true } : { ...live, saved: next };
+        if (whileOpen.length > 0) live = whileOpen.shift()!;
         return true;
       },
       words,
@@ -154,19 +153,8 @@ describe('asking before a save', () => {
     expect(questions).toBe(2);
   });
 
-  test('a form that closed while uploading saves, unless there is something to ask', async () => {
-    const closed = (saved: Team) =>
-      resolveClashes(
-        () => ({ saved, edits: both, gone: true }),
-        async () => true,
-        words,
-      );
-    expect((await closed(opened))?.changed).toEqual({ name: 'Royals XI', budget: '12000' });
-    expect(await closed(renamed)).toBeNull();
-  });
-
-  test('nothing is saved if the form goes away meanwhile or the answer is no', async () => {
-    expect((await answer(renamed, both, ['gone'])).result).toBeNull();
+  test('nothing is saved if the form is gone or the answer is no', async () => {
+    expect((await answer(renamed, both, [null])).result).toBeNull();
     const no = resolveClashes(
       () => ({ saved: renamed, edits: both }),
       async () => false,
