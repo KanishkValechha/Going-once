@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
-import { Check, Copy, ExternalLink, Pause, Share2 } from 'lucide-react';
+import { Check, ExternalLink, Pause } from 'lucide-react';
 import { toast } from 'sonner';
-import { renderSVG } from 'uqr';
 import { api } from '@/convex/_generated/api';
+import { ShareOptions } from '@/components/share/ShareOptions';
 import { FinishOneFirst } from '@/components/tournaments/FinishOneFirst';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,7 +18,8 @@ import {
 } from '@/components/ui/dialog';
 import { MAX_ON_AIR } from '@/convex/lib/limits';
 import { attempt } from '@/helpers/errors';
-import { buildLiveUrl } from '@/helpers/live';
+import { shareTournament } from '@/helpers/share';
+import { derivePhase } from '@/helpers/tournament';
 import { cn } from '@/lib/utils';
 import { useTournament } from './TournamentContext';
 
@@ -101,7 +102,7 @@ function LiveLinkPanel() {
         </DialogDescription>
       </DialogHeader>
 
-      {viewable && <ShareLink token={tournament.viewerToken} name={tournament.name} />}
+      {viewable && <ShareLiveLink />}
 
       {!onAir && !blocker && places?.full && <FinishOneFirst places={places} />}
       {!onAir && (blocker || !places?.full) && (
@@ -125,53 +126,24 @@ function LiveLinkPanel() {
   );
 }
 
-/** QR code, copy, native share and open, for one live link. */
-export function ShareLink({ token, name }: { token: string; name: string }) {
-  const [copied, setCopied] = useState(false);
-  const url = buildLiveUrl(token);
-  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
-
-  async function copy() {
-    if (!(await attempt(() => navigator.clipboard.writeText(url), 'Could not copy. Long-press the link instead.')))
-      return;
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }
-
-  async function share() {
-    try {
-      await navigator.share({ title: name, text: `Follow ${name} live`, url });
-    } catch {
-      // The person closed the share sheet; nothing to report.
-    }
-  }
-
+/** The live link and every way to send it. Once the last match is in, the message says who won. */
+export function ShareLiveLink() {
+  const { id, tournament, progress } = useTournament();
+  const over = derivePhase(progress) === 'completed';
+  const data = useQuery(api.bracket.view, over ? { tournamentId: id } : 'skip');
+  const share = shareTournament({
+    name: tournament.name,
+    token: tournament.viewerToken,
+    data,
+    closed: tournament.status === 'completed',
+  });
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-      <div
-        role="img"
-        aria-label={`QR code for the ${name} live link`}
-        className="mx-auto size-44 shrink-0 overflow-hidden rounded-lg border border-border bg-white p-1.5 sm:mx-0 [&>svg]:size-full"
-        dangerouslySetInnerHTML={{ __html: renderSVG(url, { border: 1, blackColor: '#0a1b3d' }) }}
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="text-muted-foreground max-sm:text-center">
-          Scan it at the venue, or send the link to your group.
-        </p>
-        {canShare && (
-          <Button onClick={() => void share()}>
-            <Share2 /> Share link
-          </Button>
-        )}
-        <Button variant={canShare ? 'secondary' : 'default'} onClick={() => void copy()}>
-          {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy link'}
-        </Button>
-        <Button variant="secondary" asChild>
-          <a href={url} target="_blank" rel="noreferrer">
-            <ExternalLink /> Open live screen
-          </a>
-        </Button>
-      </div>
-    </div>
+    <ShareOptions share={share}>
+      <Button variant="secondary" asChild>
+        <a href={share.url} target="_blank" rel="noreferrer">
+          <ExternalLink /> Open live screen
+        </a>
+      </Button>
+    </ShareOptions>
   );
 }

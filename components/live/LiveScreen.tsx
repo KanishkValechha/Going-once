@@ -7,13 +7,13 @@ import { api } from '@/convex/_generated/api';
 import { Logo } from '@/components/brand/Logo';
 import { LiveAuction } from '@/components/live/LiveAuction';
 import { LiveSquads } from '@/components/live/LiveSquads';
-import { ShareButton } from '@/components/live/ShareButton';
 import { BracketTree } from '@/components/matches/BracketTree';
 import { ChampionBanner } from '@/components/matches/ChampionBanner';
 import { MatchBand } from '@/components/matches/LiveScore';
 import { MatchList, UpNextStrip } from '@/components/matches/MatchList';
 import { useScorePad } from '@/components/matches/ScorePad';
 import { isWideTable, Standings } from '@/components/matches/StandingsTable';
+import { ShareButton } from '@/components/share/ShareButton';
 import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
 import { SportProvider } from '@/components/sport/SportProvider';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
@@ -21,10 +21,11 @@ import { LiveBadge } from '@/components/ui/badge';
 import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
 import { findChampion, matchTally, playedLine, type BracketView } from '@/helpers/matches';
+import { shareTournament, type Shareable } from '@/helpers/share';
 import { cn } from '@/lib/utils';
 
 /** What everyone with the link sees: the auction, then the matches, then who won. */
-export function LiveScreen({ token }: { token: string }) {
+export function LiveScreen({ token, startOnTable }: { token: string; startOnTable: boolean }) {
   const info = useQuery(api.live.phase, { token });
   const board = useQuery(api.auction.liveBoard, { token });
 
@@ -39,6 +40,7 @@ export function LiveScreen({ token }: { token: string }) {
   }
 
   const name = info.tournamentName ?? 'Tournament';
+  const closed = info.status === 'completed';
   return (
     <SportProvider sport={info.sport}>
       <TeamsProvider teams={board.teams}>
@@ -46,7 +48,7 @@ export function LiveScreen({ token }: { token: string }) {
           {info.phase === 'auction' ? (
             <>
               {/* Clear on a wide screen, where the stage and its lines carry on behind it. */}
-              <LiveHeader name={name} className="lg:bg-transparent">
+              <LiveHeader name={name} share={shareTournament({ name, token, closed })} className="lg:bg-transparent">
                 {/* The player is the headline during an auction, so the tournament steps back. */}
                 <h1 className="flex items-center gap-2.5 px-4 pb-1 text-lg font-semibold sm:px-6 lg:hidden">
                   <LiveBadge onCourt /> {name}
@@ -55,7 +57,13 @@ export function LiveScreen({ token }: { token: string }) {
               <LiveAuction token={token} />
             </>
           ) : (
-            <MatchPhase token={token} name={name} final={info.phase === 'completed'} />
+            <MatchPhase
+              token={token}
+              name={name}
+              final={info.phase === 'completed'}
+              closed={closed}
+              startOnTable={startOnTable}
+            />
           )}
         </div>
       </TeamsProvider>
@@ -66,12 +74,14 @@ export function LiveScreen({ token }: { token: string }) {
 /** Logo, name and share. The name only shows from `lg` up, where there is room on the row. */
 function LiveHeader({
   name,
+  share,
   nameClassName,
   className,
   actions,
   children,
 }: {
   name: string;
+  share: Shareable;
   nameClassName?: string;
   className?: string;
   actions?: ReactNode;
@@ -86,7 +96,7 @@ function LiveHeader({
         </h1>
         <div className="ml-auto flex items-center gap-4">
           {actions}
-          <ShareButton name={name} />
+          <ShareButton share={share} label="Share" variant="on-court" />
         </div>
       </div>
       {children}
@@ -96,13 +106,25 @@ function LiveHeader({
 
 type LiveTab = 'matches' | 'table' | 'squads';
 
-function MatchPhase({ token, name, final }: { token: string; name: string; final: boolean }) {
+function MatchPhase({
+  token,
+  name,
+  final,
+  closed,
+  startOnTable,
+}: {
+  token: string;
+  name: string;
+  final: boolean;
+  closed: boolean;
+  startOnTable: boolean;
+}) {
   const result = useQuery(api.live.bracket, { token });
   const canScore = !!useQuery(api.live.scorerAccess, { token });
   const data = result?.valid && result.bracket ? result : null;
   const { openMatch, pad } = useScorePad(data);
   // Until someone picks a tab, show the scores, then the result once it's over.
-  const [picked, setPicked] = useState<LiveTab | null>(null);
+  const [picked, setPicked] = useState<LiveTab | null>(startOnTable ? 'table' : null);
   const tab = picked ?? (final ? 'table' : 'matches');
 
   if (result === undefined) return <Spinner label="Loading matches" className="flex-1" />;
@@ -123,6 +145,7 @@ function MatchPhase({ token, name, final }: { token: string; name: string; final
     <>
       <LiveHeader
         name={name}
+        share={shareTournament({ name, token, data, closed, view: tab === 'table' ? 'table' : undefined })}
         // A score or a champion fills the band, so the name moves up here.
         nameClassName={live || champion ? undefined : 'lg:hidden'}
         actions={

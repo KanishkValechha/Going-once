@@ -84,6 +84,24 @@ button in reach without scrolling.
 7. **Motion marks a change.** The bid pops, the SOLD stamp lands, the live dot blinks. Nothing else
    moves. A number is never faded out, not even for a frame, and reduced-motion settings turn it all off.
 
+## Sharing
+
+There are three places to share from: the live page, the live link panel in a tournament's header and
+Home, and the Table page. Each one shares what it is about, so don't add a button to a match, a team or a
+card. `shareTournament()` in `helpers/share.ts` picks the news: the champion, the match in play, the
+results of the latest knockout round, the table, or an invitation when nothing has happened yet.
+
+- WhatsApp comes first, because that is where most of our tournaments are organized. Then the link by
+  itself, then the other apps in one row. "More" is the phone's own share sheet, and only shows where
+  there is one.
+- The menu shows the message before it goes. The live link panel only sends an invitation, or the
+  champion once there is one.
+- Instagram takes pictures, not links, so it gets `<SharePoster>`: a 9 by 16 picture with a QR code,
+  which also works as a WhatsApp status.
+- App colours stay on the buttons that open those apps. WhatsApp green carries ink text, because white
+  on it is too faint to read.
+- A closed link isn't offered. While a tournament is off air the Table page only saves an image.
+
 ## Type
 
 | Class      | Font                                   | Use                                                |
@@ -136,6 +154,7 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Player role, with suggestions     | `<RoleInput>`                         |
 | Start, score and finish a match   | `useScorePad()`                       |
 | Nothing here yet                  | `<EmptyState>`                        |
+| Share a tournament                | `<ShareButton>`, `<ShareOptions>`     |
 | Dialog, or bottom sheet on phones | `<Dialog>`                            |
 
 Convex hides the text of a plain `Error` in production. Throw `ConvexError` for any message a person
