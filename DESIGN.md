@@ -205,7 +205,8 @@ Follow it when another form gets that long.
 
 - Every wrong question is marked at once. The mark goes away by itself once the answer is right, and never appears
   before the first try.
-- The message sits right under the control, so nothing moves under a thumb when it goes away. Use `error` on `<Field>`
+- The message sits right under the control, so nothing moves under a thumb when it goes away. Under a long list of tick
+  boxes it sticks to the bottom of the screen. Use `error` on `<Field>`
   and `invalidProps()` on the control, which ties the two together for a screen reader.
 - The page jumps there, near the top of the screen and clear of a phone's keyboard, and focus moves with it. Focus is
   what gets the message read out, so it has no `role="alert"`.

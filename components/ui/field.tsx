@@ -10,9 +10,9 @@ export function invalidProps(id: string, error: React.ReactNode) {
 }
 
 /** What to fix, for the control with this `id`. Has no `role="alert"`, or it would be read twice when the control gets focus. */
-export function FieldError({ id, children }: { id: string; children: React.ReactNode }) {
+export function FieldError({ id, className, children }: { id: string; className?: string; children: React.ReactNode }) {
   return (
-    <p id={`${id}-error`} className="mt-1.5 flex min-w-0 gap-1.5 font-semibold text-destructive">
+    <p id={`${id}-error`} className={cn('mt-1.5 flex min-w-0 gap-1.5 font-semibold text-destructive', className)}>
       <CircleAlert aria-hidden className="mt-0.75 size-4.5 shrink-0" />
       <span className="min-w-0 wrap-break-word">{children}</span>
     </p>

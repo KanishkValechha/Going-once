@@ -249,6 +249,8 @@ export function RegistrationForm({
 
   // Their own lost try may have taken the last spot, so let them send it again and find out.
   const canSend = !closedReason || draft.unconfirmed;
+  // The notice takes over, so an old refusal can't come back if the organizer makes room.
+  if (!canSend && refused) setRefused(null);
   const notice = draft.unconfirmed
     ? !busy &&
       'We couldn’t confirm your registration. Check your connection and send it again. You won’t be registered twice.'
@@ -518,7 +520,12 @@ function CustomQuestion({
             <span className="min-w-0 wrap-break-word">{option}</span>
           </label>
         ))}
-        {error && <FieldError id={id}>{error}</FieldError>}
+        {error && (
+          // Stays at the bottom of the screen while a long list runs on below it.
+          <FieldError id={id} className="sticky bottom-0 bg-background pb-safe">
+            {error}
+          </FieldError>
+        )}
         {field.helpText && <p className="mt-1.5 text-[0.9375rem] text-muted-foreground">{field.helpText}</p>}
       </fieldset>
     );
@@ -544,7 +551,7 @@ function CustomQuestion({
       ) : field.type === 'textarea' ? (
         // Scrolls inside, so a message under a long answer isn't far below the start of it.
         <Textarea
-          className="max-h-60"
+          className="max-h-[30svh]"
           id={id}
           {...invalidProps(id, error)}
           value={value}
