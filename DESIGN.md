@@ -11,6 +11,7 @@ see every piece rendered at `/internal/design-system`. Tokens live in [`app/glob
 | Scorer     | Phone, outdoors, one hand | Add a point without zooming or typing                |
 | Spectator  | Phone, or a projector     | See the bid or the score at a glance, no sign-in     |
 | Organizer  | Phone or laptop           | Know the next step                                   |
+| Player     | Phone, from a chat link   | Sign up and pay without losing what they typed       |
 
 The theme is light on purpose. Dark screens are hard to read in daylight.
 
@@ -131,6 +132,8 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Closing call                      | `<CallTrack>`, `quiet` on the console |
 | Knockout                          | `<BracketTree>`, stacked on phones    |
 | Form row                          | `<Field>`                             |
+| Group of fields with a heading    | `<FormSection>`                       |
+| Public link with its QR code      | `<ShareLink>`                         |
 | Settings with a sensible default  | `<Preset>`                            |
 | Choose a sport and its rules      | `<SportPicker>`, `<RulesFields>`      |
 | Player role, with suggestions     | `<RoleInput>`                         |
@@ -146,4 +149,5 @@ should read.
 - **On air / Off air**: whether the public link works. This is separate from the stage.
 - **Stages**: Setting up, Auction, Matches, Finished.
 - **Places**: Home, Squads, Auction, Matches, Table.
+- **Sign-ups**: people who filled in the registration form. They become players once approved.
 - Use sentence case. Say points, not credits. Say sold and unsold, not won and passed.

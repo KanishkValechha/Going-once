@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { MAX_ON_AIR } from '@/convex/lib/limits';
 import { attempt } from '@/helpers/errors';
-import { buildLiveUrl } from '@/helpers/live';
+import { buildLiveUrl, buildRegisterUrl } from '@/helpers/live';
 import { cn } from '@/lib/utils';
 import { useTournament } from './TournamentContext';
 
@@ -125,10 +125,16 @@ function LiveLinkPanel() {
   );
 }
 
-/** QR code, copy, native share and open, for one live link. */
-export function ShareLink({ token, name }: { token: string; name: string }) {
+const LINKS = {
+  live: { build: buildLiveUrl, invite: (name: string) => `Follow ${name} live`, open: 'Open live screen' },
+  registration: { build: buildRegisterUrl, invite: (name: string) => `Sign up for ${name}`, open: 'Open the form' },
+};
+
+/** QR code, copy, native share and open, for one public link. */
+export function ShareLink({ token, name, kind = 'live' }: { token: string; name: string; kind?: keyof typeof LINKS }) {
   const [copied, setCopied] = useState(false);
-  const url = buildLiveUrl(token);
+  const link = LINKS[kind];
+  const url = link.build(token);
   const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
 
   async function copy() {
@@ -140,7 +146,7 @@ export function ShareLink({ token, name }: { token: string; name: string }) {
 
   async function share() {
     try {
-      await navigator.share({ title: name, text: `Follow ${name} live`, url });
+      await navigator.share({ title: name, text: link.invite(name), url });
     } catch {
       // The person closed the share sheet; nothing to report.
     }
@@ -150,7 +156,7 @@ export function ShareLink({ token, name }: { token: string; name: string }) {
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
       <div
         role="img"
-        aria-label={`QR code for the ${name} live link`}
+        aria-label={`QR code for the ${name} ${kind} link`}
         className="mx-auto size-44 shrink-0 overflow-hidden rounded-lg border border-border bg-white p-1.5 sm:mx-0 [&>svg]:size-full"
         dangerouslySetInnerHTML={{ __html: renderSVG(url, { border: 1, blackColor: '#0a1b3d' }) }}
       />
@@ -168,7 +174,7 @@ export function ShareLink({ token, name }: { token: string; name: string }) {
         </Button>
         <Button variant="secondary" asChild>
           <a href={url} target="_blank" rel="noreferrer">
-            <ExternalLink /> Open live screen
+            <ExternalLink /> {link.open}
           </a>
         </Button>
       </div>

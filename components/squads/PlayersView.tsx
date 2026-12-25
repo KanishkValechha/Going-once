@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useMutation } from 'convex/react';
 import { Plus, Search, Users } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
@@ -42,7 +43,14 @@ export function PlayersView({ players }: { players: PlayerWithImage[] }) {
         <EmptyState
           icon={Users}
           title="No players yet"
-          body="Add them one by one above, or paste a whole list from your sign-up sheet."
+          body="Add them one by one above, paste a whole list, or share a form and let them sign up."
+          action={
+            <Button variant="secondary" asChild>
+              <Link href="?view=signups" replace scroll={false}>
+                Let players sign up
+              </Link>
+            </Button>
+          }
         />
       ) : (
         <>

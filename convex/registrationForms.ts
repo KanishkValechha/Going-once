@@ -88,6 +88,7 @@ export const publicForm = query({
     if (!form || !tournament) return null;
     return {
       tournamentName: tournament.name,
+      sport: tournament.sport,
       isOpen: form.isOpen && tournament.status !== 'completed',
       isFull: form.maxPlayers !== undefined && form.pendingCount + form.approvedCount >= form.maxPlayers,
       closesAt: form.closesAt,
