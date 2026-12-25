@@ -8,20 +8,17 @@ data and [WorkOS AuthKit](https://workos.com/docs/authkit) for sign-in.
 
 ## Set it up
 
-You need Node.js 20.9 or newer.
+You need Node.js 20.19 or newer. If you use Node.js 22, it has to be 22.12 or newer.
 
 ```bash
 npm install
 npx convex dev
 ```
 
-The first time, `npx convex dev` asks you to sign in to Convex, creates your own development backend and
-offers to set up WorkOS for it. It saves the settings the app needs in `.env.local`. Leave it running
-until it says the functions are ready, then stop it.
-
-If you would rather use a WorkOS environment you already have, [`.env.local.example`](.env.local.example)
-lists what the app needs. The backend needs the same `WORKOS_CLIENT_ID` and `WORKOS_API_KEY`, and WorkOS needs
-`http://localhost:3000/callback` as a redirect URI.
+The first time, choose to log in to Convex and use a cloud deployment, because Convex doesn't set up sign-in for
+a local one. It then creates your own development backend and sets up WorkOS for it. The settings the app needs go
+into `.env.local`, and [`.env.local.example`](.env.local.example) shows what they are. When it says the functions
+are ready, stop it.
 
 ### Make the first admin
 
