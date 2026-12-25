@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { useAction, useConvexAuth } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
@@ -24,15 +25,17 @@ export function UserSync() {
   const { isAuthenticated } = useConvexAuth();
   const syncUser = useSyncUser();
   const synced = useRef(false);
+  // The form there doesn't need it, and `ConnectionNotice` takes any action on its way for the registration.
+  const isRegistering = usePathname() === '/register';
 
   useEffect(() => {
-    if (isAuthenticated && !synced.current) {
+    if (isAuthenticated && !isRegistering && !synced.current) {
       synced.current = true;
       void syncUser().catch(() => {
         synced.current = false;
       });
     }
-  }, [isAuthenticated, syncUser]);
+  }, [isAuthenticated, isRegistering, syncUser]);
 
   return null;
 }

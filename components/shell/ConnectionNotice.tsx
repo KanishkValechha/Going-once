@@ -6,6 +6,9 @@ import { useConvex, useConvexConnectionState } from 'convex/react';
 import { Wifi, WifiOff } from 'lucide-react';
 import { createConnectionWatch, isUp, type Trouble } from '@/helpers/connection';
 
+/** The pages with live data. The landing page and a wrong link have none, so opening them needs no connection. */
+const LIVE = /^\/(admin|internal|live|register)(\/|$)/;
+
 const TITLE: Record<Trouble, string> = {
   unreached: 'Can’t connect.',
   lost: 'Connection lost.',
@@ -55,8 +58,8 @@ function markEnd(notice: HTMLElement | null) {
  * above any dialog, so it never covers a bid or a score button. Mounted once, in `ConvexClientProvider`.
  */
 export function ConnectionNotice() {
-  // Nothing on the landing page is live, so opening it needs no connection. Coming back to it, changes can be waiting.
-  const isLive = usePathname() !== '/';
+  const isLive = LIVE.test(usePathname());
+  // Going back from a live page to the landing page, changes can still be waiting.
   const [hasBeenLive, setHasBeenLive] = useState(isLive);
   if (isLive && !hasBeenLive) setHasBeenLive(true);
   // Asking Convex about its connection opens one. The server would open one for every page it sends and never close it.
@@ -116,7 +119,7 @@ function Notice() {
     return () => window.removeEventListener('beforeunload', ask);
   }, [convex]);
 
-  if (!trouble || path === '/') return null;
+  if (!trouble || !LIVE.test(path)) return null;
   const isWaiting = path === '/register' ? inflightActions > 0 : inflightMutations > 0;
   const Icon = trouble === 'slow' ? Wifi : WifiOff;
   return (

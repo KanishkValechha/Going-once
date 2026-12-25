@@ -135,7 +135,7 @@ in step across the stops, and only show what the app can do.
 ## Lost connection
 
 `<ConnectionNotice>` is mounted once, around the whole app, and tells everyone when nothing is getting through. Only the
-landing page goes without, since nothing on it is live. Don't add another one to a screen.
+landing page and the page for a wrong link go without, since nothing on them is live. Don't add another one to a screen.
 
 - It waits four seconds, because most drops are over by then, and ten for a first connection that is only slow. It
   doesn't count time spent on another tab or app.
