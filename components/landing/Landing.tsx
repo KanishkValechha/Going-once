@@ -19,7 +19,7 @@ import {
   restingU,
   type Game,
   type Spot,
-} from '@/components/landing/scene';
+} from '@/components/landing/story';
 import { TEAMS, clamp, ease, lerp, money, span, siteCode, useMedia, useReducedMotion } from '@/components/landing/kit';
 import { Share } from '@/components/landing/Share';
 import { HeaderWayIn, WayIn } from '@/components/landing/WayIn';
@@ -219,7 +219,7 @@ export function Landing() {
   const [midway, setMidway] = useState(false);
   /** The footer slides over the chapters first, then over the top bar. What is covered can't take focus. */
   const [covered, setCovered] = useState(0);
-  /** No WebGL: a plain page, with nothing to scroll through. */
+  /** No WebGL, or something didn't load: a plain page, with nothing to scroll through. */
   const [broken, setBroken] = useState(false);
   const cramped = useMedia(CRAMPED);
   const flat = broken || cramped;
@@ -255,15 +255,9 @@ export function Landing() {
         ...[500, 800, 900].map((weight) => document.fonts.load(`${weight} 40px ${body}`)),
       ]);
       if (stopped) return;
-      let court: Scene;
-      try {
-        court = createScene(target, { display: family, body }, siteCode());
-        court.setSport(painted.current);
-        target.dataset.ready = '';
-      } catch {
-        setBroken(true);
-        return;
-      }
+      const court = createScene(target, { display: family, body }, siteCode());
+      court.setSport(painted.current);
+      target.dataset.ready = '';
       scene.current = court;
       // On a tall screen the court gets whatever is left between the logo and the words.
       let tops: number[] = [];
@@ -325,7 +319,8 @@ export function Landing() {
         if (trail.current) {
           const { by, from: began, seconds } = trail.current;
           const caught = ease((time - began) / 1000 / seconds);
-          if (caught < 1) goal -= by * (1 - caught);
+          // Scrolled to either end in the meantime, there is no court left to catch up on.
+          if (caught < 1) goal = clamp(goal - by * (1 - caught), 0, sections.length * 2 - 1);
           else trail.current = null;
         }
         place = reduced || Math.abs(goal - place) > 2.5 ? goal : place + (goal - place) * (1 - Math.exp(-dt * 9));
@@ -436,9 +431,12 @@ export function Landing() {
         setCovered(end < ceiling ? 2 : end < middleOf(chapters.current!) ? 1 : 0);
         setMidway(heroGone && end > window.innerHeight * 0.7);
       };
+      // From here on the words are pinned over each other, and the first frame hides all but one.
+      node!.dataset.live = '';
       frame = requestAnimationFrame(draw);
       clean = () => {
         cancelAnimationFrame(frame);
+        delete node!.dataset.live;
         words.forEach((el) => {
           el.style.removeProperty('opacity');
           ['data-gone', 'data-faint', 'data-covered'].forEach((name) => el.removeAttribute(name));
@@ -448,7 +446,10 @@ export function Landing() {
         court.dispose();
       };
     }
-    void start(surface);
+    // A font or the scene that won't load is no different from having no WebGL.
+    start(surface).catch(() => {
+      if (!stopped) setBroken(true);
+    });
     return () => {
       stopped = true;
       clean();

@@ -119,6 +119,14 @@ html:has(.page) {
 .link .now {
   text-wrap: balance;
 }
+/* Until the court has loaded nothing fades, so the words scroll past one after the other. */
+.page:not([data-live]) .track {
+  inset-block: 0;
+  margin-bottom: 0;
+}
+.page:not([data-live]) .track::after {
+  display: none;
+}
 .auction {
   height: 175vh;
 }
@@ -1570,7 +1578,8 @@ html:has(.page) {
   .actions .button {
     padding: 0 16px;
   }
-  .note {
+  /* Not for someone waiting to be added, who gets a whole sentence. */
+  .note:where(:has([data-short])) {
     white-space: nowrap;
   }
   .note [data-long] {
