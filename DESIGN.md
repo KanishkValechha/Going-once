@@ -103,16 +103,21 @@ in step across the stops, and only show what the app can do.
 `<ConnectionNotice>` is mounted once, around the whole app, and tells everyone when nothing is getting through. Don't add
 another one to a screen.
 
-- It waits four seconds, because most drops are over by then. It doesn't count time spent on another tab or app.
+- It waits four seconds, because most drops are over by then, and ten for a first connection that is only slow. It
+  doesn't count time spent on another tab or app.
+- When the wifi stays up but its internet goes, the browser can't tell, and Convex only notices after a minute without
+  an answer. Until then a page with a change waiting says "Slow connection", and one without says nothing.
 - It sits over the page header, above dialogs, and never over a bid or a score button. Toasts move below it. Anything else
   that sticks to the top uses `var(--below-notice, …)`.
 - It replaces the words of anything that is loading, so the two never disagree: `cut-off:invisible` hides them.
 - It says what the drop means for whoever is looking. Nobody can tell whether a change arrived, so it says "not confirmed
   yet", never "saved" or "not saved".
 - Convex keeps changes made without a connection and sends them in order, once each, when it is back. Scoring relies on
-  that, and leaving the page asks first, except on iPhones, where browsers don't allow it. The console must not: a bid or
-  a sale that lands minutes late can hit the wrong player. So `useBusy()` refuses the tap and says so. A tap already on its
-  way when the connection goes can still land late, and nothing else is sent until it has been answered.
+  that, so a tap that decides where the next point goes, such as ending a set, must show at once. Leaving the page asks
+  first, except on iPhones, where browsers don't allow it.
+- The console must not work that way: a bid or a sale that lands minutes late can hit the wrong player. So `useBusy()`
+  refuses the tap and says so. A tap already on its way when the connection goes can still land late, and nothing else is
+  sent until it has been answered.
 
 ## Rules
 

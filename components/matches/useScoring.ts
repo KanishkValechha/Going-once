@@ -10,6 +10,8 @@ import {
   clampScore,
   inningsOf,
   isInningsOver,
+  otherSide,
+  setsWon,
   undoBall,
   withInnings,
   type Innings,
@@ -43,7 +45,34 @@ function changeBatting(m: Match, change: (inn: Innings) => Innings | null): Part
   return next ? { cricket: withInnings(m.cricket, side, next) } : {};
 }
 
-/** Every scoring mutation. Taps show straight away and settle when the server answers. */
+/** Mirrors `endSet` on the server. */
+function endSet(m: Match, setNumber: number): Partial<Match> {
+  const last = m.sets?.at(-1);
+  if (!m.sets || !last || m.sets.length !== setNumber || last.a === last.b) return {};
+  const won = setsWon(m.sets);
+  return { sets: [...m.sets, { a: 0, b: 0 }], scoreA: won.a, scoreB: won.b };
+}
+
+/** Mirrors `reopenSet` on the server. */
+function reopenSet(m: Match): Partial<Match> {
+  const last = m.sets?.at(-1);
+  if (!m.sets || !last || m.sets.length < 2 || last.a > 0 || last.b > 0) return {};
+  const won = setsWon(m.sets.slice(0, -2));
+  return { sets: m.sets.slice(0, -1), scoreA: won.a, scoreB: won.b };
+}
+
+/** Mirrors `changeInnings` on the server. */
+function changeInnings(m: Match, innings: 1 | 2): Partial<Match> {
+  if (!m.cricket) return {};
+  const chase = inningsOf(m.cricket, otherSide(m.cricket.first));
+  if (innings === 1 && (chase.balls > 0 || chase.runs > 0)) return {};
+  return { cricket: { ...m.cricket, innings } };
+}
+
+/**
+ * Every scoring mutation. Taps show straight away and settle when the server answers. That goes for ending a set or an
+ * innings too: without a connection the next points would otherwise show in the wrong one.
+ */
 export function useScoring() {
   return {
     start: useMutation(api.bracket.startMatch),
@@ -55,8 +84,12 @@ export function useScoring() {
     set: useMutation(api.bracket.setLiveScore).withOptimisticUpdate((store, { matchId, side, score }) =>
       patchMatch(store, matchId, (m) => changeScore(m, side, () => score)),
     ),
-    endSet: useMutation(api.bracket.endSet),
-    reopenSet: useMutation(api.bracket.reopenSet),
+    endSet: useMutation(api.bracket.endSet).withOptimisticUpdate((store, { matchId, setNumber }) =>
+      patchMatch(store, matchId, (m) => endSet(m, setNumber)),
+    ),
+    reopenSet: useMutation(api.bracket.reopenSet).withOptimisticUpdate((store, { matchId }) =>
+      patchMatch(store, matchId, reopenSet),
+    ),
     ball: useMutation(api.bracket.bowlBall).withOptimisticUpdate((store, { matchId, code }) =>
       patchMatch(store, matchId, (m) =>
         m.cricket && isInningsOver(m.cricket) ? {} : changeBatting(m, (inn) => addBall(inn, code)),
@@ -66,7 +99,9 @@ export function useScoring() {
       patchMatch(store, matchId, (m) => changeBatting(m, undoBall)),
     ),
     correct: useMutation(api.bracket.correctInnings),
-    changeInnings: useMutation(api.bracket.changeInnings),
+    changeInnings: useMutation(api.bracket.changeInnings).withOptimisticUpdate((store, { matchId, innings }) =>
+      patchMatch(store, matchId, (m) => changeInnings(m, innings)),
+    ),
   };
 }
 

@@ -41,6 +41,8 @@ const onVisibility = (notify: () => void) => {
  * above any dialog, so it never covers a bid or a score button. Mounted once, in `ConvexClientProvider`.
  */
 export function ConnectionNotice() {
+  // Nothing on the landing page is live.
+  const isLive = usePathname() !== '/';
   // Asking Convex about its connection opens one. The server would open one for every page it sends and never close it.
   const isBrowser = useSyncExternalStore(
     () => () => {},
@@ -54,7 +56,7 @@ export function ConnectionNotice() {
       aria-live="polite"
       className="pointer-events-none fixed inset-x-2 top-[calc(env(safe-area-inset-top)+0.375rem)] z-60 flex justify-center"
     >
-      {isBrowser && <Notice />}
+      {isBrowser && isLive && <Notice />}
     </div>
   );
 }
@@ -98,8 +100,7 @@ function Notice() {
     return () => window.removeEventListener('beforeunload', ask);
   }, [convex]);
 
-  // Nothing on the landing page is live.
-  if (!trouble || path === '/') return null;
+  if (!trouble) return null;
   const isWaiting = path === '/register' ? inflightActions > 0 : inflightMutations > 0;
   const Icon = trouble === 'slow' ? Wifi : WifiOff;
   return (
