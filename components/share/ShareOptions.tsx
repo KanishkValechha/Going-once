@@ -35,7 +35,7 @@ export function ShareOptions({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <QrCode
           url={share.url}
-          label={`QR code for the ${share.title} live link`}
+          label={`QR code for ${share.title}`}
           className={cn('mx-auto size-44 sm:mx-0 short:size-36 tv:size-72', qr === 'wide' && 'max-sm:hidden')}
         />
         <div className="flex min-w-0 flex-1 flex-col gap-2">

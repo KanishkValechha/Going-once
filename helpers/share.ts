@@ -1,4 +1,5 @@
-import { buildLiveUrl } from '@/helpers/live';
+import { formatDateTimeZone, formatRupees } from '@/helpers/format';
+import { buildLiveUrl, buildRegisterUrl } from '@/helpers/live';
 import {
   findChampion,
   groupByRound,
@@ -102,6 +103,32 @@ export function shareTournament({
         invite: over ? share.invite : 'Follow live, no sign-in:',
       };
   }
+}
+
+/** An invitation to fill in the registration form, with what people ask first: the fee and the deadline. */
+export function shareRegistration({
+  name,
+  token,
+  feeAmount,
+  closesAt,
+}: {
+  name: string;
+  token: string;
+  feeAmount?: number;
+  closesAt?: number;
+}): Shareable {
+  return {
+    action: 'Share the form',
+    title: name,
+    headline: 'Sign up to play.',
+    lines: [
+      feeAmount !== undefined ? `Entry fee: ${formatRupees(feeAmount)}` : 'Free entry',
+      ...(closesAt !== undefined ? [`Closes: ${formatDateTimeZone(closesAt)}`] : []),
+    ],
+    invite: 'Register here, no sign-in:',
+    url: buildRegisterUrl(token),
+    story: { kind: 'link' },
+  };
 }
 
 function storyOf(data: BracketView, view: 'table' | undefined, closed: boolean): Story {

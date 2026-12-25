@@ -62,6 +62,9 @@ export function SharePoster({ share }: { share: Shareable }) {
           {story.kind === 'live' ? <LiveBadge onCourt className="px-3 py-1 text-xl" /> : share.headline}
         </p>
       )}
+      {invited && share.lines.length > 0 && (
+        <p className="mt-3 text-2xl leading-snug whitespace-pre-line text-white/90">{share.lines.join('\n')}</p>
+      )}
       <div className="flex min-h-0 flex-1 flex-col justify-center">
         {story.kind === 'champion' && <Winner {...story.champion} />}
         {story.kind === 'table' && <Table groups={story.groups} />}

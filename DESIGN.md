@@ -11,6 +11,7 @@ see every piece rendered at `/internal/design-system`. Tokens live in [`app/glob
 | Scorer     | Phone, outdoors, one hand | Add a point without zooming or typing                |
 | Spectator  | Phone, or a projector     | See the bid or the score at a glance, no sign-in     |
 | Organizer  | Phone or laptop           | Know the next step                                   |
+| Player     | Phone, from a chat link   | Sign up and pay without losing what they typed       |
 
 The theme is light on purpose. Dark screens are hard to read in daylight.
 
@@ -86,10 +87,11 @@ button in reach without scrolling.
 
 ## Sharing
 
-There are three places to share from: the live page, the live link panel in a tournament's header and
-Home, and the Table page. Each one shares what it is about, so don't add a button to a match, a team or a
+There are four places to share from: the live page, the live link panel in a tournament's header and
+Home, the Table page, and the registration form under Sign-ups. Each one shares what it is about, so don't add a button to a match, a team or a
 card. `shareTournament()` in `helpers/share.ts` picks the news: the champion, the match in play, the
 results of the latest knockout round, the table, or an invitation when nothing has happened yet.
+`shareRegistration()` invites players to sign up, with the entry fee and the closing time.
 
 - WhatsApp comes first, because that is where most of our tournaments are organized. Then the link by
   itself, then the other apps in one row. "More" is the phone's own share sheet, and only shows where
@@ -149,6 +151,7 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Closing call                      | `<CallTrack>`, `quiet` on the console |
 | Knockout                          | `<BracketTree>`, stacked on phones    |
 | Form row                          | `<Field>`                             |
+| Group of fields with a heading    | `<FormSection>`                       |
 | Settings with a sensible default  | `<Preset>`                            |
 | Choose a sport and its rules      | `<SportPicker>`, `<RulesFields>`      |
 | Player role, with suggestions     | `<RoleInput>`                         |
@@ -165,4 +168,5 @@ should read.
 - **On air / Off air**: whether the public link works. This is separate from the stage.
 - **Stages**: Setting up, Auction, Matches, Finished.
 - **Places**: Home, Squads, Auction, Matches, Table.
+- **Sign-ups**: people who filled in the registration form. They become players once approved.
 - Use sentence case. Say points, not credits. Say sold and unsold, not won and passed.

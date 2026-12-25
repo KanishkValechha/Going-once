@@ -109,12 +109,14 @@ air, creating another or putting another on air asks you to finish one first. Th
 
 - `/admin`: your tournaments
 - `/admin/[tournamentId]`: tournament home, with the next step
-- `/admin/[tournamentId]/squads`: teams, players and captains
+- `/admin/[tournamentId]/squads`: teams, players, sign-ups and captains
 - `/admin/[tournamentId]/auction`: the auctioneer's console
 - `/admin/[tournamentId]/matches`: draw matches and keep the score
 - `/admin/[tournamentId]/table`: standings and downloads
 - `/admin/[tournamentId]/settings`: sport, rules, format, budgets, scorers and the live link
 - `/live?token=…`: the public live screen. `&view=table` opens it on the table
+- `/register?token=…`: the public registration form. Sign-ups join the player pool once an organizer
+  approves them, under Squads
 - `/internal`: people and roles, admins only
 - `/internal/design-system`: every design system component, admins only
 

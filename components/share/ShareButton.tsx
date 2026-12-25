@@ -38,7 +38,7 @@ export function ShareButton({
           <DialogTitle>{share.action}</DialogTitle>
           <DialogDescription className="sr-only">The message, then the ways to send it.</DialogDescription>
         </DialogHeader>
-        <Message share={share} />
+        <ShareMessage share={share} />
         <ShareOptions share={share} qr="wide" />
       </DialogContent>
     </Dialog>
@@ -46,7 +46,7 @@ export function ShareButton({
 }
 
 /** What the other person gets, so nobody has to send it to find out. The link is cut short, because its code is long and means nothing. */
-function Message({ share }: { share: Shareable }) {
+export function ShareMessage({ share }: { share: Shareable }) {
   return (
     <div
       // It scrolls when the table is long, so the keyboard has to reach it.

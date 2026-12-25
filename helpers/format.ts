@@ -42,3 +42,29 @@ export function initials(name: string): string {
       .toUpperCase() || '?'
   );
 }
+
+/** A date and time in the reader's own time zone, e.g. "9 Jan 2027, 6:00 pm". */
+export function formatDateTime(ms: number): string {
+  return new Date(ms).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/** The same with the time zone named, for text that gets sent to other people, e.g. "9 Jan 2027, 6:00 pm IST". */
+export function formatDateTimeZone(ms: number): string {
+  return new Date(ms).toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  });
+}
+
+/** Format real money, as opposed to auction points, e.g. "₹1,500". */
+export function formatRupees(n: number): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+  }).format(n);
+}
