@@ -69,11 +69,6 @@
   --live-tint: #fde7e5;
 }
 
-/* The connection notice sits at the top. Anything else that sticks there moves below it. */
-:root:has([data-connection-notice]) {
-  --below-notice: calc(4.25rem + env(safe-area-inset-top));
-}
-
 @theme inline {
   --color-court: var(--court);
   --color-court-deep: var(--court-deep);

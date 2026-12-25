@@ -1,7 +1,16 @@
 import { cn } from '@/lib/utils';
 
 /** A ball bouncing on a line. */
-function Spinner({ className, label = 'Loading' }: { className?: string; label?: string }) {
+function Spinner({
+  className,
+  label = 'Loading',
+  offline = false,
+}: {
+  className?: string;
+  label?: string;
+  /** For work that needs no connection. */
+  offline?: boolean;
+}) {
   return (
     <div
       role="status"
@@ -11,7 +20,7 @@ function Spinner({ className, label = 'Loading' }: { className?: string; label?:
         <span className="size-3 animate-bounce rounded-full bg-court" />
       </span>
       {/* The connection notice says why nothing is loading. */}
-      <span className="cut-off:invisible">{label}</span>
+      <span className={cn(!offline && 'cut-off:invisible')}>{label}</span>
     </div>
   );
 }

@@ -36,13 +36,29 @@ const onVisibility = (notify: () => void) => {
   return () => document.removeEventListener('visibilitychange', notify);
 };
 
+/** Marks where the notice ends, however many lines it takes, so toasts and anything else at the top start below it. */
+function markEnd(notice: HTMLElement | null) {
+  if (!notice) return;
+  const { style } = document.documentElement;
+  const size = new ResizeObserver(() =>
+    style.setProperty('--below-notice', `${notice.getBoundingClientRect().bottom + 8}px`),
+  );
+  size.observe(notice);
+  return () => {
+    size.disconnect();
+    style.removeProperty('--below-notice');
+  };
+}
+
 /**
  * Tells everyone when the connection has really gone, on every screen with live data. It sits over the page header,
  * above any dialog, so it never covers a bid or a score button. Mounted once, in `ConvexClientProvider`.
  */
 export function ConnectionNotice() {
-  // Nothing on the landing page is live.
+  // Nothing on the landing page is live, so opening it needs no connection. Coming back to it, changes can be waiting.
   const isLive = usePathname() !== '/';
+  const [hasBeenLive, setHasBeenLive] = useState(isLive);
+  if (isLive && !hasBeenLive) setHasBeenLive(true);
   // Asking Convex about its connection opens one. The server would open one for every page it sends and never close it.
   const isBrowser = useSyncExternalStore(
     () => () => {},
@@ -56,7 +72,7 @@ export function ConnectionNotice() {
       aria-live="polite"
       className="pointer-events-none fixed inset-x-2 top-[calc(env(safe-area-inset-top)+0.375rem)] z-60 flex justify-center"
     >
-      {isBrowser && isLive && <Notice />}
+      {isBrowser && hasBeenLive && <Notice />}
     </div>
   );
 }
@@ -100,11 +116,12 @@ function Notice() {
     return () => window.removeEventListener('beforeunload', ask);
   }, [convex]);
 
-  if (!trouble) return null;
+  if (!trouble || path === '/') return null;
   const isWaiting = path === '/register' ? inflightActions > 0 : inflightMutations > 0;
   const Icon = trouble === 'slow' ? Wifi : WifiOff;
   return (
     <p
+      ref={markEnd}
       data-connection-notice
       className="pointer-events-auto flex items-center gap-2.5 rounded-lg bg-warning-tint px-3 py-2 text-[0.9375rem] leading-tight text-warning shadow-float tv:px-5 tv:py-3 tv:text-2xl"
     >

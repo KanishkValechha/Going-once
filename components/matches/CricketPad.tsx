@@ -25,6 +25,8 @@ import type { Scoring } from './useScoring';
 
 const RUNS = [0, 1, 2, 3, 4, 6];
 
+const wait = (ms: number) => new Promise<true>((done) => setTimeout(() => done(true), ms));
+
 /** Ball by ball for the side batting. One tap per delivery. */
 export function CricketPad({
   match,
@@ -81,8 +83,11 @@ export function CricketPad({
         name={names[side]}
         onBack={() => setCorrecting(false)}
         onSave={async (next) => {
-          setCorrecting(false);
-          await attempt(() => scoring.correct({ matchId, ...next }), 'Could not correct the score');
+          const saving = attempt(() => scoring.correct({ matchId, ...next }), 'Could not correct the score');
+          // A quick second tap on Save must not land on the pad and count as a wicket.
+          await wait(500);
+          // A refused score stays here to try again. Scoring goes on without an answer when the connection is gone.
+          if (await Promise.race([saving, wait(1000)])) setCorrecting(false);
         }}
       />
     );
