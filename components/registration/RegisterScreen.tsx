@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAction, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { api } from '@/convex/_generated/api';
 import { Logo } from '@/components/brand/Logo';
 import { RegistrationForm } from '@/components/registration/RegistrationForm';
@@ -9,19 +10,33 @@ import { Band, PageBody } from '@/components/shell/Band';
 import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
 import { SportProvider } from '@/components/sport/SportProvider';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { nameFit } from '@/helpers/fit';
 import { formatRupees } from '@/helpers/format';
 import { useNow } from '@/helpers/useNow';
 
-/** The public registration page: loads the form behind the link's token and sends it in. */
-export function RegisterScreen({ token }: { token: string }) {
+type PublicForm = NonNullable<FunctionReturnType<typeof api.registrationForms.publicForm>>;
+
+/**
+ * The public registration page: loads the form behind the link's token and
+ * sends it in. `initialForm` is the server's copy, used to show what this page
+ * is while a slow phone connects. The form itself waits for live settings.
+ */
+export function RegisterScreen({ token, initialForm }: { token: string; initialForm: PublicForm | null }) {
   const form = useQuery(api.registrationForms.publicForm, { token });
   const submit = useAction(api.registrations.submit);
   const now = useNow();
   const [registeredName, setRegisteredName] = useState<string | null>(null);
   const [hasStarted, setHasStarted] = useState(false);
 
-  if (form === undefined) return <FullScreenSpinner label="Opening the form" />;
+  if (form === undefined) {
+    if (!initialForm?.isOpen || initialForm.isFull) return <FullScreenSpinner label="Opening the form" />;
+    return (
+      <Page form={initialForm}>
+        <Spinner label="Opening the form" />
+      </Page>
+    );
+  }
   if (registeredName !== null) {
     return (
       <GateScreen
@@ -60,12 +75,33 @@ export function RegisterScreen({ token }: { token: string }) {
     );
   }
 
-  const facts = [
-    form.feeAmount !== undefined ? `Entry fee ${formatRupees(form.feeAmount)}.` : 'Free entry.',
-    form.closesAt !== undefined &&
-      `Closes ${new Date(form.closesAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`,
-  ];
+  return (
+    <Page
+      form={form}
+      closes={
+        form.closesAt !== undefined &&
+        `Closes ${new Date(form.closesAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`
+      }
+    >
+      <RegistrationForm
+        form={form}
+        draftKey={`registration-draft:${token}`}
+        closedReason={closedReason}
+        onStart={() => setHasStarted(true)}
+        onSubmit={async (entry) => {
+          await submit({ token, ...entry });
+          setRegisteredName(entry.name.trim());
+          setHasStarted(false);
+          window.scrollTo(0, 0);
+        }}
+      />
+    </Page>
+  );
+}
 
+/** The top of the page. `closes` is only known in the browser, since it depends on the player's time zone. */
+function Page({ form, closes, children }: { form: PublicForm; closes?: string | false; children: ReactNode }) {
+  const fee = form.feeAmount !== undefined ? `Entry fee ${formatRupees(form.feeAmount)}.` : 'Free entry.';
   return (
     <SportProvider sport={form.sport}>
       <header className="page-header relative z-10 pt-[env(safe-area-inset-top)]">
@@ -83,23 +119,12 @@ export function RegisterScreen({ token }: { token: string }) {
             {form.tournamentName}
           </h1>
         </div>
-        <p className="mt-3 text-lg text-white/90">{facts.filter(Boolean).join(' ')}</p>
+        <p className="mt-3 text-lg text-white/90">
+          {fee} {closes}
+        </p>
       </Band>
       <main>
-        <PageBody className="pb-12">
-          <RegistrationForm
-            form={form}
-            draftKey={`registration-draft:${token}`}
-            closedReason={closedReason}
-            onStart={() => setHasStarted(true)}
-            onSubmit={async (entry) => {
-              await submit({ token, ...entry });
-              setRegisteredName(entry.name.trim());
-              setHasStarted(false);
-              window.scrollTo(0, 0);
-            }}
-          />
-        </PageBody>
+        <PageBody className="pb-12">{children}</PageBody>
       </main>
     </SportProvider>
   );

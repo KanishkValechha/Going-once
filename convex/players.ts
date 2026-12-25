@@ -12,7 +12,7 @@ export const listByTournament = query({
     const players = await ctx.db
       .query('players')
       .withIndex('by_tournament_and_sortOrder', (q) => q.eq('tournamentId', args.tournamentId))
-      .take(500);
+      .take(1000);
     return await Promise.all(
       players.map(async (p) => ({
         ...p,

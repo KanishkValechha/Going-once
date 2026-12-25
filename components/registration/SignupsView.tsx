@@ -19,7 +19,7 @@ import {
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Doc } from '@/convex/_generated/dataModel';
-import { FormEditor } from '@/components/registration/FormEditor';
+import { FormEditor, hasUnsavedEdits } from '@/components/registration/FormEditor';
 import { ShareLink } from '@/components/shell/LiveLink';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { AvatarImage } from '@/components/ui/avatar-image';
@@ -124,6 +124,12 @@ function FormStatus({ form, editing, onEdit }: { form: Form; editing: boolean; o
           : null;
 
   async function toggle() {
+    // Opening uses the saved settings, so a fee that isn't saved yet would let players in for free.
+    if (!form.isOpen && hasUnsavedEdits(form._id)) {
+      onEdit(true);
+      toast.error('Save the form first. It has changes players won’t see yet.');
+      return;
+    }
     setBusy(true);
     await attempt(
       () => setOpen({ tournamentId: id, isOpen: !form.isOpen }),
@@ -294,6 +300,7 @@ function SignupCard({ registration: r }: { registration: Registration }) {
           {r.screenshotUrl && (
             <a href={r.screenshotUrl} target="_blank" rel="noreferrer" className="shrink-0 rounded-lg">
               <img
+                loading="lazy"
                 src={r.screenshotUrl}
                 alt={`Payment screenshot from ${r.name}`}
                 className="h-20 w-14 rounded-lg border border-input object-cover"

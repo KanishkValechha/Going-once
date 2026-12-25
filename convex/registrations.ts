@@ -5,7 +5,7 @@ import { internal } from './_generated/api';
 import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { insertPlayer } from './lib/players';
-import { answerInputValidator, cleanSubmission, fail, LIMITS } from './lib/registration';
+import { answerInputValidator, cleanSubmission, fail, imagesAsked, LIMITS } from './lib/registration';
 import { moveCount } from './lib/registrationStore';
 
 // The form is public, so cap how fast and how far a script could fill it.
@@ -14,6 +14,7 @@ const MAX_PENDING = 1000;
 
 const submissionFields = {
   token: v.string(),
+  submissionId: v.string(),
   name: v.string(),
   phone: v.string(),
   role: v.optional(v.string()),
@@ -29,11 +30,12 @@ async function requireUnusedUtr(
   tournamentId: Id<'tournaments'>,
   utr: string,
   message: string,
+  self?: Id<'registrations'>,
 ) {
   for await (const other of ctx.db
     .query('registrations')
     .withIndex('by_tournament_and_utr', (q) => q.eq('tournamentId', tournamentId).eq('utr', utr))) {
-    if (other.status !== 'rejected') fail(message);
+    if (other._id !== self && other.status !== 'rejected') fail(message);
   }
 }
 
@@ -43,16 +45,22 @@ async function requireNewPerson(
   tournamentId: Id<'tournaments'>,
   person: { name: string; phone: string },
   message: string,
+  self?: Id<'registrations'>,
 ) {
   // Phone alone isn't enough: a parent may register two children from one number.
   for await (const other of ctx.db
     .query('registrations')
     .withIndex('by_tournament_and_phone', (q) => q.eq('tournamentId', tournamentId).eq('phone', person.phone))) {
-    if (other.status !== 'rejected' && other.name.toLowerCase() === person.name.toLowerCase()) fail(message);
+    if (other._id === self || other.status === 'rejected') continue;
+    if (other.name.toLowerCase() === person.name.toLowerCase()) fail(message);
   }
 }
 
-/** Every rule a public submission must pass. Returns the form and the cleaned values to store. */
+/**
+ * Every rule a public submission must pass. Returns the form, the cleaned values
+ * to store, and the sign-up this one repeats, if an earlier try got through but
+ * its reply was lost. That one already has its spot, so limits don't apply to it.
+ */
 async function checkSubmission(ctx: QueryCtx | MutationCtx, args: typeof checkedValidator.type) {
   const form = await ctx.db
     .query('registrationForms')
@@ -60,45 +68,72 @@ async function checkSubmission(ctx: QueryCtx | MutationCtx, args: typeof checked
     .unique();
   if (!form) fail('This registration link is no longer valid. Ask the organizer for a new one.');
 
-  // Someone may have paid before the form closed on them, so point them to the organizer.
-  const paidHint = form.feeAmount !== undefined ? ' If you have already paid, contact the organizer.' : '';
-  const tournament = await ctx.db.get('tournaments', form.tournamentId);
-  if (!form.isOpen || !tournament || tournament.status === 'completed') fail(`Registration is closed.${paidHint}`);
-  if (form.closesAt !== undefined && Date.now() > form.closesAt) fail(`Registration has closed.${paidHint}`);
-  if (form.maxPlayers !== undefined && form.pendingCount + form.approvedCount >= form.maxPlayers) {
-    fail(`All spots are taken.${paidHint}`);
+  if (!args.submissionId || args.submissionId.length > 64) fail('Reload the page and try again.');
+  const latest = await ctx.db
+    .query('registrations')
+    .withIndex('by_tournament_and_submissionId', (q) =>
+      q.eq('tournamentId', form.tournamentId).eq('submissionId', args.submissionId),
+    )
+    .order('desc')
+    .first();
+  // A rejected one doesn't count. Sending it again is a fresh try.
+  const earlier = latest?.status === 'rejected' ? null : latest;
+
+  if (!earlier) {
+    // Someone may have paid before the form closed on them, so point them to the organizer.
+    const paidHint = form.feeAmount !== undefined ? ' If you have already paid, contact the organizer.' : '';
+    const tournament = await ctx.db.get('tournaments', form.tournamentId);
+    if (!form.isOpen || !tournament || tournament.status === 'completed') fail(`Registration is closed.${paidHint}`);
+    if (form.closesAt !== undefined && Date.now() > form.closesAt) fail(`Registration has closed.${paidHint}`);
+    if (form.maxPlayers !== undefined && form.pendingCount + form.approvedCount >= form.maxPlayers) {
+      fail(`All spots are taken.${paidHint}`);
+    }
+    if (form.pendingCount >= MAX_PENDING) fail(`This form can't take more registrations right now.${paidHint}`);
   }
 
   const clean = cleanSubmission(form, args);
 
-  await requireNewPerson(ctx, form.tournamentId, clean, `${clean.name} is already registered with this phone number.`);
+  await requireNewPerson(
+    ctx,
+    form.tournamentId,
+    clean,
+    `${clean.name} is already registered with this phone number.`,
+    earlier?._id,
+  );
   if (clean.utr) {
     await requireUnusedUtr(
       ctx,
       form.tournamentId,
       clean.utr,
       'This UTR number has already been used. Check that you copied the right one.',
+      earlier?._id,
     );
   }
 
-  const recent = await ctx.db
-    .query('registrations')
-    .withIndex('by_tournament', (q) => q.eq('tournamentId', form.tournamentId).gt('_creationTime', Date.now() - 60_000))
-    .take(MAX_PER_MINUTE);
-  if (form.pendingCount >= MAX_PENDING) fail(`This form can't take more registrations right now.${paidHint}`);
-  if (recent.length >= MAX_PER_MINUTE) {
-    fail('Too many people are registering right now. Wait a minute and submit again.');
+  if (!earlier) {
+    const recent = await ctx.db
+      .query('registrations')
+      .withIndex('by_tournament', (q) =>
+        q.eq('tournamentId', form.tournamentId).gt('_creationTime', Date.now() - 60_000),
+      )
+      .take(MAX_PER_MINUTE);
+    if (recent.length >= MAX_PER_MINUTE) {
+      fail('Too many people are registering right now. Wait a minute and submit again.');
+    }
   }
 
-  return { form, clean };
+  return { form, earlier, clean };
 }
 
-/** Runs the checks before any image is stored, so rejected submissions leave no files behind. */
+/**
+ * Runs the checks before any image is stored, so rejected submissions leave no
+ * files behind. Returns which images the form asks for.
+ */
 export const precheck = internalQuery({
   args: checkedFields,
   handler: async (ctx, args) => {
-    await checkSubmission(ctx, args);
-    return null;
+    const { form } = await checkSubmission(ctx, args);
+    return imagesAsked(form);
   },
 });
 
@@ -109,14 +144,24 @@ export const record = internalMutation({
     photoStorageId: v.optional(v.id('_storage')),
     screenshotStorageId: v.optional(v.id('_storage')),
   },
-  handler: async (ctx, args) => {
-    const { form, clean } = await checkSubmission(ctx, args.submission);
+  handler: async (ctx, { submission, photoStorageId, screenshotStorageId }) => {
+    const { form, earlier, clean } = await checkSubmission(ctx, submission);
+    if (earlier) {
+      // Already reviewed, so leave it as the organizer saw it. Otherwise the player's last word wins.
+      const keep = earlier.status === 'approved';
+      const unused = keep ? { photoStorageId, screenshotStorageId } : earlier;
+      if (!keep) await ctx.db.patch('registrations', earlier._id, { ...clean, photoStorageId, screenshotStorageId });
+      if (unused.photoStorageId) await ctx.storage.delete(unused.photoStorageId);
+      if (unused.screenshotStorageId) await ctx.storage.delete(unused.screenshotStorageId);
+      return null;
+    }
     await ctx.db.insert('registrations', {
       tournamentId: form.tournamentId,
+      submissionId: submission.submissionId,
       status: 'pending',
       ...clean,
-      photoStorageId: args.photoStorageId,
-      screenshotStorageId: args.screenshotStorageId,
+      photoStorageId,
+      screenshotStorageId,
     });
     await moveCount(ctx, form.tournamentId, null, 'pending');
     return null;
@@ -140,7 +185,7 @@ export const submit = action({
     if (photo) requireJpeg(photo);
     if (screenshot) requireJpeg(screenshot);
     const submission = { ...fields, hasPhoto: !!photo, hasScreenshot: !!screenshot };
-    await ctx.runQuery(internal.registrations.precheck, submission);
+    const asked: ReturnType<typeof imagesAsked> = await ctx.runQuery(internal.registrations.precheck, submission);
 
     const stored: Id<'_storage'>[] = [];
     const store = async (bytes: ArrayBuffer | undefined) => {
@@ -150,8 +195,8 @@ export const submit = action({
       return id;
     };
     try {
-      const photoStorageId = await store(photo);
-      const screenshotStorageId = await store(screenshot);
+      const photoStorageId = await store(asked.photo ? photo : undefined);
+      const screenshotStorageId = await store(asked.screenshot ? screenshot : undefined);
       await ctx.runMutation(internal.registrations.record, { submission, photoStorageId, screenshotStorageId });
     } catch (error) {
       await Promise.all(stored.map((id) => ctx.storage.delete(id)));

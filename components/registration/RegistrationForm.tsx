@@ -3,7 +3,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Copy, Download, ImagePlus, X } from 'lucide-react';
 import { ConvexError } from 'convex/values';
-import { cleanSubmission, type AnswerInput, type CustomField, type FormConfig } from '@/convex/lib/registration';
+import {
+  cleanSubmission,
+  imagesAsked,
+  type AnswerInput,
+  type CustomField,
+  type FormConfig,
+} from '@/convex/lib/registration';
 import { RoleInput } from '@/components/sport/RoleInput';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -18,6 +24,7 @@ import { compressImage } from '@/helpers/image';
 import { buildUpiUri, qrPng } from '@/helpers/upi';
 
 export type RegistrationEntry = {
+  submissionId: string;
   name: string;
   phone: string;
   role?: string;
@@ -27,8 +34,28 @@ export type RegistrationEntry = {
   screenshot?: ArrayBuffer;
 };
 
-type Draft = { name: string; phone: string; role: string; utr: string; answers: Record<string, string[]> };
-const EMPTY_DRAFT: Draft = { name: '', phone: '', role: '', utr: '', answers: {} };
+type Draft = {
+  // Sent along so that trying again after a lost connection never signs someone up twice.
+  submissionId: string;
+  name: string;
+  phone: string;
+  role: string;
+  utr: string;
+  answers: Record<string, string[]>;
+  // Images are too big to save, so remember they were there and ask for them again.
+  hadPhoto: boolean;
+  hadScreenshot: boolean;
+};
+const newDraft = (): Draft => ({
+  submissionId: crypto.randomUUID(),
+  name: '',
+  phone: '',
+  role: '',
+  utr: '',
+  answers: {},
+  hadPhoto: false,
+  hadScreenshot: false,
+});
 
 /**
  * Paying means switching to a UPI app, and phones often reload the page on the
@@ -37,9 +64,9 @@ const EMPTY_DRAFT: Draft = { name: '', phone: '', role: '', utr: '', answers: {}
 function loadDraft(key: string | undefined): Draft {
   try {
     const saved = key && sessionStorage.getItem(key);
-    return saved ? { ...EMPTY_DRAFT, ...(JSON.parse(saved) as Partial<Draft>) } : EMPTY_DRAFT;
+    return { ...newDraft(), ...(saved ? (JSON.parse(saved) as Partial<Draft>) : {}) };
   } catch {
-    return EMPTY_DRAFT;
+    return newDraft();
   }
 }
 
@@ -79,6 +106,8 @@ export function RegistrationForm({
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [screenshot, setScreenshot] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The last try may have gone through without us hearing back.
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [imagesLoading, setImagesLoading] = useState(0);
 
@@ -86,11 +115,20 @@ export function RegistrationForm({
   const answerTo = (field: CustomField) => stillOffered(draft.answers[answerKey(field)], field.options);
   const trackImage = (isLoading: boolean) => setImagesLoading((count) => count + (isLoading ? 1 : -1));
 
+  useEffect(() => storeDraft(draftKey, draft), [draftKey, draft]);
+
   function change(patch: Partial<Draft>) {
-    const next = { ...draft, ...patch };
-    setDraft(next);
-    storeDraft(draftKey, next);
+    // Images finish loading later, so build on the newest draft, not the one from this render.
+    setDraft((current) => ({ ...current, ...patch }));
     onStart?.();
+  }
+  function changePhoto(image: Blob | null) {
+    setPhoto(image);
+    change({ hadPhoto: image !== null });
+  }
+  function changeScreenshot(image: Blob | null) {
+    setScreenshot(image);
+    change({ hadScreenshot: image !== null });
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -98,6 +136,7 @@ export function RegistrationForm({
     if (!onSubmit || busy || imagesLoading > 0) return;
     setError(null);
     const fields = {
+      submissionId: draft.submissionId,
       name: draft.name,
       phone: draft.phone,
       role: role || undefined,
@@ -109,15 +148,17 @@ export function RegistrationForm({
       cleanSubmission(form, { ...fields, hasPhoto: !!photo, hasScreenshot: !!screenshot });
       await onSubmit({
         ...fields,
-        photo: form.photoMode === 'off' ? undefined : await photo?.arrayBuffer(),
-        screenshot: needsScreenshot ? await screenshot?.arrayBuffer() : undefined,
+        photo: asked.photo ? await photo?.arrayBuffer() : undefined,
+        screenshot: asked.screenshot ? await screenshot?.arrayBuffer() : undefined,
       });
       storeDraft(draftKey, null);
     } catch (e) {
+      const refused = e instanceof ConvexError;
+      setUnconfirmed(!refused);
       setError(
-        e instanceof ConvexError
+        refused
           ? String(e.data)
-          : 'Your registration didn’t go through. Check your connection and try again.',
+          : 'We couldn’t confirm your registration. Check your connection and send it again. You won’t be registered twice.',
       );
     } finally {
       setBusy(false);
@@ -125,12 +166,14 @@ export function RegistrationForm({
   }
 
   const { feeAmount, upiId } = form;
-  const needsScreenshot = feeAmount !== undefined && form.screenshotMode !== 'off';
+  const asked = imagesAsked(form);
+  // Their own lost try may have taken the last spot, so let them send it again and find out.
+  const canSend = !closedReason || unconfirmed;
   const { mode: roleMode, options: roleOptions } = form.roleField;
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col">
-      {closedReason && (
+      {closedReason && !unconfirmed && (
         // Stays in view, so nobody scrolls past it and pays.
         <p
           role="alert"
@@ -178,9 +221,17 @@ export function RegistrationForm({
                 )}
               </Field>
             )}
-            {form.photoMode !== 'off' && (
+            {asked.photo && (
               <Field label={<Question text="Your photo" required={form.photoMode === 'required'} />}>
-                <ImagePicker noun="photo" image={photo} onChange={setPhoto} onStart={onStart} onLoading={trackImage} />
+                <ImagePicker
+                  noun="photo"
+                  maxSide={800}
+                  image={photo}
+                  isLost={draft.hadPhoto && !photo}
+                  onChange={changePhoto}
+                  onStart={onStart}
+                  onLoading={trackImage}
+                />
               </Field>
             )}
             {form.customFields.map((field) => (
@@ -220,12 +271,14 @@ export function RegistrationForm({
                   />
                 </Field>
               )}
-              {needsScreenshot && (
+              {asked.screenshot && (
                 <Field label={<Question text="Payment screenshot" required={form.screenshotMode === 'required'} />}>
                   <ImagePicker
                     noun="screenshot"
+                    maxSide={1600}
                     image={screenshot}
-                    onChange={setScreenshot}
+                    isLost={draft.hadScreenshot && !screenshot}
+                    onChange={changeScreenshot}
                     onStart={onStart}
                     onLoading={trackImage}
                   />
@@ -235,7 +288,7 @@ export function RegistrationForm({
           </FormSection>
         )}
 
-        {onSubmit && (error || !closedReason) && (
+        {onSubmit && (error || canSend) && (
           <FormSection>
             <div className="flex flex-col gap-4">
               {error && (
@@ -243,7 +296,7 @@ export function RegistrationForm({
                   {error}
                 </p>
               )}
-              {!closedReason && (
+              {canSend && (
                 <Button
                   type="submit"
                   variant="ball"
@@ -380,13 +433,19 @@ function CustomQuestion({
 
 function ImagePicker({
   noun,
+  maxSide,
   image,
+  isLost,
   onChange,
   onStart,
   onLoading,
 }: {
   noun: 'photo' | 'screenshot';
+  // Photos only ever show small. Screenshots have to stay readable.
+  maxSide: number;
   image: Blob | null;
+  // They picked one, then the page reloaded and dropped it.
+  isLost: boolean;
   onChange: (image: Blob | null) => void;
   onStart?: () => void;
   // Submitting mid-load would quietly leave the image out, so the form waits for it.
@@ -403,7 +462,7 @@ function ImagePicker({
     setFailed(false);
     onLoading(true);
     try {
-      onChange(await compressImage(file));
+      onChange(await compressImage(file, maxSide));
     } catch {
       setFailed(true);
     } finally {
@@ -437,6 +496,9 @@ function ImagePicker({
           </Button>
         )}
       </div>
+      {isLost && !busy && !failed && (
+        <p className="mt-1.5 font-semibold text-warning">The page reloaded and lost your {noun}. Add it again.</p>
+      )}
       {failed && (
         <p role="alert" className="mt-1.5 text-destructive">
           That image couldn’t be opened. Try a JPG or PNG.

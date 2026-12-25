@@ -12,6 +12,7 @@ import { useSport } from '@/components/sport/SportProvider';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useConfirm } from '@/components/ui/confirm';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { FormSection } from '@/components/ui/form-section';
@@ -70,8 +71,12 @@ function toDraft(form: FormConfig): FormDraft {
     photoMode: form.photoMode,
     roleMode: form.roleField.mode,
     roleOptions: form.roleField.options.join('\n'),
+    // Spelled out so two drafts with the same settings always read the same as JSON.
     questions: form.customFields.map((field) => ({
-      ...field,
+      id: field.id,
+      label: field.label,
+      type: field.type,
+      required: field.required,
       helpText: field.helpText ?? '',
       options: field.options?.join('\n') ?? '',
     })),
@@ -96,18 +101,24 @@ function toConfig(draft: FormDraft): FormConfig {
   });
 }
 
-/** Unsaved edits by form, so a look at another screen doesn't throw them away. */
-const unsaved = new Map<string, FormDraft>();
+/**
+ * Unsaved edits by form, so a look at another screen doesn't throw them away.
+ * `base` is the saved form they started from, to notice if someone changed it since.
+ */
+const unsaved = new Map<string, { draft: FormDraft; base: string }>();
+
+export const hasUnsavedEdits = (formId: string) => unsaved.has(formId);
 
 /** Lets organizers choose what the registration form asks and how the entry fee is paid. */
 export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
   const { tournament } = useTournament();
   const { roles } = SPORTS[useSport()];
   const save = useMutation(api.registrationForms.save);
-  const [draft, setDraft] = useState(() => unsaved.get(form._id) ?? toDraft(form));
+  const confirm = useConfirm();
+  const [draft, setDraft] = useState(() => unsaved.get(form._id)?.draft ?? toDraft(form));
   const [isDirty, setIsDirty] = useState(() => unsaved.has(form._id));
   const savedConfig = JSON.stringify(toDraft(form));
-  const [syncedConfig, setSyncedConfig] = useState(savedConfig);
+  const [syncedConfig, setSyncedConfig] = useState(() => unsaved.get(form._id)?.base ?? savedConfig);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<FormConfig | null>(null);
@@ -129,7 +140,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
   function change(patch: Partial<FormDraft>) {
     const next = { ...draft, ...patch };
     setDraft(next);
-    unsaved.set(form._id, next);
+    unsaved.set(form._id, { draft: next, base: syncedConfig });
     setIsDirty(true);
     setError(null);
   }
@@ -149,13 +160,29 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
   }
 
   async function handleSave() {
+    if (savedConfig !== syncedConfig) {
+      const ok = await confirm({
+        title: 'Replace the other changes?',
+        body: 'Someone else saved this form while you were editing. Saving yours undoes their changes. To keep theirs, cancel and reload this page.',
+        action: 'Save mine',
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     setSaving(true);
     // Cleared up front so an edit made while saving still counts as unsaved.
     setIsDirty(false);
     setError(null);
     try {
-      await save({ tournamentId: form.tournamentId, config: toConfig(draft) });
-      if (unsaved.get(form._id) === draft) unsaved.delete(form._id);
+      const config = toConfig(draft);
+      await save({ tournamentId: form.tournamentId, config });
+      const base = JSON.stringify(toDraft(config));
+      setSyncedConfig(base);
+      const later = unsaved.get(form._id);
+      if (later?.draft === draft) {
+        unsaved.delete(form._id);
+        setDraft(toDraft(config));
+      } else if (later) unsaved.set(form._id, { ...later, base });
     } catch (e) {
       setIsDirty(true);
       setError(errorMessage(e, 'Could not save the form. Check your connection and try again.'));

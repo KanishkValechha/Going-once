@@ -235,6 +235,14 @@ function cleanAnswer(field: CustomField, input: string[]): string | null {
   }
 }
 
+/** Which images the form asks for. A payment screenshot only makes sense when there is a fee. */
+export function imagesAsked(form: FormConfig) {
+  return {
+    photo: form.photoMode !== 'off',
+    screenshot: form.feeAmount !== undefined && form.screenshotMode !== 'off',
+  };
+}
+
 /** What a player sends in, minus the image bytes. */
 export type SubmissionInput = {
   name: string;

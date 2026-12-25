@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test';
+import type { FunctionArgs } from 'convex/server';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { api } from './_generated/api';
 import { Id } from './_generated/dataModel';
@@ -23,9 +24,17 @@ const outsider = () => t.withIdentity({ tokenIdentifier: 'other' });
 async function save(config: FormConfig) {
   await organizer().mutation(api.registrationForms.save, { tournamentId, config });
 }
-const entry = (over: object = {}) => ({ token, name: 'Asha Rao', phone: '9876543210', answers: [], ...over });
+let sent = 0;
+const entry = (over: object = {}) => ({
+  token,
+  submissionId: `try-${sent++}`,
+  name: 'Asha Rao',
+  phone: '9876543210',
+  answers: [],
+  ...over,
+});
 const paid = (over: object = {}) => entry({ utr: '123456789012', screenshot: JPEG, ...over });
-const submit = (args: ReturnType<typeof entry>) => t.action(api.registrations.submit, args);
+const submit = (args: FunctionArgs<typeof api.registrations.submit>) => t.action(api.registrations.submit, args);
 const form = async () => (await organizer().query(api.registrationForms.get, { tournamentId }))!;
 const players = () => organizer().query(api.players.listByTournament, { tournamentId });
 async function listed(status: 'pending' | 'approved' | 'rejected') {
@@ -136,6 +145,52 @@ describe('review', () => {
   });
 });
 
+describe('sending again after a lost connection', () => {
+  test('keeps one sign-up, with the latest details and no leftover files', async () => {
+    await save({ ...PAID, maxPlayers: 1 });
+    const first = paid({ photo: JPEG });
+    await submit(first);
+    // The first try took the only spot and used the UTR. Neither may block the second.
+    await submit({ ...first, name: 'Asha R. Rao', photo: undefined });
+    await organizer().mutation(api.registrationForms.setOpen, { tournamentId, isOpen: false });
+    await submit({ ...first, name: 'Asha R. Rao', photo: undefined });
+
+    const pending = await listed('pending');
+    expect(pending).toHaveLength(1);
+    expect(pending[0]).toMatchObject({ name: 'Asha R. Rao', utr: '123456789012', photoUrl: null });
+    expect(await form()).toMatchObject({ pendingCount: 1, approvedCount: 0 });
+    expect(await fileCount()).toBe(1);
+  });
+
+  test('changes nothing once approved, and is a new sign-up once rejected', async () => {
+    const first = entry({ photo: JPEG });
+    await submit(first);
+    const [r] = await listed('pending');
+    await organizer().mutation(api.registrations.approve, { registrationId: r._id });
+    await submit({ ...first, role: 'Bowler' });
+    expect((await listed('approved'))[0].role).toBeUndefined();
+    expect(await listed('pending')).toHaveLength(0);
+    expect(await fileCount()).toBe(1);
+
+    await organizer().mutation(api.players.remove, { playerId: (await players())[0]._id });
+    await submit(first);
+    await submit(first);
+    expect(await listed('pending')).toHaveLength(1);
+    expect(await listed('rejected')).toHaveLength(1);
+    expect(await form()).toMatchObject({ pendingCount: 1, approvedCount: 0 });
+  });
+
+  test('does not get around the duplicate checks', async () => {
+    await save(PAID);
+    await submit(paid());
+    const other = paid({ name: 'Ravi', phone: '9000000001', utr: undefined });
+    await submit(other);
+    await expect(submit({ ...other, utr: '123456789012' })).rejects.toThrow('already been used');
+    await expect(submit({ ...other, name: 'Asha Rao', phone: '9876543210' })).rejects.toThrow('already registered');
+    expect(await fileCount()).toBe(2);
+  });
+});
+
 describe('payment', () => {
   test('the UTR is optional by default, but must be valid and unused when given', async () => {
     await save(PAID);
@@ -152,6 +207,13 @@ describe('payment', () => {
     await save({ ...PAID, utrMode: 'off' });
     await submit(paid());
     expect((await listed('pending'))[0].utr).toBeUndefined();
+  });
+
+  test('images the form does not ask for are not stored', async () => {
+    await save({ ...FREE, photoMode: 'off' });
+    await submit(entry({ photo: JPEG, screenshot: JPEG }));
+    expect((await listed('pending'))[0]).toMatchObject({ photoUrl: null, screenshotUrl: null });
+    expect(await fileCount()).toBe(0);
   });
 
   test('organizers can require a UTR and screenshot, and the current fee is recorded', async () => {
@@ -285,6 +347,23 @@ describe('with the auction', () => {
     await organizer().mutation(api.players.remove, { playerId: player._id });
     const [team] = await organizer().query(api.teams.listByTournament, { tournamentId });
     expect(team).toMatchObject({ remainingBudget: 10000, playersWon: 0 });
+  });
+
+  test('the player list reaches as far as the player limit', async () => {
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 510; i++) {
+        await ctx.db.insert('players', {
+          tournamentId,
+          name: `Player ${i}`,
+          isCaptain: false,
+          status: 'available',
+          sortOrder: i,
+        });
+      }
+    });
+    expect(await players()).toHaveLength(510);
+    const summary = await organizer().query(api.exports.auctionSummary, { tournamentId });
+    expect(summary.unsold).toHaveLength(510);
   });
 
   test('only approved people count toward going live and get drawn', async () => {

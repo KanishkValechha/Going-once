@@ -2,9 +2,10 @@ import { LIMITS } from '@/convex/lib/registration';
 
 /**
  * Shrink a photo or screenshot to a JPEG small enough to submit. Phone photos
- * are often 5MB or more, far bigger than anyone needs to see them.
+ * are often 5MB or more, far bigger than anyone needs to see them. `maxSide`
+ * is the longest side in pixels; it goes lower if the file is still too big.
  */
-export async function compressImage(file: File): Promise<Blob> {
+export async function compressImage(file: File, maxSide: number): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -16,8 +17,8 @@ export async function compressImage(file: File): Promise<Blob> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Canvas is not available');
-    for (const maxSide of [1600, 1200, 800]) {
-      const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+    for (const side of [maxSide, maxSide * 0.75, maxSide * 0.5]) {
+      const scale = Math.min(1, side / Math.max(image.naturalWidth, image.naturalHeight));
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
       // JPEG has no transparency, so without this clear areas turn black.
