@@ -22,6 +22,11 @@ type Link = {
   waiting: number;
 };
 
+function troubleWith({ up, hasBeenUp, waiting }: Link): Trouble | null {
+  if (!up) return hasBeenUp ? 'lost' : 'unreached';
+  return waiting > 0 ? 'slow' : null;
+}
+
 /** Turns every change in the connection into the few worth telling people about. */
 export function createConnectionWatch() {
   const listeners = new Set<() => void>();
@@ -47,7 +52,7 @@ export function createConnectionWatch() {
       const before = trouble;
       const answered = link.waiting < waiting;
       waiting = link.waiting;
-      trouble = !link.up ? (link.hasBeenUp ? 'lost' : 'unreached') : waiting > 0 ? 'slow' : null;
+      trouble = troubleWith(link);
 
       // Being back up, or getting any answer, starts the wait over.
       const isFresh = trouble === 'slow' && (before !== 'slow' || answered);

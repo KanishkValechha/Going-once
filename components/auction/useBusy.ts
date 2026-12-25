@@ -8,10 +8,8 @@ import { attempt } from '@/helpers/errors';
 let inFlight: { at: number; from: object } | null = null;
 
 /**
- * Runs one mutation at a time: anything triggered while one is in flight is dropped. Nothing new is sent without a
- * connection. Convex would keep it and send it on reconnecting, and a bid or a sale that lands minutes late can hit
- * the wrong player. That can still happen to a tap already on its way when the connection goes, so nothing else is
- * sent until that one is answered.
+ * Runs one mutation at a time, and none without a connection. Convex would keep a bid or a sale and send it on
+ * reconnecting, when it can hit the wrong player.
  */
 export function useBusy() {
   const convex = useConvex();

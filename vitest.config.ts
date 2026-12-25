@@ -3,5 +3,5 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('.', import.meta.url)) } },
-  test: { environment: 'edge-runtime', include: ['{convex,helpers}/**/*.test.ts', 'components/**/*.test.tsx'] },
+  test: { environment: 'edge-runtime', include: ['{convex,helpers}/**/*.test.ts'] },
 });

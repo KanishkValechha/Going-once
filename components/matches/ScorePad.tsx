@@ -56,8 +56,8 @@ export function useScorePad(data: BracketView | null | undefined, connected = tr
               <ScorePad key={match._id} match={match} data={data} onClose={() => setOpen(false)} />
             ) : (
               <DialogHeader>
-                <DialogTitle>Connecting…</DialogTitle>
-                <DialogDescription>You can score this match in a moment.</DialogDescription>
+                <DialogTitle>Not connected yet</DialogTitle>
+                <DialogDescription>This opens once you’re connected.</DialogDescription>
               </DialogHeader>
             )}
           </DialogContent>
