@@ -1,0 +1,1830 @@
+/* Window sizes are in rem, so someone who has turned up their browser's text size gets the layout for a smaller window. */
+.page {
+  --edge: 50svh;
+  --soft: 22px;
+  --reach: -5vw;
+  --veil: 1;
+  --lid: 74px;
+  --gutter: clamp(18px, 5vw, 110px);
+  --bar: 70px;
+  --haze: 36px;
+  --measure: min(39vw, 790px);
+  position: relative;
+  background: #0f4cd6;
+  color: #fff;
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+/* This page has no fixed bars over its own controls, so focus never needs to scroll it. */
+html:has(.page) {
+  scroll-padding-block: 0;
+}
+.canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.6s;
+  touch-action: pan-y pinch-zoom;
+}
+.canvas[data-ready] {
+  opacity: 1;
+}
+.header {
+  position: fixed;
+  z-index: 2;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px var(--gutter);
+  pointer-events: none;
+}
+/* The top button only shows while the big ones on the first and last screens are out of sight. */
+.corner {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: auto;
+  transition:
+    opacity 0.2s,
+    visibility 0.25s;
+}
+.corner > * {
+  width: max-content;
+  white-space: nowrap;
+}
+.corner[data-on] {
+  visibility: visible;
+  opacity: 1;
+}
+.small {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: #fff;
+  color: #0a1b3d;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.logo {
+  height: clamp(44px, 5vw, 56px);
+  width: auto;
+}
+.main {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.main a,
+.main button,
+.main form,
+.main .copy {
+  pointer-events: auto;
+}
+.main [data-faint] * {
+  pointer-events: none;
+}
+/* Every stop's words stay pinned a screen longer at both ends, so they fade where they are instead of sliding past. */
+.main section {
+  position: relative;
+}
+.track {
+  position: absolute;
+  inset: -100vh 0;
+}
+.main .hero {
+  display: flow-root;
+}
+.hero .track {
+  position: relative;
+  inset: auto;
+  margin-bottom: -100vh;
+}
+.hero .track::after {
+  content: '';
+  display: block;
+  height: 100vh;
+}
+.hero .pin {
+  height: auto;
+  min-height: 100svh;
+}
+.link .track {
+  bottom: 0;
+}
+.link .now {
+  text-wrap: balance;
+}
+.auction {
+  height: 265vh;
+}
+.matches {
+  height: 435vh;
+}
+.table {
+  height: 205vh;
+}
+.link {
+  height: 260vh;
+  margin-bottom: -100vh;
+}
+.pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: grid;
+  align-items: center;
+  padding: 90px var(--gutter);
+}
+/* The floor fades to plain blue behind the words, so no line crosses them. */
+.fade {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#0f4cd6 var(--bar), rgb(15 76 214 / 0) calc(var(--bar) + var(--haze))),
+    linear-gradient(
+      90deg,
+      rgb(15 76 214 / var(--veil)) calc(var(--gutter) + var(--measure) + var(--reach)),
+      rgb(15 76 214 / 0) calc(var(--gutter) + var(--measure) + var(--reach) + 8vw)
+    );
+}
+.words {
+  width: var(--measure);
+}
+.page h1,
+.page h2 {
+  font-family: var(--font-anybody), system-ui, sans-serif;
+  font-weight: 900;
+  font-stretch: 112%;
+  letter-spacing: -0.025em;
+  line-height: 0.98;
+  text-wrap: balance;
+  margin: 0;
+}
+.page h1 {
+  font-size: min(clamp(2.6rem, 5.3vw, 5.9rem), 8.8svh);
+}
+.page h2 {
+  font-size: clamp(2rem, 3.65vw, 4.6rem);
+  line-height: 1.04;
+}
+.page h2 span {
+  display: block;
+  white-space: nowrap;
+}
+.page h1 span {
+  display: block;
+  white-space: nowrap;
+  animation: arrive 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+.page h1 span:nth-child(2) {
+  animation-delay: 0.1s;
+}
+.page h1 span:nth-child(3) {
+  animation-delay: 0.2s;
+}
+.words p {
+  margin: 22px 0 0;
+  max-width: 27em;
+  font-size: clamp(1.0625rem, 1.35vw, 1.5rem);
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+.words .now {
+  margin-top: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  margin-top: 30px;
+}
+.button {
+  flex: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  min-height: 58px;
+  padding: 0 42px;
+  border-radius: 10px;
+  background: #ddf247;
+  color: #0a1b3d;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  transition: transform 0.15s;
+}
+.button:hover {
+  transform: translateY(-2px);
+}
+.button:active {
+  transform: translateY(1px) scale(0.98);
+}
+.words .note,
+.note {
+  margin: 12px 0 0;
+  font-size: clamp(1rem, 1.1vw, 1.25rem);
+  max-width: 28rem;
+}
+.note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.progress {
+  height: 4px;
+  margin-top: 18px;
+  max-width: 21rem;
+  background: rgb(255 255 255 / 0.28);
+}
+.progress i {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transition: width 0.3s;
+}
+.auction .words,
+.table .words {
+  position: relative;
+}
+/* Scrolling plays the steps. Without a wheel or a finger this button does, and it shows when Tab reaches it. */
+.next {
+  display: block;
+  min-height: 48px;
+  margin-top: 14px;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: #fff;
+  color: #0a1b3d;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.next:not(:focus-visible) {
+  position: absolute;
+  bottom: 0;
+  opacity: 0;
+}
+/* It gets a row of its own. On a small screen that is the row of the bar and the line it stands in for. */
+@media (min-aspect-ratio: 1001/1000) and (min-height: 37.5rem) and (min-width: 47.5625rem) {
+  .next:focus-visible {
+    position: absolute;
+    top: 100%;
+  }
+}
+@media (max-height: 37.4375rem), (max-width: 47.5rem) {
+  .words:has(.next:focus-visible) .progress {
+    display: none;
+  }
+}
+@media (max-height: 40rem) {
+  .words:has(.next:focus-visible) :is(.long, .short) {
+    display: none;
+  }
+}
+@media (max-height: 30rem) {
+  .next {
+    min-height: 44px;
+    margin-top: 8px;
+  }
+}
+.main .next:not(:focus-visible) {
+  pointer-events: none;
+}
+.rows {
+  margin-top: 18px;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+.rows th,
+.rows td {
+  padding: 8px 28px 8px 0;
+  border-bottom: 2px solid #3f72e6;
+  text-align: left;
+}
+.rows th + th,
+.rows td {
+  text-align: right;
+}
+.score {
+  display: flex;
+  margin-top: 24px;
+}
+.score p {
+  margin: 0;
+  font-weight: 700;
+}
+.score p + p {
+  margin-left: clamp(18px, 2.2vw, 34px);
+  padding-left: clamp(18px, 2.2vw, 34px);
+  border-left: 2px solid #7fa2f0;
+}
+.score [data-behind] b {
+  color: #c5d7fb;
+}
+.score [data-behind] span {
+  color: #dbe5fb;
+}
+.score em {
+  margin-left: 8px;
+  padding: 2px 8px 3px;
+  border-radius: 6px;
+  background: #fff;
+  color: #0a1b3d;
+  font-size: 0.9375rem;
+  font-style: normal;
+}
+.score b {
+  display: block;
+  margin-top: 12px;
+  font-family: var(--font-anybody), system-ui, sans-serif;
+  font-size: clamp(3.75rem, 7.8vw, 8.5rem);
+  font-weight: 800;
+  font-stretch: 78%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
+  line-height: 0.8;
+}
+.score b[data-new] {
+  animation: pop 0.32s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes pop {
+  from {
+    transform: scale(1.22);
+  }
+}
+.score b {
+  transform-origin: 0 100%;
+}
+.sport {
+  /* A short slide, or the last line would touch the arrows on its way. */
+  animation: settle 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes settle {
+  from {
+    transform: translateY(12px);
+  }
+}
+@keyframes arrive {
+  from {
+    transform: translateY(22px);
+  }
+}
+.words .tag {
+  width: fit-content;
+  margin: 0 0 16px;
+  padding: 5px 12px 6px;
+  border-radius: 8px;
+  background: #0a349b;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.picks .plus b,
+.words .tag b {
+  font-weight: inherit;
+}
+.words .tag span {
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 2px solid #3f72e6;
+  color: #c5d7fb;
+}
+.words .brief,
+.words .short {
+  display: none;
+}
+.words .how {
+  margin-top: 18px;
+  color: #dbe5fb;
+}
+.name {
+  margin-top: 24px;
+  max-width: 24rem;
+}
+.name label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.name label span {
+  display: none;
+}
+.name div {
+  position: relative;
+}
+.name input {
+  width: 100%;
+  height: 58px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: #0a1b3d;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.name div:has(button) input {
+  padding-right: 54px;
+}
+.name div button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  color: #0a1b3d;
+  cursor: pointer;
+}
+.name div button:focus-visible {
+  outline-color: #0a1b3d;
+  outline-offset: -7px;
+  border-radius: 14px;
+}
+.name input::placeholder {
+  color: #5a6785;
+  opacity: 1;
+}
+.skip {
+  position: fixed;
+  z-index: 4;
+  top: 14px;
+  left: calc(var(--gutter) - 8px);
+  min-width: 210px;
+  min-height: 72px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: #fff;
+  color: #0a1b3d;
+  font-weight: 700;
+}
+.skip:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+.main section:focus {
+  outline: none;
+}
+.page :focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 26px;
+}
+.picks button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.picks button:active {
+  transform: scale(0.96);
+}
+.picks .step {
+  flex: none;
+  width: 48px;
+  background: #fff;
+  color: #0a1b3d;
+}
+.picks .step[aria-disabled='true'] {
+  border-color: #0a349b;
+  background: #0a349b;
+  color: #a9c0f5;
+  cursor: default;
+}
+.picks .plus {
+  gap: 0.3em;
+  padding: 0 18px;
+}
+/* The link keeps its 44px, but sits as close to the line above as the text itself would. */
+.actions .note a {
+  margin-block: -9px;
+}
+/* The display face draws its small letters nearly as tall as its capitals, so a C or a V needs a lift to read as one. */
+.sport > h2[data-lift]::first-letter {
+  font-size: 1.11em;
+  font-weight: 850;
+  /* Or the line grows with it, and everything below moves from one sport to the next. */
+  line-height: 0.8;
+}
+/* Always two lines, so the arrows stay under the pointer from one sport to the next. */
+.words .sport > .how {
+  min-height: 2lh;
+  text-wrap: balance;
+}
+.words .name .how {
+  margin-top: 10px;
+  font-size: 1.0625rem;
+}
+/* What the smallest windows say instead. */
+.words [data-tiny],
+.note [data-short] {
+  display: none;
+}
+.now span:has(+ .more) {
+  margin-right: 0.6em;
+}
+.more {
+  color: #dbe5fb;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.more svg {
+  width: 1em;
+  height: 1em;
+}
+/* Where the step alone fills its line and there is no height for another. */
+@media (max-width: 21.25rem) and (max-height: 35rem), (max-width: 47.5rem) and (min-aspect-ratio: 1001/1000) {
+  .more {
+    display: none;
+  }
+}
+.copy {
+  display: block;
+  max-width: 21rem;
+  margin-top: 14px;
+  font-weight: 700;
+}
+.copy input {
+  width: 100%;
+  height: 48px;
+  margin: 6px 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: #0a1b3d;
+  font: inherit;
+}
+.share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 10.5em;
+  min-height: 48px;
+  margin-top: 18px;
+  padding: 0 18px;
+  border: 2px solid #fff;
+  background: #fff;
+  color: #0a1b3d;
+  border-radius: 10px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.way {
+  position: fixed;
+  left: var(--gutter);
+  bottom: 26px;
+  z-index: 1;
+  margin: 0;
+  padding: 5px 12px 6px;
+  border-radius: 8px;
+  background: #0a349b;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+  opacity: 0;
+  pointer-events: none;
+}
+.words[data-covered] {
+  pointer-events: none;
+}
+.cue {
+  cursor: pointer;
+  position: absolute;
+  bottom: 26px;
+  left: var(--gutter);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+.cue svg {
+  animation: nudge 1.2s cubic-bezier(0.3, 0, 0.3, 1) 4 alternate;
+}
+@keyframes nudge {
+  to {
+    transform: translateY(6px);
+  }
+}
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.still {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+/* The chapters. In the top bar beside the words, along the bottom of a tall screen. */
+.nav {
+  display: flex;
+  gap: clamp(2px, 1vw, 18px);
+  /* Beside the logo, so the button on the right can come and go without moving these. */
+  margin-left: clamp(8px, 2.6vw, 48px);
+  margin-right: auto;
+  pointer-events: auto;
+}
+.nav button {
+  position: relative;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nav button::after {
+  content: '';
+  position: absolute;
+  inset: auto 10px 5px;
+  height: 3px;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.2s;
+}
+.nav [aria-current]::after {
+  transform: none;
+}
+@media (hover: hover) {
+  .nav button:hover {
+    border-radius: 8px;
+    background: rgb(255 255 255 / 0.16);
+  }
+  .small:hover,
+  .picks .step:not([aria-disabled='true']):hover {
+    background: #dbe5fb;
+  }
+  .share:hover {
+    background: #dbe5fb;
+  }
+  .picks .plus:hover {
+    background: #fff;
+    color: #0a1b3d;
+  }
+  .note a:hover {
+    text-decoration-thickness: 3px;
+  }
+  .cue:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+.footer {
+  min-height: 100svh;
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  padding: clamp(40px, 5vw, 76px) var(--gutter);
+  background: #0a1b3d;
+}
+.footer .actions {
+  margin-top: 8px;
+}
+.page .footer h2 {
+  font-size: min(23.2vw, 42svh);
+  letter-spacing: -0.05em;
+  line-height: 0.86;
+  align-self: end;
+  margin-left: -0.03em;
+}
+.footer .home {
+  align-self: end;
+  justify-self: start;
+  margin-top: 40px;
+}
+/* The mark, painted on the far court and running off the edge. */
+.footer .mark {
+  top: auto;
+  right: -6vw;
+  bottom: -26%;
+  height: 84%;
+  fill: #12275a;
+  translate: none;
+}
+/* The same line the camera uses to go from beside the words to above them. */
+@media (max-aspect-ratio: 1/1) {
+  .footer {
+    grid-template-rows: 0.55fr auto 1fr;
+  }
+  .footer .actions {
+    margin-top: 20px;
+  }
+  .footer .mark {
+    right: -4vw;
+    bottom: -12%;
+    height: 56%;
+  }
+  .cue {
+    bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+  .way {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+  .nav {
+    position: fixed;
+    inset: auto 0 0;
+    justify-content: space-between;
+    margin: 0;
+    padding: 2px calc(var(--gutter) - 8px) calc(4px + env(safe-area-inset-bottom));
+    background: #0f4cd6;
+    border-top: 2px solid #7fa2f0;
+  }
+  .nav button {
+    min-width: 44px;
+    padding: 0 8px;
+    /* Four across have to fit, whatever text size the browser is set to. */
+    font-size: min(1.0625rem, max(16px, 4.7vw));
+  }
+  .nav button::after {
+    inset: auto 8px 5px;
+  }
+  .page h1 {
+    font-size: min(11.2vw, 7.2svh, 5.5rem);
+  }
+  .page h2 {
+    /* The widest line, on one line at any text size. */
+    font-size: min(clamp(1.9rem, 7vw, 4rem), 8.4vw);
+  }
+  .pin {
+    align-items: end;
+    padding-bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+  .hero .pin {
+    padding-top: 36svh;
+    padding-bottom: 118px;
+  }
+  .fade {
+    background:
+      linear-gradient(#0f4cd6 var(--lid), rgb(15 76 214 / 0) calc(var(--lid) + 26px)),
+      linear-gradient(rgb(15 76 214 / 0) calc(var(--edge) - var(--soft)), #0f4cd6 calc(var(--edge) - 4px));
+  }
+  .words {
+    width: 100%;
+    max-width: 44rem;
+  }
+  .words p {
+    margin-top: 14px;
+    font-size: clamp(1.0625rem, 2.7vw, 1.5rem);
+    line-height: 1.35;
+  }
+  .actions {
+    margin-top: 20px;
+  }
+  .score {
+    margin-top: 14px;
+  }
+  .score b {
+    font-size: clamp(4rem, 12vw, 6.5rem);
+  }
+  .words .tag {
+    margin-bottom: 10px;
+  }
+  .picks {
+    margin-top: 18px;
+  }
+  .name {
+    margin-top: 14px;
+  }
+}
+/* Close to square: the words are nearly as wide as the court, so give the court the height. */
+@media (min-aspect-ratio: 4/5) and (max-aspect-ratio: 1/1) {
+  .hero .pin {
+    padding-top: 30svh;
+  }
+  .page .main h2 {
+    font-size: min(6vw, 3.25rem);
+  }
+  .score b {
+    font-size: min(9svh, 6rem);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .still svg {
+    height: min(110vw, 80svh);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas,
+  .button,
+  .corner,
+  .progress i,
+  .nav button::after {
+    transition: none;
+  }
+  .sport,
+  .score b[data-new],
+  .page h1 span,
+  .cue svg {
+    animation: none;
+  }
+}
+/* Short phones: everything a size down, so the court keeps its own space above the words. */
+@media (max-width: 37.5rem) and (max-height: 45rem) {
+  .words .extra {
+    display: none;
+  }
+  .pin,
+  .hero .pin {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .hero .pin {
+    padding-top: 24svh;
+  }
+  .actions {
+    margin-top: 16px;
+  }
+  .page .main h2 {
+    font-size: min(1.8rem, 8.4vw);
+  }
+  .words p {
+    margin-top: 10px;
+    font-size: 1rem;
+  }
+  .score b {
+    font-size: 3rem;
+  }
+  .button {
+    min-height: 52px;
+  }
+  .cue {
+    right: var(--gutter);
+    bottom: calc(129px + env(safe-area-inset-bottom));
+    left: auto;
+  }
+  .cue span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* The way down sits beside the button, not next to the invitation. With room there it keeps its words. */
+@media (min-width: 21.25rem) and (max-width: 37.5rem) and (min-height: 37.5625rem) and (max-height: 45rem) {
+  .cue span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}
+@media (max-width: 31.25rem) and (min-height: 35.0625rem) and (max-height: 45rem) {
+  .hero .words {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+  .hero .words > * {
+    grid-column: 1 / -1;
+  }
+  .hero .actions {
+    display: contents;
+  }
+  .hero .actions > * {
+    grid-row: 4;
+    grid-column: 1 / -1;
+  }
+  .hero .words .button,
+  .hero .words .cue {
+    grid-row: 3;
+    grid-column: 1;
+    margin-top: 16px;
+  }
+  .hero .words .cue {
+    position: static;
+    grid-column: 2;
+    place-self: center end;
+  }
+  /* The longer button of someone signed in leaves room for the arrow only. */
+  .hero .words:has([href='/admin']) .cue span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 37.5rem) and (max-height: 37.5rem) {
+  .words .long {
+    display: none;
+  }
+  .words .short {
+    display: block;
+  }
+  .score b {
+    font-size: 2.6rem;
+  }
+}
+/* A small square window: the short words, so the court keeps a third of the height. */
+@media (min-width: 31.3125rem) and (max-height: 47.5rem) and (max-aspect-ratio: 1/1) {
+  .words .extra,
+  .words .how,
+  .words .long {
+    display: none;
+  }
+  .words .brief,
+  .words .short {
+    display: block;
+  }
+  .page h1 {
+    font-size: 2.9rem;
+  }
+  .page .main h2 {
+    font-size: 2rem;
+  }
+  .words p {
+    margin-top: 10px;
+  }
+  .score,
+  .picks,
+  .name {
+    margin-top: 14px;
+  }
+  .score b {
+    font-size: 3.2rem;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-top: 16px;
+  }
+  .words .actions .note,
+  .footer .actions .note {
+    margin-top: 0;
+  }
+  .hero .pin {
+    padding-top: 38svh;
+  }
+  .cue {
+    right: var(--gutter);
+    left: auto;
+  }
+}
+/* Not much height: the tag goes beside the sport's name. */
+@media (max-height: 35rem) and (max-aspect-ratio: 1/1) {
+  .sport {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 12px;
+  }
+  .sport > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .sport > h2 {
+    white-space: nowrap;
+  }
+  .sport > h2,
+  .sport > .tag {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .sport > .tag {
+    grid-column: 2;
+    margin: 0;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 23.75rem) and (max-height: 35rem) {
+  .note [data-long] {
+    display: none;
+  }
+}
+/* Bring your own and its tag need more width than a small phone has, so there the tag goes back on top. */
+@media (max-width: 25.25rem) and (max-height: 35rem) and (max-aspect-ratio: 1/1) {
+  .sport[data-own] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sport[data-own] > h2,
+  .sport[data-own] > .tag {
+    grid-row: auto;
+    grid-column: 1;
+  }
+  .sport[data-own] > .tag {
+    margin-bottom: 8px;
+  }
+}
+/* With the text size turned up, a long name needs the whole line too. */
+@media (max-width: 21rem) and (max-height: 35rem) and (max-aspect-ratio: 1/1) {
+  .sport {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sport > h2,
+  .sport > .tag {
+    grid-row: auto;
+    grid-column: 1;
+  }
+  .sport > .tag {
+    justify-self: start;
+    margin-bottom: 6px;
+  }
+}
+@media (max-height: 30rem) and (max-aspect-ratio: 1/1),
+  (max-width: 31.25rem) and (max-height: 35rem) and (max-aspect-ratio: 1/1) {
+  .link .now [data-tiny] {
+    display: inline;
+  }
+}
+@media (max-width: 21.25rem) and (max-height: 35rem) {
+  .sport .name label span {
+    display: block;
+  }
+}
+/* Half a phone, with another app in the other half. */
+@media (max-height: 30rem) and (max-aspect-ratio: 1/1),
+  (max-width: 31.25rem) and (max-height: 35rem) and (max-aspect-ratio: 1/1) {
+  .page {
+    --lid: 32px;
+  }
+  .header {
+    padding-block: 6px;
+  }
+  .logo {
+    height: 30px;
+  }
+  .pin,
+  .hero .pin {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+  .hero .pin {
+    padding-top: 30svh;
+  }
+  .page h1,
+  .page .main h2 {
+    font-size: min(1.45rem, 8.4vw);
+  }
+  .words p {
+    margin-top: 6px;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+  .words .tag {
+    margin: 0 0 8px;
+    padding: 2px 9px 3px;
+    font-size: 0.875rem;
+  }
+  .auction .words .short,
+  .table .words .short,
+  .link .now span:not([data-tiny]),
+  .words .sport .brief,
+  .note > span:not([data-short]) {
+    display: none;
+  }
+  .note [data-short] {
+    display: inline;
+  }
+  .score,
+  .picks,
+  .name,
+  .progress {
+    margin-top: 8px;
+  }
+  /* The field's focus ring needs the room. */
+  .sport[data-own] + .picks {
+    margin-top: 12px;
+  }
+  .score b {
+    font-size: 2.2rem;
+  }
+  .name input {
+    height: 46px;
+  }
+  .name label span {
+    display: inline;
+    font-weight: 500;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 10px;
+  }
+  .words .actions .note,
+  .footer .actions .note {
+    margin-top: 0;
+  }
+  .button {
+    min-height: 48px;
+    padding: 0 24px;
+  }
+  .share {
+    min-height: 44px;
+    margin-top: 8px;
+  }
+  .cue {
+    display: none;
+  }
+  /* The code keeps its size when there is a link to copy by hand. */
+  .link .words:has(.copy) .now {
+    display: none;
+  }
+  .copy {
+    margin-top: 6px;
+  }
+  .copy input {
+    height: 44px;
+    margin: 4px 0 6px;
+  }
+}
+@media (max-width: 17rem) and (max-height: 35rem) and (max-aspect-ratio: 1/1) {
+  .hero .pin {
+    padding-top: 26svh;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 22.5rem) {
+  .picks {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .picks .plus {
+    padding: 0 12px;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 37.5rem) and (max-height: 45rem) {
+  .words .how {
+    display: none;
+  }
+  .words .brief {
+    display: block;
+  }
+}
+/* Wide but short: the last screen starts at the top, so all of it fits. */
+@media (max-height: 53.75rem) and (min-aspect-ratio: 1001/1000) {
+  .footer {
+    grid-template-rows: auto auto 1fr;
+  }
+}
+@media (min-height: 33.8125rem) and (max-height: 43.75rem) and (min-width: 47.5625rem) and (min-aspect-ratio: 1001/1000) {
+  .pin {
+    padding-top: 84px;
+    padding-bottom: 60px;
+  }
+  .words p {
+    margin-top: 14px;
+  }
+  .actions {
+    margin-top: 18px;
+  }
+  .button {
+    min-height: 52px;
+  }
+}
+/* A phone on its side: words and court next to each other, with only what fits. */
+@media (max-height: 33.75rem) and (min-aspect-ratio: 1001/1000),
+  (max-width: 47.5rem) and (min-aspect-ratio: 1001/1000) {
+  .page {
+    --bar: 46px;
+    --measure: 43vw;
+  }
+  .pin {
+    padding-top: 64px;
+    padding-bottom: 16px;
+  }
+  .header {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .logo {
+    height: 36px;
+  }
+  .page h1,
+  .page .main h2 {
+    font-size: min(3.9vw, 2.2rem);
+  }
+  .page .main h2 {
+    font-size: min(3.5vw, 2.2rem);
+  }
+  .words p {
+    margin-top: 8px;
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .words .tag {
+    margin-bottom: 10px;
+    padding: 2px 10px 3px;
+  }
+  .words .how {
+    display: none;
+  }
+  .words .brief {
+    display: block;
+    color: #dbe5fb;
+  }
+  .cue {
+    right: var(--gutter);
+    bottom: 12px;
+    left: auto;
+  }
+  .cue span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .picks {
+    flex-wrap: nowrap;
+  }
+  .picks .plus {
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+  .hero .pin {
+    padding-top: 72px;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .actions .button {
+    padding: 0 22px;
+  }
+  .actions a {
+    white-space: nowrap;
+  }
+  .name {
+    max-width: calc(var(--measure) - 8vw);
+  }
+  .words .actions .note {
+    flex: 1;
+    min-width: 0;
+    margin-top: 0;
+    font-size: 0.9375rem;
+  }
+  .score,
+  .actions,
+  .name,
+  .picks {
+    margin-top: 10px;
+  }
+  .score b {
+    font-size: 3rem;
+  }
+  .button {
+    min-height: 46px;
+  }
+  .name input {
+    height: 46px;
+  }
+  .footer {
+    grid-template-rows: auto auto;
+    align-content: center;
+    padding-block: 16px;
+  }
+  .page .footer h2 {
+    font-size: min(34svh, 22vw);
+  }
+  .footer .home {
+    display: none;
+  }
+}
+@media (max-width: 21.25rem) and (min-height: 35.0625rem) {
+  .page .main h2 {
+    font-size: min(1.6rem, 8.4vw);
+  }
+}
+/* A narrow window with room below: the note goes back under its button. */
+@media (min-height: 33.8125rem) and (max-width: 47.5rem) and (min-aspect-ratio: 1001/1000) {
+  .actions {
+    display: block;
+  }
+  .words .actions .note {
+    margin-top: 10px;
+  }
+}
+/* The smallest phones on their side. */
+@media (max-height: 22.5rem) and (min-aspect-ratio: 1001/1000) {
+  .page {
+    --bar: 40px;
+    --haze: 16px;
+  }
+  .header {
+    padding-block: 5px;
+  }
+  .logo {
+    height: 28px;
+  }
+  .page .main h2 {
+    font-size: 1.25rem;
+  }
+  .words .tag {
+    margin-bottom: 8px;
+    font-size: 0.8125rem;
+  }
+  .note a {
+    line-height: 1.15;
+  }
+  .words .long,
+  .words .extra,
+  .note span:not([data-short]) {
+    display: none;
+  }
+  .note [data-long] {
+    display: none;
+  }
+  .note [data-short] {
+    display: inline;
+  }
+  .words .short {
+    display: block;
+  }
+  .share {
+    min-height: 44px;
+    margin-top: 10px;
+  }
+  .pin {
+    padding-top: 58px;
+    padding-bottom: 8px;
+  }
+  .words p {
+    margin-top: 6px;
+    font-size: 0.9375rem;
+  }
+  .hero .pin {
+    padding-top: 64px;
+  }
+  .score b {
+    margin-top: 8px;
+    font-size: 2.4rem;
+  }
+  .score,
+  .name,
+  .picks {
+    margin-top: 8px;
+  }
+  .picks button {
+    height: 44px;
+  }
+  .picks .step {
+    width: 44px;
+  }
+  .name label {
+    margin-bottom: 4px;
+  }
+  .nav button {
+    padding: 0 6px;
+  }
+}
+/* Too narrow for the logo, the chapters and the button in one row, so the chapters go to the bottom. */
+@media (max-width: 35rem) and (min-height: 22.5625rem) and (min-aspect-ratio: 1001/1000),
+  (max-width: 29.0625rem) and (min-aspect-ratio: 1001/1000) {
+  .nav {
+    position: fixed;
+    inset: auto 0 0;
+    justify-content: space-between;
+    margin: 0;
+    padding: 2px calc(var(--gutter) - 8px) calc(4px + env(safe-area-inset-bottom));
+    background: #0f4cd6;
+    border-top: 2px solid #7fa2f0;
+  }
+  .header {
+    padding-block: 5px;
+  }
+  .logo {
+    height: 30px;
+  }
+  .page h1 {
+    font-size: 1.35rem;
+  }
+  .page .main h2 {
+    /* Narrower letters, so they can stay larger than the text below in half the width of a phone. */
+    font-size: min(1.2rem, 5vw);
+    font-stretch: 92%;
+  }
+  .name label {
+    font-size: 0.9375rem;
+  }
+  .name label span {
+    display: block;
+    font-weight: 500;
+    font-size: 0.875rem;
+  }
+  .words .tag {
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+  .words p {
+    font-size: 0.9375rem;
+  }
+  .pin,
+  .hero .pin {
+    padding-top: 58px;
+    padding-bottom: 60px;
+  }
+  .words .sport .brief,
+  .words .extra,
+  .words .long,
+  .cue,
+  .note > span:not([data-short]) {
+    display: none;
+  }
+  .words .short,
+  .note [data-short] {
+    display: inline;
+  }
+  .words .short {
+    display: block;
+  }
+  .score b {
+    font-size: 2.6rem;
+  }
+  .picks {
+    gap: 8px;
+  }
+  .page .footer h2 {
+    font-size: min(34svh, 22vw);
+  }
+  .way {
+    bottom: 64px;
+  }
+}
+@media (max-width: 29.0625rem) and (max-height: 22.5rem) and (min-aspect-ratio: 1001/1000) {
+  .pin,
+  .hero .pin {
+    padding-top: 46px;
+    padding-bottom: 54px;
+  }
+  .words p {
+    line-height: 1.2;
+  }
+  .score b {
+    margin-top: 6px;
+    font-size: 2rem;
+  }
+  .score,
+  .name,
+  .picks {
+    margin-top: 6px;
+  }
+  /* The field's focus ring needs the room. */
+  .sport[data-own] + .picks {
+    margin-top: 12px;
+  }
+  .score p + p {
+    margin-left: 10px;
+    padding-left: 10px;
+  }
+  .name label span,
+  .picks .plus b:not([data-tiny]),
+  .sport[data-own] .tag b:not([data-tiny]) {
+    display: none;
+  }
+  .picks .plus [data-tiny],
+  .sport[data-own] .tag [data-tiny] {
+    display: inline;
+  }
+  .share {
+    min-width: 0;
+    padding: 0 12px;
+  }
+}
+@media (max-width: 29.0625rem) and (min-aspect-ratio: 1001/1000) {
+  .name {
+    max-width: var(--measure);
+  }
+  .name input {
+    padding-left: 12px;
+    font-size: 1rem;
+  }
+}
+/* Narrow with a little more height: the same short labels, so words and buttons stay clear of the court. */
+@media (max-width: 29.0625rem) and (min-height: 22.5625rem) and (min-aspect-ratio: 1001/1000) {
+  .score b {
+    font-size: 2.1rem;
+  }
+  .score p + p {
+    margin-left: 12px;
+    padding-left: 12px;
+  }
+  .picks .plus b:not([data-tiny]) {
+    display: none;
+  }
+  .picks .plus [data-tiny] {
+    display: inline;
+  }
+  .share {
+    min-width: 0;
+    padding: 0 12px;
+  }
+}
+@media (min-width: 29.125rem) and (max-width: 35rem) and (min-height: 22.5625rem) and (min-aspect-ratio: 1001/1000) {
+  .picks .plus b:not([data-tiny]) {
+    display: none;
+  }
+  .picks .plus [data-tiny] {
+    display: inline;
+  }
+}
+/* Room below, none beside: the note goes under its button, clear of the ball. */
+@media (min-height: 25.0625rem) and (max-width: 35rem) and (min-aspect-ratio: 1001/1000) {
+  .words .actions {
+    display: block;
+  }
+  .words .actions .note {
+    margin-top: 6px;
+  }
+}
+/* No room at all: two tight lines beside the button. */
+@media (max-height: 25rem) and (max-width: 31.25rem) and (min-aspect-ratio: 1001/1000) {
+  .words .note [data-short] {
+    display: block;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+}
+/* Side by side in very little width, the note is two words, so it stays on one line. */
+@media (max-width: 35rem) and (min-aspect-ratio: 1001/1000) {
+  .actions {
+    gap: 10px;
+  }
+  .actions .button {
+    padding: 0 16px;
+  }
+  .note {
+    white-space: nowrap;
+  }
+  .note [data-long] {
+    display: none;
+  }
+}
+@media (min-width: 29.125rem) and (max-width: 35rem) and (max-height: 22.5rem) and (min-aspect-ratio: 1001/1000) {
+  .nav {
+    gap: 0;
+    margin-left: 4px;
+  }
+  .nav button {
+    padding: 0 5px;
+    font-size: 0.9375rem;
+  }
+  .small {
+    padding: 0 12px;
+    font-size: 0.9375rem;
+  }
+}
+/* No WebGL: nothing to scroll through, so each section is only as tall as its words. */
+.page[data-flat] .main section {
+  height: auto;
+  margin: 0;
+}
+html:has(.page[data-flat]) {
+  scroll-padding-block: 6rem;
+}
+.page[data-flat] .main .hero .pin {
+  min-height: 0;
+  padding-top: 132px;
+  padding-bottom: 126px;
+}
+@media (min-aspect-ratio: 1001/1000) and (min-height: 33.8125rem) {
+  .page[data-flat] .main .hero .pin {
+    min-height: 100svh;
+  }
+}
+.page[data-flat] .canvas,
+.page[data-flat] .fade {
+  display: none;
+}
+.page[data-flat] .main section + section {
+  border-top: 2px solid #3f72e6;
+}
+.page[data-flat] .track {
+  position: static;
+  margin: 0;
+}
+.page[data-flat] .track::after {
+  display: none;
+}
+.page[data-flat] .main .pin {
+  position: static;
+  height: auto;
+  padding-block: clamp(48px, 9vw, 110px);
+}
+.page[data-flat] .words {
+  width: auto;
+  max-width: 44rem;
+}
+.page[data-flat] .header {
+  padding-block: 14px;
+  background: #0f4cd6;
+}
+@media (max-aspect-ratio: 1/1) {
+  .page[data-flat] .main .hero .pin {
+    min-height: calc(100svh - 52px);
+  }
+}
+/* Very little height: the top bar scrolls away and leaves the room to the words. */
+@media (max-height: 23.6875rem) {
+  .page[data-flat] .header {
+    position: absolute;
+    background: none;
+  }
+  .page[data-flat] .main .pin {
+    padding-block: 24px;
+  }
+  /* The chapters scroll away with it. Along the bottom they would take a fifth of the window. */
+  .page[data-flat] .nav {
+    position: static;
+    background: none;
+    border: 0;
+  }
+  .page[data-flat] .main .hero .pin {
+    min-height: 0;
+    padding-top: 76px;
+    padding-bottom: 72px;
+  }
+  /* The words have the whole width here, so they need none of the cuts made for sitting beside the court. */
+  .page[data-flat] .main h2 {
+    font-size: clamp(1.35rem, 7vw, 1.8rem);
+    font-stretch: 112%;
+  }
+  .page[data-flat] :is(.picks .plus, .sport[data-own] .tag) b:not([data-tiny]) {
+    display: inline;
+  }
+  .page[data-flat] :is(.picks .plus, .sport[data-own] .tag) [data-tiny] {
+    display: none;
+  }
+  .page[data-flat] .note {
+    white-space: normal;
+  }
+  .page[data-flat] .score b {
+    margin-top: 10px;
+  }
+  .page[data-flat] .rows {
+    font-size: 1rem;
+  }
+  .page[data-flat] :is(.rows th, .rows td):not(:last-child) {
+    padding-right: 20px;
+  }
+  .page[data-flat] :is(.rows th, .rows td):last-child {
+    padding-right: 0;
+  }
+  .page[data-flat] .words :is(.long, .short) {
+    display: block;
+  }
+  .page[data-flat] .words .long + .short {
+    display: none;
+  }
+  .page[data-flat] .sport > .how {
+    display: block;
+    min-height: 0;
+  }
+  .page[data-flat] :is(.sport > .brief, .name label span, .cue) {
+    display: none;
+  }
+  .page[data-flat] .sport[data-own] + .picks {
+    margin-top: 14px;
+  }
+}
+@media (max-height: 17.5rem) {
+  .page[data-flat] .main .matches .pin {
+    padding-top: 8px;
+  }
+  .page[data-flat] .matches .score,
+  .page[data-flat] .matches .picks {
+    margin-top: 4px;
+  }
+  .page[data-flat] .matches .score b {
+    margin-top: 9px;
+  }
+}
+@media (max-height: 23.6875rem) and (max-width: 35rem) {
+  .page[data-flat] .header {
+    flex-wrap: wrap;
+  }
+  .page[data-flat] .nav {
+    order: 3;
+    justify-content: space-between;
+    width: calc(100% + 16px);
+    margin: 4px -8px 0;
+    padding: 0;
+  }
+  .page[data-flat] .main .hero .pin {
+    padding-top: 120px;
+    padding-bottom: 24px;
+  }
+}
+/* Still scenes need no scrolling to play out, so each stop is short. */
+@media (prefers-reduced-motion: reduce) {
+  .auction,
+  .table {
+    height: 130vh;
+  }
+  .matches {
+    height: 300vh;
+  }
+  .link {
+    height: 240vh;
+  }
+}
+/* A whole phone with large text gets the half phone's layout, but it does have room for the line on how a sport is scored. */
+@media (max-width: 31.25rem) and (max-height: 35rem) and (min-height: 640px) and (max-aspect-ratio: 1/1) {
+  .words .sport .brief {
+    display: block;
+  }
+  .sport .name label span {
+    display: none;
+  }
+}
+/* The visitor's own share comes after what fans get, so it stands a little apart. */
+@media (min-height: 47.5rem) {
+  .link .now {
+    margin-top: 24px;
+  }
+}
+/* One wide line and a word left over looks like a mistake beside a big heading. */
+@media (min-width: 47.5rem) {
+  .hero .words > p {
+    text-wrap: balance;
+  }
+}
+/* With large text it would reach the court. */
+@media (min-width: 47.5625rem) and (min-aspect-ratio: 1001/1000) {
+  .name {
+    max-width: min(24rem, var(--measure) - 5vw);
+  }
+}
+/* The form is as tall as a score and its line, so the visitor's own sport keeps the heading and arrows in place too. */
+@media (min-width: 47.5625rem) and (min-height: 43.8125rem) and (min-aspect-ratio: 1001/1000) {
+  .sport .name {
+    display: grid;
+    align-content: center;
+    min-height: calc(2.84 * clamp(1.0625rem, 1.35vw, 1.5rem) + 0.8 * clamp(3.75rem, 7.8vw, 8.5rem) + 26px);
+  }
+}
+@media (min-width: 106.25rem) and (min-height: 56.25rem) {
+  .share {
+    min-height: 58px;
+    padding: 0 22px;
+    font-size: 1.25rem;
+  }
+  .score em {
+    font-size: 1.0625rem;
+  }
+  .name input {
+    height: 64px;
+    font-size: 1.375rem;
+  }
+  .button {
+    min-height: 68px;
+    font-size: 1.4rem;
+  }
+  .picks button {
+    height: 58px;
+    font-size: 1.25rem;
+  }
+  .picks .step {
+    width: 58px;
+  }
+  .nav button,
+  .small,
+  .cue,
+  .words .tag,
+  .name label {
+    font-size: 1.25rem;
+  }
+  .small {
+    min-height: 52px;
+  }
+}

@@ -62,6 +62,34 @@ view, and seven squads or more get tighter rows. More than ten go down to one li
 phone with little height, such as a small one with the browser's bars showing. The scoring sheets use it to keep every
 button in reach without scrolling.
 
+## Landing page
+
+One 3D court from top to bottom, with a ball that follows the scroll. `components/landing/scene.ts` draws the court and
+`Landing.tsx` holds the words. Each `data-stop` section is one stop, and its height in `Landing.module.css` is how long
+the ball stays there.
+
+- Sports play one at a time and are tagged "Built in". The last stop takes any name the visitor types, so the page never
+  looks like a closed list. To add a sport, add it to `GAMES`, give it a court and a ball path in `scene.ts`, and add its
+  words to `BUILT_IN`.
+- The four chapter links jump straight there and the ball flies over, so nothing in between flashes past. The words
+  wait for the ball to land. A jump over several stops follows a dashed line instead of showing them. The links sit beside the logo on a wide screen and along the bottom of a tall one, and never
+  move when Sign in appears.
+- Between stops the words fade out, a short caption says where the ball is going, and the next words fade in. The fades run
+  on a clock, so words are never left half there. New words wait until the old ones are gone. Wherever the scroll stops
+  with words up, the scene beside them finishes too, so the two always agree (`restOn` in
+  `Landing.tsx`).
+- Scrolling plays the auction and the table, and their first step says so. Tab reaches a button in each ("Next call", "Next result") that plays the same
+  steps. It only shows while focused, on a row of its own.
+- On a wide screen the court sits beside the words. On a tall one it fits itself into the space above them.
+- With reduced motion the court jumps between still scenes. Without WebGL, or in a window too small to hold a scene and its
+  words (`CRAMPED`), the page is plain text on blue.
+- Window sizes in the media queries are in rem, so someone who turns up their browser's text size gets the layout for a
+  smaller window instead of words that run into each other.
+- A window that changes height stays at the same stop, with whatever was typed still there.
+- Big stamps on the court and in the footer are in capitals, because this typeface's S and C look lowercase at that size.
+  A sport's name keeps its small letters, so a first letter C or V is set a little larger instead.
+- Teams level for first both show "=1" on the table's columns, as printed sports tables do.
+
 ## Rules
 
 1. **One yellow thing.** `ball` marks the next action on a screen, or the number in front when there
