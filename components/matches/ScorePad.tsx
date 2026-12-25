@@ -71,7 +71,7 @@ type Mode = 'main' | 'enter' | 'confirm';
 
 type PadProps = { match: Match; data: BracketView; onClose: () => void };
 
-/** The pad for one match. Starts over if a correction swaps its teams, so a score never goes to the wrong ones. */
+/** The pad for one match. Starts over if its teams are swapped, so a score never goes to the wrong ones. */
 function ScorePad(props: PadProps) {
   const teams = `${props.match.teamAId}-${props.match.teamBId}`;
   const [opened] = useState(teams);
@@ -185,7 +185,7 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
         {header(cricket ? 'Who bats first?' : 'Ready to play')}
         {newTeams && (
           <p role="status" className="text-warning">
-            An earlier result was corrected, so this match has new teams.
+            An earlier result or the points for a win changed, so this match has new teams.
           </p>
         )}
         <div className="flex flex-col gap-3">
