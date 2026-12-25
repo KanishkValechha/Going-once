@@ -196,7 +196,7 @@ export function lockReason(m: Match, data: BracketView): string | null {
     : null;
 }
 
-/** What a corrected group result did to the knockout: "Titans go through instead of Hawks." */
+/** What a corrected group result, or new points for a win, did to the knockout: "Titans go through instead of Hawks." */
 export function knockoutChangeLine(
   change: NonNullable<FunctionReturnType<typeof api.bracket.recordResult>>,
   data: BracketView,

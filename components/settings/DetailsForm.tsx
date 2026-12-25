@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from 'convex/react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
-import { useTournament } from '@/components/shell/TournamentContext';
+import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { RulesFields, draftOf, readDraft, type RulesDraft } from '@/components/sport/RulesFields';
 import { SportPicker } from '@/components/sport/SportPicker';
 import { FormatPicker } from '@/components/tournaments/FormatPicker';
@@ -16,6 +16,7 @@ import { Preset } from '@/components/ui/preset';
 import { SPORTS, describeRules, rulesOf, rulesProblem, type Sport } from '@/convex/lib/sports';
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
+import { knockoutChangeLine } from '@/helpers/matches';
 import { FORMAT_LABEL } from '@/helpers/tournament';
 import { useEdits } from '@/helpers/useEdits';
 import { cn } from '@/lib/utils';
@@ -67,6 +68,7 @@ function check(form: {
 /** Name, format and the auction numbers, saved together. */
 export function DetailsForm() {
   const { id, tournament } = useTournament();
+  const matches = useTournamentQuery(api.bracket.view);
   const update = useMutation(api.tournaments.update);
   const confirm = useConfirm();
   const saved = {
@@ -135,28 +137,31 @@ export function DetailsForm() {
     if (!edits || check(edits.form).blocker) return;
     const sent = edits.changed;
     setBusy(true);
+    let change: Awaited<ReturnType<typeof update>> = null;
     const ok = await send(sent, () =>
-      attempt(
-        () =>
-          update({
-            tournamentId: id,
-            name: sent.name?.trim(),
-            // Rules never go without their sport, or they could end up on somebody else's pick.
-            sport: sent.game && (sent.game.sport ?? 'other'),
-            rules: sent.game && readDraft(sent.game.rules),
-            // A new sport brings its own points for a win, so say which ones to use.
-            winPoints: toNumber(sent.game ? edits.form.winPoints : sent.winPoints),
-            format: sent.format,
-            defaultBudget: toNumber(sent.purse),
-            rosterSize: toNumber(sent.squad),
-            minBidIncrement: toNumber(sent.step),
-            minBid: toNumber(sent.minBid),
-          }),
-        'Could not save the settings',
-      ),
+      attempt(async () => {
+        change = await update({
+          tournamentId: id,
+          name: sent.name?.trim(),
+          // Rules never go without their sport, or they could end up on somebody else's pick.
+          sport: sent.game && (sent.game.sport ?? 'other'),
+          rules: sent.game && readDraft(sent.game.rules),
+          // A new sport brings its own points for a win, so say which ones to use.
+          winPoints: toNumber(sent.game ? edits.form.winPoints : sent.winPoints),
+          format: sent.format,
+          defaultBudget: toNumber(sent.purse),
+          rosterSize: toNumber(sent.squad),
+          minBidIncrement: toNumber(sent.step),
+          minBid: toNumber(sent.minBid),
+        });
+      }, 'Could not save the settings'),
     );
     setBusy(false);
-    if (ok) toast.success('Settings saved');
+    if (!ok) return;
+    toast.success(
+      'Settings saved',
+      change && matches ? { description: knockoutChangeLine(change, matches), duration: 8000 } : undefined,
+    );
   }
 
   return (

@@ -24,6 +24,7 @@ import {
   type Side,
 } from './lib/scoring';
 import { rulesOf } from './lib/sports';
+import { REMOVED_TEAM } from './lib/teams';
 
 // ---------------------------------------------------------------------------
 // Pure bracket maths — no ctx, easy to reason about.
@@ -447,16 +448,20 @@ function orderedQualifierLabels(groupCount: number, advancePerGroup: number): st
   return labels;
 }
 
-/** Teams that got into the knockout, or dropped out of it, when a group result was corrected. */
-type KnockoutChange = { through: Id<'teams'>[]; out: Id<'teams'>[] };
+/** Teams that got into the knockout, or dropped out of it, when the group tables changed. */
+export type KnockoutChange = { through: Id<'teams'>[]; out: Id<'teams'>[] };
 
 /**
  * Once every group match is done, fill the knockout from the group standings.
- * Correcting a group result after that fills it again, and returns who changed
- * if the pairings did. Throws once a knockout match has started, which also
- * undoes the correction.
+ * Correcting a group result or changing the points for a win after that fills it
+ * again, and returns who changed if the pairings did. Throws once a knockout match
+ * has started, which also undoes the change. `locked` ends that message.
  */
-async function fillKnockout(ctx: MutationCtx, bracket: Doc<'brackets'>): Promise<KnockoutChange | null> {
+export async function fillKnockout(
+  ctx: MutationCtx,
+  bracket: Doc<'brackets'>,
+  locked = 'group results are locked',
+): Promise<KnockoutChange | null> {
   if (bracket.format !== 'groups_knockout') return null;
   const all = await ctx.db
     .query('matches')
@@ -466,7 +471,7 @@ async function fillKnockout(ctx: MutationCtx, bracket: Doc<'brackets'>): Promise
   if (groupMatches.some((m) => m.status !== 'done')) return null; // group stage unfinished
   // Filling the knockout finishes its byes, so those don't count as played.
   if (all.some((m) => m.stage === 'knockout' && !m.isBye && (m.isLive || m.status === 'done'))) {
-    throw new ConvexError('A knockout match has already started, so group results are locked');
+    throw new ConvexError(`A knockout match has already started, so ${locked}`);
   }
 
   const tournament = await ctx.db.get('tournaments', bracket.tournamentId);
@@ -516,7 +521,7 @@ async function fillKnockout(ctx: MutationCtx, bracket: Doc<'brackets'>): Promise
   };
 }
 
-/** The teams somebody saw when they acted, in case a correction has swapped them since. */
+/** The teams somebody saw when they acted, in case a change to the group tables has swapped them since. */
 const teamsValidator = v.object({ a: v.optional(v.id('teams')), b: v.optional(v.id('teams')) });
 
 function checkTeams(match: Doc<'matches'>, seen: Infer<typeof teamsValidator> | undefined) {
@@ -880,7 +885,7 @@ export async function buildBracketView(ctx: QueryCtx, tournamentId: Id<'tourname
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
     .take(100);
   const teamById = new Map(teams.map((t) => [t._id, t]));
-  const nameOf = (id: Id<'teams'> | undefined) => (id ? (teamById.get(id)?.name ?? null) : null);
+  const nameOf = (id: Id<'teams'> | undefined) => (id ? (teamById.get(id)?.name ?? REMOVED_TEAM) : null);
   const logoOf = async (id: Id<'teams'> | undefined) => {
     const logoStorageId = id ? teamById.get(id)?.logoStorageId : undefined;
     return logoStorageId ? await ctx.storage.getUrl(logoStorageId) : null;
