@@ -14,6 +14,7 @@ import {
   setsWon,
   undoBall,
   withInnings,
+  type Cricket,
   type Innings,
 } from '@/convex/lib/scoring';
 import type { Match, Side } from '@/helpers/matches';
@@ -38,11 +39,16 @@ function changeScore(m: Match, side: Side, change: (n: number) => number): Parti
   return side === 'A' ? { scoreA: clampScore(change(m.scoreA ?? 0)) } : { scoreB: clampScore(change(m.scoreB ?? 0)) };
 }
 
+/** Mirrors `saveCricket` on the server. */
+function saveCricket(cricket: Cricket): Partial<Match> {
+  return { cricket, scoreA: cricket.a.runs, scoreB: cricket.b.runs };
+}
+
 function changeBatting(m: Match, change: (inn: Innings) => Innings | null): Partial<Match> {
   if (!m.cricket) return {};
   const side = battingSide(m.cricket);
   const next = change(inningsOf(m.cricket, side));
-  return next ? { cricket: withInnings(m.cricket, side, next) } : {};
+  return next ? saveCricket(withInnings(m.cricket, side, next)) : {};
 }
 
 /** Mirrors `endSet` on the server. */
@@ -66,7 +72,7 @@ function changeInnings(m: Match, innings: 1 | 2): Partial<Match> {
   if (!m.cricket) return {};
   const chase = inningsOf(m.cricket, otherSide(m.cricket.first));
   if (innings === 1 && (chase.balls > 0 || chase.runs > 0)) return {};
-  return { cricket: { ...m.cricket, innings } };
+  return saveCricket({ ...m.cricket, innings });
 }
 
 /**
