@@ -130,4 +130,18 @@ describe('a tournament that a team was already removed from', () => {
     const final = (await view()).matches.find((m) => m.round === 1)!;
     expect([final.teamAName, final.teamBName]).toContain('Removed team');
   });
+
+  test('sends them through by name, and the team they meet can be given the win', async () => {
+    await draw('groups_knockout');
+    await vanish();
+    await play(true);
+    const semi = (await view()).matches.find(
+      (m) => m.stage === 'knockout' && (m.teamAId === hawks || m.teamBId === hawks),
+    )!;
+    const opponent = semi.teamAId === hawks ? semi.teamBName : semi.teamAName;
+    expect([semi.teamAName, semi.teamBName]).toContain('Removed team');
+    await record(semi, semi.teamAId === hawks ? 0 : 1, semi.teamAId === hawks ? 1 : 0);
+    const final = (await view()).matches.find((m) => m.label === 'Final')!;
+    expect([final.teamAName, final.teamBName]).toContain(opponent);
+  });
 });
