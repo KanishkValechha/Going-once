@@ -5,6 +5,8 @@
 @custom-variant tv (@media (min-width: 1700px));
 /* A small phone, or one with the browser's bars showing. */
 @custom-variant short (@media (max-width: 639px) and (max-height: 740px));
+/* While the connection notice is up. */
+@custom-variant cut-off (:root:has([data-connection-notice]) &);
 
 /*
   Going Once design system: "Hard court".
@@ -65,6 +67,11 @@
   /* How tall the header above a <Band> is. */
   --header: calc(4.5rem + env(safe-area-inset-top));
   --live-tint: #fde7e5;
+}
+
+/* The connection notice sits at the top. Anything else that sticks there moves below it. */
+:root:has([data-connection-notice]) {
+  --below-notice: calc(4.25rem + env(safe-area-inset-top));
 }
 
 @theme inline {

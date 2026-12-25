@@ -98,6 +98,21 @@ in step across the stops, and only show what the app can do.
 - Big stamps on the court and in the footer are in capitals, because this typeface's S and C look lowercase at that size.
   A sport's name keeps its small letters, so a first letter C or V is set a little larger instead.
 
+## Lost connection
+
+`<ConnectionNotice>` is mounted once, around the whole app, and tells everyone when nothing is getting through. Don't add
+another one to a screen.
+
+- It waits four seconds, because most drops are over by then. It doesn't count time spent on another tab or app.
+- It sits over the page header, above dialogs, and never over a bid or a score button. Toasts move below it. Anything else
+  that sticks to the top uses `var(--below-notice, …)`.
+- It replaces the words of anything that is loading, so the two never disagree: `cut-off:invisible` hides them.
+- It says what the drop means for whoever is looking. Nobody can tell whether a change arrived, so it says "not confirmed
+  yet", never "saved" or "not saved".
+- Convex keeps changes made without a connection and sends them in order, once each, when it is back. Scoring relies on
+  that, and leaving the page asks first. The console must not: a bid or a sale that lands minutes late can hit the wrong
+  player. So `useBusy()` refuses the tap and says so.
+
 ## Rules
 
 1. **One yellow thing.** `ball` marks the next action on a screen, or the number in front when there
@@ -179,6 +194,8 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Next action                       | `<Button variant="ball">`             |
 | Ask before losing something       | `useConfirm()`                        |
 | Run a mutation and show its error | `attempt()` from `helpers/errors`     |
+| Run one on the auction console    | `useBusy()`                           |
+| Say the connection is gone        | `<ConnectionNotice>`, already there   |
 | Team identity                     | `<TeamBib>` inside `<TeamsProvider>`  |
 | Switch views on one screen        | `<Segmented>`                         |
 | Page title and one live fact      | `<TitleBand>`                         |

@@ -193,7 +193,7 @@ export function RegistrationForm({
         // Stays in view, so nobody scrolls past it and pays, or misses that they need to send again.
         <p
           role="alert"
-          className="sticky top-3 z-10 mb-6 rounded-lg bg-warning-tint p-3 font-semibold text-warning shadow-float"
+          className="sticky top-[var(--below-notice,0.75rem)] z-10 mb-6 rounded-lg bg-warning-tint p-3 font-semibold text-warning shadow-float"
         >
           {notice}
         </p>

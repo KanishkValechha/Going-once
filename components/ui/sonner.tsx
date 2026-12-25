@@ -8,6 +8,8 @@ function Toaster(props: ToasterProps) {
     <Sonner
       theme="light"
       position="top-center"
+      offset={{ top: 'var(--below-notice, 24px)' }}
+      mobileOffset={{ top: 'var(--below-notice, 16px)' }}
       toastOptions={{
         style: { fontFamily: 'var(--font-body), system-ui, sans-serif', fontSize: '1rem' },
         classNames: {
