@@ -24,6 +24,7 @@ import {
   type Side,
 } from './lib/scoring';
 import { rulesOf } from './lib/sports';
+import { REMOVED_TEAM } from './lib/teams';
 
 // ---------------------------------------------------------------------------
 // Pure bracket maths — no ctx, easy to reason about.
@@ -884,7 +885,7 @@ export async function buildBracketView(ctx: QueryCtx, tournamentId: Id<'tourname
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
     .take(100);
   const teamById = new Map(teams.map((t) => [t._id, t]));
-  const nameOf = (id: Id<'teams'> | undefined) => (id ? (teamById.get(id)?.name ?? null) : null);
+  const nameOf = (id: Id<'teams'> | undefined) => (id ? (teamById.get(id)?.name ?? REMOVED_TEAM) : null);
   const logoOf = async (id: Id<'teams'> | undefined) => {
     const logoStorageId = id ? teamById.get(id)?.logoStorageId : undefined;
     return logoStorageId ? await ctx.storage.getUrl(logoStorageId) : null;
