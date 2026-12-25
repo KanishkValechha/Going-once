@@ -39,7 +39,9 @@ type First = {
  * It follows every stage the whole time, not only the one on screen. Convex sends the changes from one moment
  * together, so the next stage arrives complete and the projector never waits in between.
  */
-export function LiveScreen({ token, startOnTable, first }: { token: string; startOnTable: boolean; first: First }) {
+export function LiveScreen({ token, startOnTable, ...props }: { token: string; startOnTable: boolean; first: First }) {
+  // Kept from the first time. The server can answer again while the page is open, and know less.
+  const [first] = useState(props.first);
   const info = useQuery(api.live.phase, { token }) ?? first.info;
   const board = useQuery(api.auction.liveBoard, { token }) ?? first.board;
   const ticker = useQuery(api.auction.liveTicker, { token }) ?? first.ticker;
@@ -118,7 +120,8 @@ function LiveHeader({
   actions,
   children,
 }: {
-  /** Left out, with `share`, until the tournament is known. */ name?: string;
+  /** Left out, with `share`, until the tournament is known. */
+  name?: string;
   share?: Shareable;
   nameClassName?: string;
   className?: string;
@@ -168,8 +171,7 @@ function MatchPhase({
   closed: boolean;
   startOnTable: boolean;
 }) {
-  // Points only show up as they are tapped once we are connected, so a pad opened sooner waits for that.
-  const { openMatch, pad } = useScorePad(connected ? data : null);
+  const { openMatch, pad } = useScorePad(data, connected);
   // Until someone picks a tab, show the scores, then the result once it's over.
   const [picked, setPicked] = useState<LiveTab | null>(startOnTable ? 'table' : null);
   const tab = picked ?? (final ? 'table' : 'matches');
@@ -224,7 +226,7 @@ function MatchPhase({
           <Scores data={data} tab={tab} onSelect={onSelect} over={!!champion} />
         )}
       </main>
-      {pad}
+      {canScore && pad}
       <nav
         aria-label="Sections"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"

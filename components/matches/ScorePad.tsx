@@ -35,8 +35,9 @@ const SIDES = ['A', 'B'] as const;
 /**
  * Opens the score pad for a match. Returns the opener and the pad itself:
  * `const { openMatch, pad } = useScorePad(data)`.
+ * Until the page is `connected` the pad only says so, because points tapped before that would not show up.
  */
-export function useScorePad(data: BracketView | null | undefined) {
+export function useScorePad(data: BracketView | null | undefined, connected = true) {
   const [matchId, setMatchId] = useState<Id<'matches'> | null>(null);
   const [open, setOpen] = useState(false);
   const match = data?.matches.find((m) => m._id === matchId);
@@ -50,7 +51,14 @@ export function useScorePad(data: BracketView | null | undefined) {
       <Dialog open={open && !!match} onOpenChange={setOpen}>
         {data && match && (
           <DialogContent className="short:gap-3">
-            <ScorePad key={match._id} match={match} data={data} onClose={() => setOpen(false)} />
+            {connected ? (
+              <ScorePad key={match._id} match={match} data={data} onClose={() => setOpen(false)} />
+            ) : (
+              <DialogHeader>
+                <DialogTitle>Connecting…</DialogTitle>
+                <DialogDescription>You can score this match in a moment.</DialogDescription>
+              </DialogHeader>
+            )}
           </DialogContent>
         )}
       </Dialog>

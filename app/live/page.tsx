@@ -15,7 +15,7 @@ const tokenOf = async ({ searchParams }: Props) => {
 /** One fetch per request, shared by the metadata and the page. */
 const loadPhase = cache((token: string) => fetchQuery(api.live.phase, { token }).catch(() => undefined));
 
-/** Usually takes a few hundredths of a second. Past this the page goes out without it, and the browser asks instead. */
+/** Usually takes a few hundredths of a second. Past this the page goes out without it and waits for the browser's own answer. */
 const WAIT_MS = 500;
 const soon = <T,>(answer: Promise<T>) =>
   Promise.race([answer.catch(() => undefined), new Promise<undefined>((done) => setTimeout(done, WAIT_MS))]);
@@ -56,5 +56,5 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function LivePage(props: Props) {
   const token = await tokenOf(props);
   const { view } = await props.searchParams;
-  return <LiveScreen token={token} startOnTable={view === 'table'} first={await loadLive(token)} />;
+  return <LiveScreen key={token} token={token} startOnTable={view === 'table'} first={await loadLive(token)} />;
 }
