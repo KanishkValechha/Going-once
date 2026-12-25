@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Going Once',
     short_name: 'Going Once',
-    description: 'Run the player auction, the matches and the table for your tournament.',
+    description: 'Host your whole tournament: the player auction, the matches, the table and one live link.',
     start_url: '/admin',
     display: 'standalone',
     background_color: '#f1f4f9',

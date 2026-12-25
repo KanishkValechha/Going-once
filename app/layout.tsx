@@ -24,8 +24,8 @@ const siteUrl = process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI;
 
 export const metadata: Metadata = {
   ...(siteUrl ? { metadataBase: new URL('/', siteUrl) } : {}),
-  title: { default: 'Going Once: player auctions and live tournaments', template: '%s · Going Once' },
-  description: 'Run the player auction, the matches and the table for your tournament, and share one live link.',
+  title: { default: 'Going Once: host your whole sports tournament', template: '%s · Going Once' },
+  description: 'Auction the players, draw the matches, score them from a phone and share one live link with everyone.',
   applicationName: 'Going Once',
 };
 
