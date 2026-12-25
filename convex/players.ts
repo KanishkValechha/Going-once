@@ -1,6 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query } from './_generated/server';
 import { requireAccessForPlayer, requireTournamentAccess, requireUser } from './lib/auth';
+import { guardLeadingBid } from './lib/leadingBid';
 import { clearLot, insertPlayer, lotOf, refundTeam } from './lib/players';
 import { releaseRegistrationForPlayer } from './lib/registrationStore';
 
@@ -73,6 +74,7 @@ export const remove = mutation({
     await requireAccessForPlayer(ctx, args.playerId);
     const player = await ctx.db.get('players', args.playerId);
     if (!player) return null;
+    const checkLeadingBid = await guardLeadingBid(ctx, player.tournamentId);
 
     // If this player is the live lot, clear the auction state — otherwise the
     // console strands on a deleted active player and the live screen shows a
@@ -92,6 +94,7 @@ export const remove = mutation({
     await releaseRegistrationForPlayer(ctx, args.playerId);
 
     await ctx.db.delete('players', args.playerId);
+    await checkLeadingBid();
     return null;
   },
 });
@@ -122,6 +125,7 @@ export const directAssign = mutation({
     if ((await lotOf(ctx, player))?.phase === 'bidding') {
       throw new ConvexError(`${player.name} is up for bidding. Mark them sold or unsold in Auction, then assign them.`);
     }
+    const checkLeadingBid = await guardLeadingBid(ctx, player.tournamentId);
 
     // Undo any prior assignment first, refunding the previous team. This also
     // makes re-assigning to the *same* team a no-op net change to its budget.
@@ -141,6 +145,7 @@ export const directAssign = mutation({
       remainingBudget: team.remainingBudget - args.price,
       playersWon: team.playersWon + 1,
     });
+    await checkLeadingBid();
     return null;
   },
 });
@@ -156,6 +161,7 @@ export const unassign = mutation({
     const player = await ctx.db.get('players', args.playerId);
     if (!player) throw new ConvexError('Player not found');
     if (player.status !== 'sold') return null;
+    const checkLeadingBid = await guardLeadingBid(ctx, player.tournamentId);
 
     await refundTeam(ctx, player);
 
@@ -168,6 +174,7 @@ export const unassign = mutation({
     // Their sale may still be on screen, where they would now read as unsold.
     const lot = await lotOf(ctx, player);
     if (lot?.phase === 'result') await clearLot(ctx, lot);
+    await checkLeadingBid();
     return null;
   },
 });
