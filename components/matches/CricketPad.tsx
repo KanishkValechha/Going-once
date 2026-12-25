@@ -44,7 +44,6 @@ export function CricketPad({
   const confirm = useConfirm();
   const [noBall, setNoBall] = useState(false);
   const [correcting, setCorrecting] = useState(false);
-  const [busy, setBusy] = useState(false);
   const side = battingSide(c);
   const other = otherSide(side);
   const inn = inningsOf(c, side);
@@ -57,9 +56,7 @@ export function CricketPad({
   };
 
   async function changeInnings(innings: 1 | 2) {
-    setBusy(true);
     await attempt(() => scoring.changeInnings({ matchId, innings }), 'Could not change the innings');
-    setBusy(false);
   }
 
   async function finish() {
@@ -84,8 +81,8 @@ export function CricketPad({
         name={names[side]}
         onBack={() => setCorrecting(false)}
         onSave={async (next) => {
-          const ok = await attempt(() => scoring.correct({ matchId, ...next }), 'Could not correct the score');
-          if (ok) setCorrecting(false);
+          setCorrecting(false);
+          await attempt(() => scoring.correct({ matchId, ...next }), 'Could not correct the score');
         }}
       />
     );
@@ -186,12 +183,7 @@ export function CricketPad({
           >
             <Undo2 /> Undo ball
           </Button>
-          <Button
-            variant={over ? 'ball' : 'ghost'}
-            size={over ? 'lg' : 'default'}
-            disabled={busy}
-            onClick={() => void finish()}
-          >
+          <Button variant={over ? 'ball' : 'ghost'} size={over ? 'lg' : 'default'} onClick={() => void finish()}>
             <span className="truncate">
               {c.innings === 1 ? (over ? 'Start the chase' : 'End innings') : 'End match'}
             </span>
@@ -204,7 +196,7 @@ export function CricketPad({
         ) : (
           inn.balls === 0 &&
           inn.runs === 0 && (
-            <Button variant="ghost" disabled={busy} onClick={() => void changeInnings(1)}>
+            <Button variant="ghost" onClick={() => void changeInnings(1)}>
               Back to the first innings
             </Button>
           )

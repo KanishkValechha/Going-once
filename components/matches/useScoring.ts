@@ -20,9 +20,9 @@ import {
 import type { Match, Side } from '@/helpers/matches';
 import type { Id } from '@/types';
 
-/** Show a match change at once in whichever bracket queries are on screen. */
+/** Show a match change at once in whichever bracket queries are on screen. The server refuses it once the match is over. */
 function patchMatch(store: OptimisticLocalStore, matchId: Id<'matches'>, change: (m: Match) => Partial<Match>) {
-  const apply = (matches: Match[]) => matches.map((m) => (m._id === matchId ? { ...m, ...change(m) } : m));
+  const apply = (matches: Match[]) => matches.map((m) => (m._id === matchId && m.isLive ? { ...m, ...change(m) } : m));
   for (const { args, value } of store.getAllQueries(api.bracket.view)) {
     if (value) store.setQuery(api.bracket.view, args, { ...value, matches: apply(value.matches) });
   }
@@ -76,8 +76,8 @@ function changeInnings(m: Match, innings: 1 | 2): Partial<Match> {
 }
 
 /**
- * Every scoring mutation. Taps show straight away and settle when the server answers. That goes for ending a set or an
- * innings too: without a connection the next points would otherwise show in the wrong one.
+ * Every scoring mutation. Taps on the running score show straight away and settle when the server answers. That goes
+ * for ending a set or an innings too: without a connection the next points would otherwise show in the wrong one.
  */
 export function useScoring() {
   return {
@@ -104,7 +104,9 @@ export function useScoring() {
     undoBall: useMutation(api.bracket.undoLastBall).withOptimisticUpdate((store, { matchId }) =>
       patchMatch(store, matchId, (m) => changeBatting(m, undoBall)),
     ),
-    correct: useMutation(api.bracket.correctInnings),
+    correct: useMutation(api.bracket.correctInnings).withOptimisticUpdate((store, { matchId, runs, wickets, balls }) =>
+      patchMatch(store, matchId, (m) => changeBatting(m, () => ({ runs, wickets, balls, log: [] }))),
+    ),
     changeInnings: useMutation(api.bracket.changeInnings).withOptimisticUpdate((store, { matchId, innings }) =>
       patchMatch(store, matchId, (m) => changeInnings(m, innings)),
     ),
