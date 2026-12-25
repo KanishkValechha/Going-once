@@ -185,7 +185,7 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
         {header(cricket ? 'Who bats first?' : 'Ready to play')}
         {newTeams && (
           <p role="status" className="text-warning">
-            An earlier result was corrected, so this match has new teams.
+            An earlier result or the points for a win changed, so this match has new teams.
           </p>
         )}
         <div className="flex flex-col gap-3">
