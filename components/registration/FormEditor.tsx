@@ -132,10 +132,9 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
     // While a save is on its way, going back to the old value is a change too.
     const differs = sending.has(form.tournamentId) || !same(next, toDraft(form));
     setDraft(next);
+    storeUnsavedEdits(form.tournamentId, differs ? { draft: next, base } : null);
     setIsDirty(differs);
     setError(null);
-    // Last, because it throws when the browser's storage is full. The form can still be saved then.
-    storeUnsavedEdits(form.tournamentId, differs ? { draft: next, base } : null);
   }
   function changeQuestion(id: string, patch: Partial<QuestionDraft>) {
     change({ questions: draft.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)) });
@@ -172,11 +171,14 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
       // The server refuses if yet another save lands before this one does.
       const saved = await save({ tournamentId: form.tournamentId, config, replaces: revision });
       setBase(saved);
-      // Keeps what was typed meanwhile. The stored edits can't tell, because storing them may have failed.
-      setDraft((current) => (same(current, draft) ? toDraft(config) : current));
       const later = loadUnsavedEdits(form.tournamentId);
-      const typedLater = later && !same(later.draft, draft);
-      storeUnsavedEdits(form.tournamentId, typedLater ? { ...later, base: saved } : null);
+      if (later && !same(later.draft, draft)) {
+        storeUnsavedEdits(form.tournamentId, { ...later, base: saved });
+      } else {
+        storeUnsavedEdits(form.tournamentId, null);
+        setDraft(toDraft(config));
+        setIsDirty(false);
+      }
     } catch (e) {
       setIsDirty(true);
       setError(errorMessage(e, 'Could not save the form. Check your connection and try again.'));
