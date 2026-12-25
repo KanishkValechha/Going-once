@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { Check, ExternalLink, Pause } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
+import { useBusy } from '@/components/auction/useBusy';
 import { ShareOptions } from '@/components/share/ShareOptions';
 import { FinishOneFirst } from '@/components/tournaments/FinishOneFirst';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,6 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { MAX_ON_AIR } from '@/convex/lib/limits';
-import { attempt } from '@/helpers/errors';
 import { shareTournament } from '@/helpers/share';
 import { derivePhase } from '@/helpers/tournament';
 import { cn } from '@/lib/utils';
@@ -66,7 +65,7 @@ function LiveLinkPanel() {
   const { id, tournament, progress } = useTournament();
   const setLive = useMutation(api.tournaments.setLive);
   const pause = useMutation(api.tournaments.pause);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useBusy();
 
   const onAir = tournament.status === 'live';
   const places = useQuery(api.tournaments.onAir, onAir ? 'skip' : {});
@@ -81,11 +80,9 @@ function LiveLinkPanel() {
         : null;
 
   async function toggle() {
-    setBusy(true);
     const ok = onAir
-      ? await attempt(() => pause({ tournamentId: id }), 'Could not go off air')
-      : await attempt(() => setLive({ tournamentId: id }), 'Could not go on air');
-    setBusy(false);
+      ? await run(() => pause({ tournamentId: id }), 'Could not go off air')
+      : await run(() => setLive({ tournamentId: id }), 'Could not go on air');
     if (ok) toast.success(onAir ? 'Off air. Nothing was lost.' : 'You’re on air. The live link is open.');
   }
 
