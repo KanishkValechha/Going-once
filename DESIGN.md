@@ -150,11 +150,12 @@ landing page and the page for a wrong link go without, since nothing on them is 
   yet", never "saved" or "not saved".
 - Convex keeps changes made without a connection and sends them in order, once each, when it is back. Scoring relies on
   that, so a tap that changes what the next one builds on, such as ending a set or correcting the score, must show at
-  once. Starting a match, undoing the start and saving a result still wait for the server. Leaving the page asks first,
-  except on iPhones, where browsers don't allow it.
+  once. Starting a match, undoing the start and saving a result still wait for the server, and ending a match never
+  replaces a result that somebody else has saved. Leaving the page asks first, except on iPhones, where browsers don't
+  allow it.
 - The console must not work that way: a bid or a sale that lands minutes late can hit the wrong player. So `useBusy()`
   refuses the tap and says so. A tap already on its way when the connection goes can still land late, and nothing else is
-  sent until it has been answered.
+  sent until it has been answered. Only Go off air is always sent, because closing the public link can't wait.
 
 ## Rules
 

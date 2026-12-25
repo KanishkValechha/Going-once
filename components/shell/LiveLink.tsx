@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { Check, ExternalLink, Pause } from 'lucide-react';
 import { toast } from 'sonner';
@@ -17,6 +18,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { MAX_ON_AIR } from '@/convex/lib/limits';
+import { attempt } from '@/helpers/errors';
 import { shareTournament } from '@/helpers/share';
 import { derivePhase } from '@/helpers/tournament';
 import { cn } from '@/lib/utils';
@@ -66,6 +68,7 @@ function LiveLinkPanel() {
   const setLive = useMutation(api.tournaments.setLive);
   const pause = useMutation(api.tournaments.pause);
   const { busy, run } = useBusy();
+  const [closing, setClosing] = useState(false);
 
   const onAir = tournament.status === 'live';
   const places = useQuery(api.tournaments.onAir, onAir ? 'skip' : {});
@@ -79,11 +82,17 @@ function LiveLinkPanel() {
         ? `Add ${needed - progress.playerCount} more players first, so ${progress.teamCount} teams can fill squads of ${tournament.rosterSize}. You can also lower the squad size in Settings.`
         : null;
 
-  async function toggle() {
-    const ok = onAir
-      ? await run(() => pause({ tournamentId: id }), 'Could not go off air')
-      : await run(() => setLive({ tournamentId: id }), 'Could not go on air');
-    if (ok) toast.success(onAir ? 'Off air. Nothing was lost.' : 'You’re on air. The live link is open.');
+  async function goOnAir() {
+    const ok = await run(() => setLive({ tournamentId: id }), 'Could not go on air');
+    if (ok) toast.success('You’re on air. The live link is open.');
+  }
+
+  /** Not through `run`: closing the public link never waits for the auction, and is still wanted if it arrives late. */
+  async function goOffAir() {
+    setClosing(true);
+    const ok = await attempt(() => pause({ tournamentId: id }), 'Could not go off air');
+    setClosing(false);
+    if (ok) toast.success('Off air. Nothing was lost.');
   }
 
   return (
@@ -104,7 +113,7 @@ function LiveLinkPanel() {
       {!onAir && !blocker && places?.full && <FinishOneFirst places={places} />}
       {!onAir && (blocker || !places?.full) && (
         <div className="flex flex-col gap-3">
-          <Button variant="ball" size="lg" disabled={busy || !!blocker || !places} onClick={() => void toggle()}>
+          <Button variant="ball" size="lg" disabled={busy || !!blocker || !places} onClick={() => void goOnAir()}>
             {busy ? 'Going on air…' : 'Go on air'}
           </Button>
           {blocker ? (
@@ -115,8 +124,8 @@ function LiveLinkPanel() {
         </div>
       )}
       {onAir && (
-        <Button variant="ghost" disabled={busy} onClick={() => void toggle()} className="self-start">
-          <Pause /> {busy ? 'Going off air…' : 'Go off air'}
+        <Button variant="ghost" disabled={closing} onClick={() => void goOffAir()} className="self-start">
+          <Pause /> {closing ? 'Going off air…' : 'Go off air'}
         </Button>
       )}
     </>

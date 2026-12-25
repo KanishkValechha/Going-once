@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pencil, Undo2 } from 'lucide-react';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { Button } from '@/components/ui/button';
@@ -47,6 +47,7 @@ export function CricketPad({
   const confirm = useConfirm();
   const [noBall, setNoBall] = useState(false);
   const [correcting, setCorrecting] = useState(false);
+  const [goingBack, setGoingBack] = useState(false);
   const side = battingSide(c);
   const other = otherSide(side);
   const inn = inningsOf(c, side);
@@ -60,6 +61,13 @@ export function CricketPad({
 
   async function changeInnings(innings: 1 | 2) {
     await attempt(() => scoring.changeInnings({ matchId, innings }), 'Could not change the innings');
+  }
+
+  /** "Undo start" takes the place of this button, so a quick second tap must not reach it. */
+  async function backToFirstInnings() {
+    setGoingBack(true);
+    await Promise.all([changeInnings(1), wait(500)]);
+    setGoingBack(false);
   }
 
   async function finish() {
@@ -90,9 +98,7 @@ export function CricketPad({
           // A quick second tap on Save must not land on the pad and count as a wicket.
           await wait(500);
           // A refused score stays here to try again. Scoring goes on without an answer when the connection is gone.
-          const ok = await Promise.race([saving, wait(1000)]);
-          if (ok) setCorrecting(false);
-          return ok;
+          return await Promise.race([saving, wait(1000)]);
         }}
       />
     );
@@ -200,13 +206,13 @@ export function CricketPad({
           </Button>
         </div>
         {c.innings === 1 ? (
-          <Button variant="ghost" onClick={onUndoStart}>
+          <Button variant="ghost" disabled={goingBack} onClick={onUndoStart}>
             Undo start
           </Button>
         ) : (
           inn.balls === 0 &&
           inn.runs === 0 && (
-            <Button variant="ghost" onClick={() => void changeInnings(1)}>
+            <Button variant="ghost" onClick={() => void backToFirstInnings()}>
               Back to the first innings
             </Button>
           )
@@ -300,6 +306,12 @@ function CorrectScore({
   });
   const next = readInnings(text, cricket);
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  /** Not once this form is gone: the other side may have come in to bat, and the form for their score is open now. */
+  function close() {
+    if (form.current) onBack();
+  }
 
   async function save() {
     if (!next) return;
@@ -310,15 +322,17 @@ function CorrectScore({
     // Saving clears the balls so far, so don't when there is nothing to correct.
     if (JSON.stringify(score) === JSON.stringify(readInnings(edits.saved, cricket))) {
       await wait(500); // For a second tap, as above.
-      return onBack();
+      return close();
     }
     // The pad shows the new score before the server agrees. `send` keeps what was typed in case it doesn't.
-    await send(edits.changed, () => onSave(score));
+    const ok = await send(edits.changed, () => onSave(score));
     setBusy(false);
+    if (ok) close();
   }
 
   return (
     <form
+      ref={form}
       onSubmit={(e) => {
         e.preventDefault();
         void save();

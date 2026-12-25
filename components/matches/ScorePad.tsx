@@ -94,7 +94,8 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
     setBusy(true);
     let change: Awaited<ReturnType<typeof scoring.record>> = null;
     const ok = await attempt(async () => {
-      change = await scoring.record({ matchId: match._id, result, decidedFor, teams });
+      const fromRunningScore = mode === 'confirm';
+      change = await scoring.record({ matchId: match._id, result, decidedFor, teams, fromRunningScore });
     }, 'Could not save the result. Try again.');
     setBusy(false);
     if (!ok) return;
