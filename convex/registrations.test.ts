@@ -89,6 +89,20 @@ describe('review', () => {
     expect(await form()).toMatchObject({ pendingCount: 0, approvedCount: 1 });
   });
 
+  test('a rejected sign-up cannot come back once the same person has signed up again', async () => {
+    await submit(entry());
+    const [first] = await listed('pending');
+    await organizer().mutation(api.registrations.reject, { registrationId: first._id });
+    await submit(entry({ name: 'asha rao' }));
+    const [second] = await listed('pending');
+
+    const approveFirst = () => organizer().mutation(api.registrations.approve, { registrationId: first._id });
+    await expect(approveFirst()).rejects.toThrow('signed up again');
+    await organizer().mutation(api.registrations.approve, { registrationId: second._id });
+    await expect(approveFirst()).rejects.toThrow('signed up again');
+    expect(await players()).toHaveLength(1);
+  });
+
   test('deleting needs a rejection first and removes the files', async () => {
     await save(PAID);
     await submit(paid({ photo: JPEG }));
@@ -202,9 +216,21 @@ describe('custom questions', () => {
     await save(FREE);
     expect((await listed('pending'))[0].answers).toEqual([
       { fieldId: 'size', label: 'T-shirt size', value: 'L' },
-      { fieldId: 'days', label: 'Days free', value: 'Sat, Sun' },
+      { fieldId: 'days', label: 'Days free', value: 'Sat\nSun' },
       { fieldId: 'rules', label: 'I accept the rules', value: 'Yes' },
     ]);
+  });
+
+  test('several picks stay separate even when an option has a comma', async () => {
+    const options = ['Sat, morning', 'Sat', 'morning'];
+    await save({
+      ...FREE,
+      customFields: [{ id: 'days', label: 'Days', type: 'multiselect', required: true, options }],
+    });
+    await submit(entry({ answers: [{ fieldId: 'days', values: ['Sat, morning'] }] }));
+    await submit(entry({ name: 'Ravi', answers: [{ fieldId: 'days', values: ['Sat', 'morning'] }] }));
+    const values = (await listed('pending')).map((r) => r.answers[0].value).sort();
+    expect(values).toEqual(['Sat, morning', 'Sat\nmorning'].sort());
   });
 
   test('a dropdown must have options', async () => {

@@ -37,6 +37,21 @@ async function requireUnusedUtr(
   }
 }
 
+/** Fail if this person already has another live sign-up. Rejected ones don't count, so people can retry. */
+async function requireNewPerson(
+  ctx: QueryCtx | MutationCtx,
+  tournamentId: Id<'tournaments'>,
+  person: { name: string; phone: string },
+  message: string,
+) {
+  // Phone alone isn't enough: a parent may register two children from one number.
+  for await (const other of ctx.db
+    .query('registrations')
+    .withIndex('by_tournament_and_phone', (q) => q.eq('tournamentId', tournamentId).eq('phone', person.phone))) {
+    if (other.status !== 'rejected' && other.name.toLowerCase() === person.name.toLowerCase()) fail(message);
+  }
+}
+
 /** Every rule a public submission must pass. Returns the form and the cleaned values to store. */
 async function checkSubmission(ctx: QueryCtx | MutationCtx, args: typeof checkedValidator.type) {
   const form = await ctx.db
@@ -56,14 +71,7 @@ async function checkSubmission(ctx: QueryCtx | MutationCtx, args: typeof checked
 
   const clean = cleanSubmission(form, args);
 
-  // Phone alone isn't enough: a parent may register two children from one number.
-  for await (const other of ctx.db
-    .query('registrations')
-    .withIndex('by_tournament_and_phone', (q) => q.eq('tournamentId', form.tournamentId).eq('phone', clean.phone))) {
-    if (other.status !== 'rejected' && other.name.toLowerCase() === clean.name.toLowerCase()) {
-      fail(`${clean.name} is already registered with this phone number.`);
-    }
-  }
+  await requireNewPerson(ctx, form.tournamentId, clean, `${clean.name} is already registered with this phone number.`);
   if (clean.utr) {
     await requireUnusedUtr(
       ctx,
@@ -218,13 +226,22 @@ export const approve = mutation({
     const { registration, user } = await requireRegistration(ctx, args.registrationId);
     // Two organizers may click at once. The second click must not add a second player.
     if (registration.status === 'approved') return null;
-    if (registration.status === 'rejected' && registration.utr) {
-      await requireUnusedUtr(
+    // They may have signed up again since being rejected.
+    if (registration.status === 'rejected') {
+      await requireNewPerson(
         ctx,
         registration.tournamentId,
-        registration.utr,
-        'Another registration is now using this UTR number. Reject that one first.',
+        registration,
+        `${registration.name} has signed up again since. Use that sign-up instead.`,
       );
+      if (registration.utr) {
+        await requireUnusedUtr(
+          ctx,
+          registration.tournamentId,
+          registration.utr,
+          'Another registration is now using this UTR number. Reject that one first.',
+        );
+      }
     }
     const playerId = await insertPlayer(ctx, registration.tournamentId, {
       name: registration.name,

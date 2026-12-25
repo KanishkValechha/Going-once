@@ -209,7 +209,8 @@ function cleanAnswer(field: CustomField, input: string[]): string | null {
   if (field.type === 'multiselect') {
     if (values.some((value) => !field.options?.includes(value)))
       fail(`Pick from the listed options for "${field.label}".`);
-    return [...new Set(values)].join(', ');
+    // One per line. Options can hold commas, but never a line break.
+    return [...new Set(values)].join('\n');
   }
   if (values.length > 1) fail(`"${field.label}" takes a single answer.`);
   const [value] = values;

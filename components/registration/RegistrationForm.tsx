@@ -43,6 +43,9 @@ function loadDraft(key: string | undefined): Draft {
   }
 }
 
+/** Answers belong to a question and its type, so one that turns into a tick box doesn't start out ticked. */
+const answerKey = (field: CustomField) => `${field.id}:${field.type}`;
+
 /** Drop saved picks the organizer has since removed. They'd be rejected, with no visible way to undo them. */
 function stillOffered(values: string[] | undefined, options: string[] | undefined): string[] {
   return (values ?? []).filter((value) => !options?.length || options.includes(value));
@@ -80,7 +83,7 @@ export function RegistrationForm({
   const [imagesLoading, setImagesLoading] = useState(0);
 
   const role = stillOffered([draft.role], form.roleField.options)[0] ?? '';
-  const answerTo = (field: CustomField) => stillOffered(draft.answers[field.id], field.options);
+  const answerTo = (field: CustomField) => stillOffered(draft.answers[answerKey(field)], field.options);
   const trackImage = (isLoading: boolean) => setImagesLoading((count) => count + (isLoading ? 1 : -1));
 
   function change(patch: Partial<Draft>) {
@@ -185,7 +188,7 @@ export function RegistrationForm({
                 key={field.id}
                 field={field}
                 values={answerTo(field)}
-                onChange={(values) => change({ answers: { ...draft.answers, [field.id]: values } })}
+                onChange={(values) => change({ answers: { ...draft.answers, [answerKey(field)]: values } })}
               />
             ))}
           </div>
@@ -390,7 +393,6 @@ function ImagePicker({
   onLoading: (isLoading: boolean) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -401,9 +403,7 @@ function ImagePicker({
     setFailed(false);
     onLoading(true);
     try {
-      const compressed = await compressImage(file);
-      onChange(compressed);
-      setPreview(URL.createObjectURL(compressed));
+      onChange(await compressImage(file));
     } catch {
       setFailed(true);
     } finally {
@@ -412,16 +412,10 @@ function ImagePicker({
     }
   }
 
-  useEffect(() => {
-    if (!preview) return;
-    return () => URL.revokeObjectURL(preview);
-  }, [preview]);
-
-  const shown = image && preview;
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        {shown && <img src={shown} alt="" className="mr-2 size-20 rounded-lg bg-surface-2 object-cover" />}
+        {image && <Thumbnail image={image} />}
         <input
           ref={input}
           type="file"
@@ -434,16 +428,11 @@ function ImagePicker({
           }}
         />
         <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
-          <ImagePlus /> {busy ? 'Preparing image…' : shown ? `Change ${noun}` : `Add ${noun}`}
+          <ImagePlus /> {busy ? 'Preparing image…' : image ? `Change ${noun}` : `Add ${noun}`}
         </Button>
-        {shown && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              onChange(null);
-              setPreview(null);
-            }}
-          >
+        {image && (
+          // Off while a replacement loads, or it would come back after being removed.
+          <Button variant="ghost" disabled={busy} onClick={() => onChange(null)}>
             <X /> Remove
           </Button>
         )}
@@ -455,6 +444,16 @@ function ImagePicker({
       )}
     </>
   );
+}
+
+function Thumbnail({ image }: { image: Blob }) {
+  const img = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(image);
+    if (img.current) img.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
+  return <img ref={img} alt="" className="mr-2 size-20 rounded-lg bg-surface-2 object-cover" />;
 }
 
 function Payment({
