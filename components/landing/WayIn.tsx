@@ -1,11 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { useWayIn } from '@/components/landing/useWayIn';
+import { useWayIn, type WayInState } from '@/components/landing/useWayIn';
 
 /** The way into the app. With the note about invitations when `noteClassName` is given. */
-export function WayIn({ className, noteClassName }: { className: string; noteClassName?: string }) {
-  const who = useWayIn();
+export function WayIn({
+  visitor,
+  className,
+  noteClassName,
+}: {
+  visitor: WayInState;
+  className: string;
+  noteClassName?: string;
+}) {
+  const who = useWayIn(visitor);
   if (who === 'member') {
     return (
       <Link href="/admin" className={className}>
@@ -38,8 +46,8 @@ export function WayIn({ className, noteClassName }: { className: string; noteCla
 }
 
 /** One small link for the top bar. Nothing for someone still waiting to be added. */
-export function HeaderWayIn({ className }: { className: string }) {
-  const who = useWayIn();
+export function HeaderWayIn({ visitor, className }: { visitor: WayInState; className: string }) {
+  const who = useWayIn(visitor);
   if (who === 'waiting') return null;
   return who === 'member' ? (
     <Link href="/admin" className={className}>
