@@ -4,6 +4,7 @@ import { Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { budgetStatus, canTeamAfford, maxAffordableBid, playerMinBid } from './lib/budget';
 import { nextBid } from './lib/increment';
+import { refundTeam } from './lib/players';
 import { resolveViewer } from './lib/viewer';
 
 async function getState(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tournaments'>) {
@@ -48,6 +49,19 @@ async function displayedLot(ctx: QueryCtx | MutationCtx, state: AuctionState) {
 // Admin: auction control console
 // ---------------------------------------------------------------------------
 
+/**
+ * Forget a player's bids from an earlier lot. Called whenever they come up, so
+ * undo and reopen only ever see bids from the current lot. This happens at the
+ * start of a lot, not the end, because `reopenLot` still needs the bids of one
+ * that was just resolved. Bids are entered by hand, so there are only ever a
+ * few per player.
+ */
+async function clearOldBids(ctx: MutationCtx, playerId: Id<'players'>) {
+  for await (const b of ctx.db.query('bids').withIndex('by_player_and_seq', (q) => q.eq('playerId', playerId))) {
+    await ctx.db.delete('bids', b._id);
+  }
+}
+
 /** Put a player into active bidding. Rejected if a lot is already live. */
 export const selectPlayer = mutation({
   args: { tournamentId: v.id('tournaments'), playerId: v.id('players') },
@@ -59,6 +73,7 @@ export const selectPlayer = mutation({
     if (!player || player.tournamentId !== args.tournamentId) throw new ConvexError('Player not found');
     if (player.status === 'sold') throw new ConvexError('Player already sold');
 
+    await clearOldBids(ctx, player._id);
     await ctx.db.patch('auctionState', state._id, {
       activePlayerId: args.playerId,
       currentBid: undefined,
@@ -117,6 +132,7 @@ export const revealNextPlayer = mutation({
     }
 
     const pick = pool[Math.floor(Math.random() * pool.length)];
+    await clearOldBids(ctx, pick._id);
     await ctx.db.patch('auctionState', state._id, {
       activePlayerId: pick._id,
       currentBid: undefined,
@@ -268,6 +284,9 @@ export const markSold = mutation({
       throw new ConvexError('No bids placed — mark unsold instead');
     }
 
+    // This sale replaces any team they already had, so only one team ever pays.
+    // Refund before reading the winner, which may be that same team.
+    await refundTeam(ctx, player);
     const team = await ctx.db.get('teams', state.leadingTeamId);
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
     if (!team || !tournament) throw new ConvexError('Auction data missing');
@@ -305,7 +324,9 @@ export const markUnsold = mutation({
     const state = await requireState(ctx, args.tournamentId);
     const player = await activeLot(ctx, state);
     if (!player) throw new ConvexError('No active lot');
-    await ctx.db.patch('players', player._id, { status: 'unsold' });
+    // As in `markSold`: nobody pays for a player who went unsold.
+    await refundTeam(ctx, player);
+    await ctx.db.patch('players', player._id, { status: 'unsold', soldToTeamId: undefined, soldPrice: undefined });
     await ctx.db.patch('auctionState', state._id, {
       currentBid: undefined,
       leadingTeamId: undefined,
