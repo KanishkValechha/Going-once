@@ -32,9 +32,19 @@ export function Band({
 }
 
 /** A <Band> with a page title, and one live fact under it. The right-hand corner stays clear for the court lines. */
-export function TitleBand({ title, detail, aside }: { title: string; detail?: ReactNode; aside?: ReactNode }) {
+export function TitleBand({
+  title,
+  detail,
+  aside,
+  art,
+}: {
+  title: string;
+  detail?: ReactNode;
+  aside?: ReactNode;
+  art?: 'lines' | 'none';
+}) {
   return (
-    <Band className="flex flex-col gap-5 sm:gap-6">
+    <Band art={art} className="flex flex-col gap-5 sm:gap-6">
       <div>
         <h1 className="display text-4xl sm:text-6xl">{title}</h1>
         {detail && <p className="mt-2 text-lg text-white/90 sm:mt-3">{detail}</p>}

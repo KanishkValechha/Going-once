@@ -1,12 +1,14 @@
 'use client';
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useQuery } from 'convex/react';
+import { usePathname } from 'next/navigation';
+import { useConvex, useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import type { Id, TeamWithLogo, Tournament } from '@/types';
 import type { Progress } from '@/helpers/tournament';
-import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
+import { TournamentFrame } from '@/components/shell/Frames';
+import { GateScreen } from '@/components/shell/Gate';
 import { SportProvider } from '@/components/sport/SportProvider';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
 import { Button } from '@/components/ui/button';
@@ -18,13 +20,34 @@ type TournamentValue = {
   teams: TeamWithLogo[];
 };
 
+const NO_TEAMS: TeamWithLogo[] = [];
+
 const TournamentContext = createContext<TournamentValue | null>(null);
+
+/**
+ * What the dashboard already has on this tournament, if that is where you came from. Read once, while the dashboard is
+ * still on screen, so nothing stays subscribed to the whole list.
+ */
+function useFromDashboard(id: Id<'tournaments'>) {
+  const convex = useConvex();
+  const [item] = useState(() =>
+    convex
+      .watchQuery(api.tournaments.dashboard)
+      .localQueryResult()
+      ?.find((t) => t._id === id),
+  );
+  return item;
+}
 
 /** Loads the tournament once for every screen under /admin/[tournamentId]. */
 export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; children: ReactNode }) {
-  const tournament = useQuery(api.tournaments.get, { tournamentId: id });
-  const progress = useQuery(api.tournaments.progress, { tournamentId: id });
+  const known = useFromDashboard(id);
+  const loaded = useQuery(api.tournaments.get, { tournamentId: id });
+  const tournament = loaded === undefined ? known : loaded;
+  const progress = useQuery(api.tournaments.progress, { tournamentId: id }) ?? known;
   const teams = useQuery(api.teams.listByTournament, { tournamentId: id });
+
+  const onHome = usePathname() === `/admin/${id}`;
 
   if (tournament === null) {
     return (
@@ -39,10 +62,13 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
       />
     );
   }
-  if (!tournament || !progress || !teams) return <FullScreenSpinner label="Opening tournament" />;
+  // Home is where the dashboard leads, and it shows no teams, so it doesn't wait for them.
+  if (!tournament || !progress || (!teams && !onHome)) {
+    return <TournamentFrame id={id} tournament={tournament} live={!!progress?.liveMatchCount} />;
+  }
 
   return (
-    <TournamentContext.Provider value={{ id, tournament, progress, teams }}>
+    <TournamentContext.Provider value={{ id, tournament, progress, teams: teams ?? NO_TEAMS }}>
       <SportProvider sport={tournament.sport}>
         <TeamsProvider teams={teams}>{children}</TeamsProvider>
       </SportProvider>
@@ -50,7 +76,7 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
   );
 }
 
-/** The current tournament, its headline counts and its teams. Always loaded. */
+/** The current tournament, its headline counts and its teams. Always loaded, except the teams on Home. */
 export function useTournament(): TournamentValue {
   const value = useContext(TournamentContext);
   if (!value) throw new Error('useTournament must be used under /admin/[tournamentId]');

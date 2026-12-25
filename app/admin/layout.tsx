@@ -1,17 +1,31 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 import { useQuery } from 'convex/react';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
 import { api } from '@/convex/_generated/api';
-import { FullScreenSpinner, GateScreen, SignedIn } from '@/components/shell/Gate';
+import { DashboardFrame, TournamentFrame } from '@/components/shell/Frames';
+import { GateScreen, SignedIn } from '@/components/shell/Gate';
+import { LoadingNote } from '@/components/shell/LoadingNote';
 import { Button } from '@/components/ui/button';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <SignedIn>
+    <SignedIn loading={<AdminLoading />}>
       <InvitedOnly>{children}</InvitedOnly>
     </SignedIn>
+  );
+}
+
+/** Looks like the page that is about to open. */
+function AdminLoading() {
+  const id = usePathname().split('/')[2];
+  if (id) return <TournamentFrame id={id} />;
+  return (
+    <DashboardFrame>
+      <LoadingNote label="Loading tournaments" />
+    </DashboardFrame>
   );
 }
 
@@ -19,7 +33,7 @@ function InvitedOnly({ children }: { children: ReactNode }) {
   const me = useQuery(api.users.currentUser);
   const { signOut, user } = useAuth();
 
-  if (me === undefined) return <FullScreenSpinner />;
+  if (me === undefined) return <AdminLoading />;
   if (me === null) {
     return (
       <GateScreen
