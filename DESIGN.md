@@ -107,8 +107,8 @@ in `Landing.module.css` is how long the ball stays there. `LEG` is how much of t
 - `story.ts` holds what plays when, for the words and the court alike.
 - `useCourt.ts` loads the court, `runCourt.ts` draws it and fades the words as the page scrolls, and `useMoves.ts` is what
   the buttons and keys do. `scroll.ts` turns the scroll position into a stop.
-- `scene.ts` puts the 3D court together from `court/`, which has a file for each stop, the ball, the camera and the paint
-  between stops.
+- `scene.ts` puts the 3D court together, with the logo at the start. `court/` has a file for each stop after that, the
+  ball, the camera and the paint between stops.
 
 The page follows one tournament through one weekend, so visitors see that Going Once hosts all of it and not only the
 auction: Royals buy a player on Friday, win their semifinal on Saturday and the final on Sunday. The draw is painted on
@@ -116,8 +116,9 @@ the court on the way to the semifinal, and again with Royals through on the way 
 in step across the stops, and only show what the app can do.
 
 - Three sports play one at a time and are tagged "Built in". The fourth place shows other games with their own rules, then
-  takes any name the visitor types, so the page never looks like a closed list. To add a sport, add it to `GAMES` in `story.ts`, give it a court and a ball path in `court/matches.ts`, and add its
-  words to `BUILT_IN` in `MatchesStop.tsx`.
+  takes any name the visitor types, so the page never looks like a closed list. To add a sport, add it to `GAMES` and
+  `SCORES` in `story.ts`, give it a court and a ball path in `court/matches.ts` and a place for the camera in `SIDE` in
+  `court/camera.ts`, and add its words to `BUILT_IN` in `MatchesStop.tsx`.
 - The four chapter links jump straight there and the ball flies over, so nothing in between flashes past. The words
   wait for the ball to land. A jump over several stops follows a dashed line instead of showing them. The links sit beside the logo on a wide screen and along the bottom of a tall one, and never
   move when Sign in appears.

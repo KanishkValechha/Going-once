@@ -22,7 +22,7 @@ export type Showing = {
   game: number;
   scored: boolean;
   chase: number;
-  /** The stop the ball is leaving, and whether it is on the way back up. Null while it is at one. */
+  /** The upper of the two stops the ball is between, and whether it is on the way back up. Null while it is at one. */
   between: { at: number; back: boolean } | null;
   covered: number;
   midway: boolean;
@@ -111,7 +111,8 @@ export function runCourt(
   /** Moves the edges of the plain blue behind the words. Returns the part of a tall screen left for the court. */
   function moveBlue({ spot, due, clear, others, instant, dt, step }: Moment): Room {
     // Between stops the court takes the whole screen, once the words are out of its way.
-    const floor = !clear ? tops[due] : others > 0.4 ? edge : below;
+    let floor = tops[due];
+    if (clear) floor = others > 0.4 ? edge : below;
     edge = instant ? floor : lerp(edge, floor, 1 - Math.exp(-dt * 11));
     // The floor's edge is wide and soft while it moves, and crisp above words at rest.
     const gap = clamp((edge - ceiling) * 0.12, 8, 24);
@@ -203,7 +204,8 @@ export function runCourt(
     // and wait for the next scene to be there. The first leg starts on an empty court, so its words need not wait as long.
     const ends = spot.at === words.length - 1;
     const arrived = spot.leg > arriveAt(spot.at);
-    const due = ends || spot.leg < LEAVE ? spot.at : arrived ? spot.at + 1 : -1;
+    let due = arrived ? spot.at + 1 : -1;
+    if (ends || spot.leg < LEAVE) due = spot.at;
     const instant = reduced || first;
     first = false;
     // Until a jump is nearly over there are no words to protect, so the court has the whole screen.
@@ -223,7 +225,10 @@ export function runCourt(
     fadeWords(moment);
 
     // Each stop's words match its court from the moment they fade in, whichever way the page is moving.
-    const through = (at: number) => (spot.at < at ? 0 : spot.at > at ? 1 : spot.u);
+    const through = (at: number) => {
+      if (spot.at === at) return spot.u;
+      return spot.at < at ? 0 : 1;
+    };
     const stop = !ends && arrived ? spot.at + 1 : spot.at;
     const game = gameAt(through(2)).index;
     moveFocus(stop, game);
@@ -231,7 +236,7 @@ export function runCourt(
     coverLastWords(end);
     show({
       stop,
-      beat: reduced ? BEATS.length - 1 : spot.at < 1 ? 0 : beatAt(through(1)),
+      beat: reduced ? BEATS.length - 1 : beatAt(through(1)),
       game,
       scored: hasScored(through(2)),
       chase: FINAL_BEATS.findLastIndex((b) => through(3) >= b),

@@ -25,8 +25,10 @@ const middleOf = (el: HTMLElement) => {
   return top + height / 2;
 };
 /** What the footer has slid over, with its top at `end`: nothing, the chapters, or the top bar too. */
-export const coveredBy = (end: number, barHeight: number, chapters: HTMLElement) =>
-  end < barHeight ? 2 : end < middleOf(chapters) ? 1 : 0;
+export function coveredBy(end: number, barHeight: number, chapters: HTMLElement) {
+  if (end < barHeight) return 2;
+  return end < middleOf(chapters) ? 1 : 0;
+}
 
 /** Reads the scroll position as a stop on the court, and how far through it we are. */
 export function readSpot(sections: HTMLElement[]): Spot {

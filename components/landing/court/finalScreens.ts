@@ -150,8 +150,9 @@ function paintPad(builder: Builder, { score, need, key }: Moment) {
       const four = i > 3;
       // The key just tapped stays pressed, so it reads from across the page.
       const down = run === key;
-      pad(x, y, KEY.w, KEY.h, down ? COURT : four ? '#e4ecfd' : '#fff', four ? COURT : '#8593ac');
-      c.fillStyle = down ? '#fff' : four ? COURT : INK;
+      const [face, digit] = four ? ['#e4ecfd', COURT] : ['#fff', INK];
+      pad(x, y, KEY.w, KEY.h, down ? COURT : face, four ? COURT : '#8593ac');
+      c.fillStyle = down ? '#fff' : digit;
       type(c, run, x + 30, y + 176, 180, KEY.w - 40, 'condensed');
     });
     ['Wide', 'No ball', 'Wicket'].forEach((word, i) => {

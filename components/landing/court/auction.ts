@@ -32,6 +32,14 @@ export function auctionBall(u: number): V3 {
   return [x, y, z];
 }
 
+/** The step of the auction that is painted. -1 before the first bid. */
+function beatOn({ at, u, leg }: Frame) {
+  if (at === 1) return beatAt(u);
+  if (at > 1) return SOLD;
+  // The first bid is up as the ball comes in to land on it.
+  return leg > 0.7 ? 0 : -1;
+}
+
 /** Stop 1: a slab for each team, with the bid and the call painted in front of them. */
 export function buildAuction({ paint, type, fit, floorText, decal, box }: Builder, stop: THREE.Group) {
   const lid = (t: (typeof TEAMS)[number], bare: boolean) =>
@@ -74,9 +82,9 @@ export function buildAuction({ paint, type, fit, floorText, decal, box }: Builde
   call.position.z = 11.3;
   stop.add(price, call);
 
-  function show({ at, u, leg, dt, still, size }: Frame) {
-    // The first bid is up as the ball comes in to land on it.
-    const beat = at < 1 ? (leg > 0.7 ? 0 : -1) : at > 1 ? SOLD : beatAt(u);
+  function show(frame: Frame) {
+    const { at, leg, dt, still, size } = frame;
+    const beat = beatOn(frame);
     const leader = beat < 0 ? -1 : BIDS[Math.min(beat, LAST_BID)].team;
     const tight = size.w > size.h ? size.w < 600 : size.h < 500 || size.w < 350;
     const tops = tight ? (bareLids ??= TEAMS.map((t) => lid(t, true))) : lids;

@@ -205,7 +205,10 @@ export function buildMatches(builder: Builder, stop: THREE.Group) {
     const own = GAMES.length - 1;
     games.forEach((g, i) => {
       let grow = 0;
-      if (i === game) grow = (at < 2 ? f : i === 0 ? 1 : span(f, 0, DRAWN)) * flown;
+      if (i === game) {
+        const drawnOn = i === 0 ? 1 : span(f, 0, DRAWN);
+        grow = (at < 2 ? f : drawnOn) * flown;
+      }
       // One court is still leaving as the next one is drawn, so the floor is never bare.
       let out = 1;
       let marks = 1;

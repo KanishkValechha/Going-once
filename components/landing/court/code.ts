@@ -6,6 +6,17 @@ import type { Frame } from '@/components/landing/court/frame';
 /** Blocks settle almost flat, so a phone camera can read them. */
 const REST = 0.07;
 
+/** How far the blocks have come up, from the middle out. */
+function waveAt({ at, u, leg }: Frame) {
+  if (at < 3) return 0;
+  return at === 3 ? leg * 0.7 : lerp(0.7, 2.6, clamp(u * 5));
+}
+/** How tall a block is as the wave passes, with `k` from 0 to 1. */
+function heightAt(k: number) {
+  if (k === 0) return 0.001;
+  return k < 1 ? Math.sin(k * Math.PI) * 3.4 + k * REST : REST;
+}
+
 /** Stop 4: a QR code that opens this page, in blocks. */
 export function buildCode({ keep, flat, cube, box }: Builder, stop: THREE.Group, code: boolean[][]) {
   const n = code.length;
@@ -37,13 +48,12 @@ export function buildCode({ keep, flat, cube, box }: Builder, stop: THREE.Group,
 
   const matrix = new THREE.Matrix4();
   let drawnWave = -1;
-  function show({ at, u, leg }: Frame) {
-    const wave = at < 3 ? 0 : at === 3 ? leg * 0.7 : lerp(0.7, 2.6, clamp(u * 5));
+  function show(frame: Frame) {
+    const wave = waveAt(frame);
     if (wave === drawnWave) return;
     drawnWave = wave;
     cells.forEach((q, i) => {
-      const k = clamp(wave * 1.3 - q.far);
-      const h = k <= 0 ? 0.001 : k < 1 ? Math.sin(k * Math.PI) * 3.4 + k * REST : REST;
+      const h = heightAt(clamp(wave * 1.3 - q.far));
       matrix.makeScale(cell * 1.01, h, cell * 1.01).setPosition(q.x, 0.5, q.z);
       blocks.setMatrixAt(i, matrix);
     });

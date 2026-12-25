@@ -97,6 +97,12 @@ function buildPaper({ keep, unit }: Builder) {
   return { mesh: paper, fall };
 }
 
+/** How many balls of the final have been hit. */
+function tapsAt(at: number, u: number) {
+  if (at === 3) return FINAL_BEATS.findLastIndex((b) => u >= b);
+  return at < 3 ? 0 : 2;
+}
+
 /** Stop 3: the final, on a phone and on the big screen. */
 export function buildFinal(builder: Builder, stop: THREE.Group) {
   const { keep, box } = builder;
@@ -133,13 +139,18 @@ export function buildFinal(builder: Builder, stop: THREE.Group) {
   let since = LONG_AGO;
 
   function show({ at, u, leg, dt, still }: Frame) {
-    const tap = at < 3 ? 0 : at > 3 ? 2 : FINAL_BEATS.findLastIndex((b) => u >= b);
+    const tap = tapsAt(at, u);
     if (tap !== tapped) since = tap > tapped && at === 3 && !still ? 0 : LONG_AGO;
     else since += dt;
     tapped = tap;
-    const rise = at < 3 ? (at === 2 ? span(leg, 0.3, 0.62) : 0) : 1;
+    // Both come up on the way here, the screen first.
+    const risen = (from: number, to: number) => {
+      if (at > 2) return 1;
+      return at === 2 ? span(leg, from, to) : 0;
+    };
+    const rise = risen(0.3, 0.62);
     screen.position.y = lerp(-SCREEN.h - 0.2, 0, rise);
-    phone.scale.y = Math.max(0.001, PHONE.h * (at < 3 ? (at === 2 ? span(leg, 0.5, 0.72) : 0) : 1));
+    phone.scale.y = Math.max(0.001, PHONE.h * risen(0.5, 0.72));
     screen.visible = phone.visible = rise > 0;
     if (screenSkins[4].map !== live[tap]) screenSkins[4].map = live[tap];
     const face = (phone.material as THREE.MeshBasicMaterial[])[2];
