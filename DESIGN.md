@@ -197,7 +197,8 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Dialog, or bottom sheet on phones | `<Dialog>`                            |
 
 Convex hides the text of a plain `Error` in production. Throw `ConvexError` for any message a person
-should read.
+should read, in the browser too. `errorMessage()` and `attempt()` show only that text. For any other
+error they show the fallback you pass, so say what to do next if there is something to do.
 
 ## Words
 

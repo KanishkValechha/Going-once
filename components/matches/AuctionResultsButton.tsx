@@ -23,7 +23,7 @@ export function AuctionResultsButton({ tournamentId }: { tournamentId: Id<'tourn
         import('@/helpers/exportPdf'),
       ]);
       await downloadAuctionPdf(summary);
-    }, 'Could not make the PDF. Try again.');
+    }, 'Could not make the PDF. Reload the page and try again.');
     setBusy(false);
     if (ok) toast.success('PDF saved');
   }
