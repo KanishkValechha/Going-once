@@ -1,9 +1,10 @@
 'use client';
 
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useConvex, useQuery } from 'convex/react';
+import { getFunctionName, type FunctionReference, type FunctionReturnType } from 'convex/server';
 import { api } from '@/convex/_generated/api';
 import type { Id, TeamWithLogo, Tournament } from '@/types';
 import type { Progress } from '@/helpers/tournament';
@@ -18,7 +19,11 @@ type TournamentValue = {
   tournament: Tournament;
   progress: Progress;
   teams: TeamWithLogo[];
+  keep: (query: TournamentQuery) => void;
 };
+
+/** A query about one tournament. */
+type TournamentQuery = FunctionReference<'query', 'public', { tournamentId: Id<'tournaments'> }>;
 
 const NO_TEAMS: TeamWithLogo[] = [];
 
@@ -39,6 +44,34 @@ function useFromDashboard(id: Id<'tournaments'>) {
   return item;
 }
 
+/**
+ * Keeps a query's data up to date until you leave the tournament, even while no screen shows it. Convex drops what
+ * nobody is watching, so without this every return to a tab would load it again.
+ */
+function useKeep(id: Id<'tournaments'>) {
+  const convex = useConvex();
+  const [kept] = useState(() => new Map<string, () => void>());
+  useEffect(
+    () => () => {
+      kept.forEach((stop) => stop());
+      kept.clear();
+    },
+    [id, kept],
+  );
+  return useCallback(
+    (query: TournamentQuery) => {
+      const name = getFunctionName(query);
+      if (kept.has(name)) return;
+      const watch = convex.watchQuery(query, { tournamentId: id });
+      kept.set(
+        name,
+        watch.onUpdate(() => {}),
+      );
+    },
+    [convex, id, kept],
+  );
+}
+
 /** Loads the tournament once for every screen under /admin/[tournamentId]. */
 export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; children: ReactNode }) {
   const known = useFromDashboard(id);
@@ -47,7 +80,20 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
   const progress = useQuery(api.tournaments.progress, { tournamentId: id }) ?? known;
   const teams = useQuery(api.teams.listByTournament, { tournamentId: id });
 
+  const keep = useKeep(id);
+
   const onHome = usePathname() === `/admin/${id}`;
+  // Home is where the dashboard leads. It has no teams on it, only in the picture its share menu makes, so it doesn't
+  // wait for them.
+  const ready = !!tournament && !!progress && (!!teams || onHome);
+
+  // Matches, Table, Squads and the auction's player list need these. They change with a score or a sale, not with every
+  // bid, so they are cheap enough to fetch as soon as the first screen is up, before anyone asks.
+  useEffect(() => {
+    if (!ready) return;
+    keep(api.bracket.view);
+    keep(api.players.listByTournament);
+  }, [ready, keep]);
 
   if (tournament === null) {
     return (
@@ -62,14 +108,12 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
       />
     );
   }
-  // Home is where the dashboard leads. It has no teams on it, only in the picture its share menu makes, so it doesn't
-  // wait for them.
-  if (!tournament || !progress || (!teams && !onHome)) {
+  if (!tournament || !progress || !ready) {
     return <TournamentFrame id={id} tournament={tournament} live={!!progress?.liveMatchCount} />;
   }
 
   return (
-    <TournamentContext.Provider value={{ id, tournament, progress, teams: teams ?? NO_TEAMS }}>
+    <TournamentContext.Provider value={{ id, tournament, progress, teams: teams ?? NO_TEAMS, keep }}>
       <SportProvider sport={tournament.sport}>
         <TeamsProvider teams={teams}>{children}</TeamsProvider>
       </SportProvider>
@@ -82,4 +126,11 @@ export function useTournament(): TournamentValue {
   const value = useContext(TournamentContext);
   if (!value) throw new Error('useTournament must be used under /admin/[tournamentId]');
   return value;
+}
+
+/** Data for one tab. It stays loaded after you leave the tab, so coming back is instant. */
+export function useTournamentQuery<Query extends TournamentQuery>(query: Query): FunctionReturnType<Query> | undefined {
+  const { id, keep } = useTournament();
+  useEffect(() => keep(query));
+  return useQuery(query as TournamentQuery, { tournamentId: id });
 }

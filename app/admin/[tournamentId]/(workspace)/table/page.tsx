@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useQuery } from 'convex/react';
 import { ListOrdered } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import { AuctionResultsButton } from '@/components/matches/AuctionResultsButton';
@@ -12,18 +11,18 @@ import { useScorePad } from '@/components/matches/ScorePad';
 import { Place, Standings } from '@/components/matches/StandingsTable';
 import { ShareButton } from '@/components/share/ShareButton';
 import { Band, PageBody, TitleBand } from '@/components/shell/Band';
-import { useTournament } from '@/components/shell/TournamentContext';
+import { TabFrame } from '@/components/shell/Frames';
+import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Spinner } from '@/components/ui/spinner';
 import { findChampion, matchTally, type BracketView } from '@/helpers/matches';
 import { shareTournament } from '@/helpers/share';
 
 export default function TablePage() {
   const { id, progress } = useTournament();
-  const data = useQuery(api.bracket.view, { tournamentId: id });
+  const data = useTournamentQuery(api.bracket.view);
 
-  if (data === undefined) return <Spinner label="Loading the table" />;
+  if (data === undefined) return <TabFrame title="Table" label="Loading the table" />;
   const champion = data ? findChampion(data) : null;
   return (
     <>
@@ -45,7 +44,9 @@ export default function TablePage() {
             body="Draw the matches and the table fills in as results arrive."
             action={
               <Button asChild>
-                <Link href={`/admin/${id}/matches`}>Draw matches</Link>
+                <Link href={`/admin/${id}/matches`} prefetch>
+                  Draw matches
+                </Link>
               </Button>
             }
           />
