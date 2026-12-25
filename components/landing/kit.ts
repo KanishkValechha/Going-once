@@ -3,12 +3,11 @@
 import { useSyncExternalStore } from 'react';
 import { encode } from 'uqr';
 
-/** Sample teams. The colours are the first four training bibs. */
+/** Sample teams. The colours are the first three training bibs. */
 export const TEAMS = [
   { name: 'Riverside Royals', short: 'Royals', code: 'RR', bg: '#ff7a1a', fg: '#0a1b3d' },
   { name: 'Hilltop Hawks', short: 'Hawks', code: 'HH', bg: '#0b7a4b', fg: '#ffffff' },
   { name: 'Strikers', short: 'Strikers', code: 'STR', bg: '#f35c9d', fg: '#0a1b3d' },
-  { name: 'Old Town Warriors', short: 'Warriors', code: 'OTW', bg: '#16285c', fg: '#ffffff' },
 ] as const;
 
 export const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));

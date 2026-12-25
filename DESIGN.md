@@ -66,10 +66,15 @@ button in reach without scrolling.
 
 One 3D court from top to bottom, with a ball that follows the scroll. `components/landing/scene.ts` draws the court and
 `Landing.tsx` holds the words. Each `data-stop` section is one stop, and its height in `Landing.module.css` is how long
-the ball stays there.
+the ball stays there. `LEG` is how much of that is the way to the next one.
 
-- Sports play one at a time and are tagged "Built in". The last stop takes any name the visitor types, so the page never
-  looks like a closed list. To add a sport, add it to `GAMES`, give it a court and a ball path in `scene.ts`, and add its
+The page follows one tournament through one weekend, so visitors see that Going Once hosts all of it and not only the
+auction: Royals buy a player on Friday, win their semifinal on Saturday and the final on Sunday. The draw is painted on
+the court on the way to the semifinal, and again with Royals through on the way to the final. Keep the teams and numbers
+in step across the stops, and only show what the app can do.
+
+- Three sports play one at a time and are tagged "Built in". The fourth place shows other games with their own rules, then
+  takes any name the visitor types, so the page never looks like a closed list. To add a sport, add it to `GAMES`, give it a court and a ball path in `scene.ts`, and add its
   words to `BUILT_IN`.
 - The four chapter links jump straight there and the ball flies over, so nothing in between flashes past. The words
   wait for the ball to land. A jump over several stops follows a dashed line instead of showing them. The links sit beside the logo on a wide screen and along the bottom of a tall one, and never
@@ -78,7 +83,9 @@ the ball stays there.
   on a clock, so words are never left half there. New words wait until the old ones are gone. Wherever the scroll stops
   with words up, the scene beside them finishes too, so the two always agree (`restOn` in
   `Landing.tsx`).
-- Scrolling plays the auction and the table, and their first step says so. Tab reaches a button in each ("Next call", "Next result") that plays the same
+- The final is played on the scorer's keypad and shown on the big screen. Both are painted to match `CricketPad`,
+  `LiveScore` and `ChampionBanner`. If those change, change `pads` and `live` in `scene.ts` too.
+- Scrolling plays the auction and the final, and their first step says so. Tab reaches a button in each ("Next call", "Next ball") that plays the same
   steps. It only shows while focused, on a row of its own.
 - On a wide screen the court sits beside the words. On a tall one it fits itself into the space above them.
 - With reduced motion the court jumps between still scenes. Without WebGL, or in a window too small to hold a scene and its
@@ -88,7 +95,6 @@ the ball stays there.
 - A window that changes height stays at the same stop, with whatever was typed still there.
 - Big stamps on the court and in the footer are in capitals, because this typeface's S and C look lowercase at that size.
   A sport's name keeps its small letters, so a first letter C or V is set a little larger instead.
-- Teams level for first both show "=1" on the table's columns, as printed sports tables do.
 
 ## Rules
 

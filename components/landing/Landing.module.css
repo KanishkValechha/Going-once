@@ -120,16 +120,16 @@ html:has(.page) {
   text-wrap: balance;
 }
 .auction {
-  height: 265vh;
+  height: 175vh;
 }
 .matches {
-  height: 435vh;
+  height: 252vh;
 }
-.table {
-  height: 205vh;
+.final {
+  height: 160vh;
 }
 .link {
-  height: 260vh;
+  height: 240vh;
   margin-bottom: -100vh;
 }
 .pin {
@@ -250,7 +250,7 @@ html:has(.page) {
   transition: width 0.3s;
 }
 .auction .words,
-.table .words {
+.final .words {
   position: relative;
 }
 /* Scrolling plays the steps. Without a wheel or a finger this button does, and it shows when Tab reaches it. */
@@ -295,21 +295,6 @@ html:has(.page) {
 }
 .main .next:not(:focus-visible) {
   pointer-events: none;
-}
-.rows {
-  margin-top: 18px;
-  font-size: 1.125rem;
-  font-variant-numeric: tabular-nums;
-}
-.rows th,
-.rows td {
-  padding: 8px 28px 8px 0;
-  border-bottom: 2px solid #3f72e6;
-  text-align: left;
-}
-.rows th + th,
-.rows td {
-  text-align: right;
 }
 .score {
   display: flex;
@@ -540,6 +525,8 @@ html:has(.page) {
   display: none;
 }
 .now span:has(+ .more) {
+  /* In one piece, so it is the hint that goes to the next line and not the price. */
+  display: inline-block;
   margin-right: 0.6em;
 }
 .more {
@@ -1028,8 +1015,8 @@ html:has(.page) {
     display: none;
   }
 }
-/* Bring your own and its tag need more width than a small phone has, so there the tag goes back on top. */
-@media (max-width: 25.25rem) and (max-height: 35rem) and (max-aspect-ratio: 1/1) {
+/* The heading for the visitor's own sport fills the line, so there the tag goes back on top. */
+@media (max-height: 35rem) and (max-aspect-ratio: 1/1) {
   .sport[data-own] {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1102,7 +1089,7 @@ html:has(.page) {
     font-size: 0.875rem;
   }
   .auction .words .short,
-  .table .words .short,
+  .final .words .short,
   .link .now span:not([data-tiny]),
   .words .sport .brief,
   .note > span:not([data-short]) {
@@ -1691,15 +1678,6 @@ html:has(.page[data-flat]) {
   .page[data-flat] .score b {
     margin-top: 10px;
   }
-  .page[data-flat] .rows {
-    font-size: 1rem;
-  }
-  .page[data-flat] :is(.rows th, .rows td):not(:last-child) {
-    padding-right: 20px;
-  }
-  .page[data-flat] :is(.rows th, .rows td):last-child {
-    padding-right: 0;
-  }
   .page[data-flat] .words :is(.long, .short) {
     display: block;
   }
@@ -1748,14 +1726,11 @@ html:has(.page[data-flat]) {
 /* Still scenes need no scrolling to play out, so each stop is short. */
 @media (prefers-reduced-motion: reduce) {
   .auction,
-  .table {
-    height: 130vh;
+  .final {
+    height: 110vh;
   }
   .matches {
-    height: 300vh;
-  }
-  .link {
-    height: 240vh;
+    height: 230vh;
   }
 }
 /* A whole phone with large text gets the half phone's layout, but it does have room for the line on how a sport is scored. */
@@ -1790,7 +1765,7 @@ html:has(.page[data-flat]) {
   .sport .name {
     display: grid;
     align-content: center;
-    min-height: calc(2.84 * clamp(1.0625rem, 1.35vw, 1.5rem) + 0.8 * clamp(3.75rem, 7.8vw, 8.5rem) + 26px);
+    min-height: calc(2.84 * clamp(1.0625rem, 1.35vw, 1.5rem) + 0.8 * clamp(3.75rem, 7.8vw, 8.5rem) + 26px - 3vw);
   }
 }
 @media (min-width: 106.25rem) and (min-height: 56.25rem) {
@@ -1827,4 +1802,22 @@ html:has(.page[data-flat]) {
   .small {
     min-height: 52px;
   }
+}
+/* Twice as long as a sport's name, so a size down. */
+.page .main .sport[data-own] > h2 {
+  font-size: min(3.3vw, 4.1rem);
+}
+@media (max-aspect-ratio: 1/1) {
+  .page .main .sport[data-own] > h2 {
+    font-size: min(7.4vw, 3.4rem);
+  }
+}
+/* The last line before the button, under the stamp. */
+.last {
+  margin: clamp(14px, 2vw, 28px) 0 0;
+  font-size: clamp(1.25rem, 1.9vw, 2rem);
+  font-weight: 700;
+}
+.footer .last + .actions {
+  margin-top: 18px;
 }

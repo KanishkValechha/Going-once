@@ -8,14 +8,14 @@ import {
   BIDS,
   BID_STEPS,
   GAMES,
-  TABLE_BEATS,
-  TABLE_STEPS,
+  FINAL_BEATS,
+  FINAL_STEPS,
   beatAt,
   gameAt,
   hasScored,
   pose,
   restingBid,
-  restingTable,
+  restingFinal,
   restingU,
   type Game,
   type Spot,
@@ -42,73 +42,51 @@ type BuiltIn = {
 const BUILT_IN: Record<Exclude<Game, 'custom'>, BuiltIn> = {
   cricket: {
     name: 'Cricket',
-    how: 'Record each delivery in one tap. Overs, wickets and the chase are worked out for you.',
-    brief: 'Every ball updates the chase.',
-    home: { team: 'Hawks', score: ['71/3', '71/4'] },
+    how: 'Tap in each ball. The overs, wickets and run chase add up for you.',
+    brief: 'Tap in each ball. We add it up.',
+    home: { team: 'Strikers', score: ['71/3', '71/4'] },
     away: { team: 'Royals', score: ['96', '96'] },
-    note: ['Priya to bowl. Hawks need 26', 'Bowled by Priya. Still need 26'],
+    note: ['Strikers need 26 to win', 'Wicket! Strikers still need 26'],
     batting: true,
   },
   football: {
     name: 'Football',
-    how: 'Tap to add a goal. A knockout that ends level goes to penalties.',
-    brief: 'Tied knockout? Go to penalties.',
+    how: 'Tap in the goals. If a knockout ends level, pick who won on penalties.',
+    brief: 'Level knockout? Pick who won on penalties.',
     home: { team: 'Strikers', score: ['1', '2'] },
-    away: { team: 'Warriors', score: ['1', '1'] },
+    away: { team: 'Royals', score: ['1', '1'] },
     note: ['All square', 'Goal for Strikers'],
     ahead: [null, 0],
   },
   basketball: {
     name: 'Basketball',
-    how: 'Add one, two or three points in a tap, so the scorer keeps up with the fast break.',
+    how: 'Add one, two or three points in a tap. Save the result and the table updates.',
     brief: 'One, two or three points at a time.',
     home: { team: 'Hawks', score: ['54', '56'] },
-    away: { team: 'Warriors', score: ['55', '55'] },
+    away: { team: 'Strikers', score: ['55', '55'] },
     note: ['Hawks trail by one', 'Two points. Hawks lead'],
     ahead: [1, 0],
   },
-  volleyball: {
-    name: 'Volleyball',
-    how: 'Sets to 25 and the last one to 15, unless your court plays it differently.',
-    brief: 'Sets to 25, the last one to 15.',
-    home: { team: 'Royals', score: ['24', '25'] },
-    away: { team: 'Strikers', score: ['22', '22'] },
-    note: ['Set point', 'Set to Royals'],
-    ahead: [0, 0],
-  },
-  kabaddi: {
-    name: 'Kabaddi',
-    how: 'Tap to score each raid. Kabaddi has no ball, so ours sits this\u00a0one\u00a0out.',
-    brief: 'One, two or three points a raid.',
-    home: { team: 'Warriors', score: ['29', '31'] },
-    away: { team: 'Royals', score: ['30', '30'] },
-    note: ['Warriors are raiding', 'Two-point raid'],
-    ahead: [1, 0],
-  },
 };
-/** Without the court there is no ball to make a joke about. */
-const howTo = (name: keyof typeof BUILT_IN, flat: boolean) =>
-  BUILT_IN[name][flat && name === 'kabaddi' ? 'brief' : 'how'];
 
 const nameOf = (index: number) => {
   const name = GAMES[index];
   return name === 'custom' ? 'your own' : BUILT_IN[name].name;
 };
 
-/** The stops after the first screen, in page order. */
 /** Nothing has been played with a button yet. */
 const NONE = { at: 0, step: 0 };
-const STOPS = ['Auction', 'Sports', 'Table', 'Live link'];
+/** The stops after the first screen, in page order. The page follows one tournament through one weekend. */
+const STOPS = ['Auction', 'Matches', 'Final', 'Live link'];
 /** Shown between stops, while no words are up: on the way down, then on the way back. */
 const WAY = [
-  ['To the auction', 'To the sports', 'To the table', 'To the live link'],
-  ['Back to the start', 'Back to the auction', 'Back to the sports', 'Back to the table'],
+  ['Friday, the auction', 'Saturday, we draw the matches', 'Sunday, the final', 'All weekend, the live link'],
+  ['Back to the start', 'Back to Friday', 'Back to Saturday', 'Back to Sunday'],
 ];
 /** Seconds words take to fade. It runs on a clock, so wherever the page stops they are never left half there. */
 const FADE = 0.2;
 /** Too small to hold a scene and its words at once, as a phone-size page is at high zoom. It gets the plain page. */
 const CRAMPED = '(max-width: 22.4375rem) and (max-height: 23.6875rem), (max-height: 19.9375rem)';
-const EXAMPLE = 'Pickleball';
 const OWN = GAMES.length - 1;
 /** How far through a sport its score is in and everything rests. */
 const SCORED = 0.76;
@@ -118,6 +96,8 @@ function atRest(at: number) {
   if (at === 0) return window.matchMedia('(max-height: 33.75rem)').matches ? 0 : -5;
   return window.matchMedia('(max-width: 47.5rem), (max-height: 33.75rem)').matches ? -8 : -5;
 }
+/** The way from one stop to the next, in screens of scroll. */
+const LEG = 0.6;
 /** How far into the way to the next stop the words go. */
 const LEAVE = 0.1;
 /** How far down the way to a stop its words come up, and how far through the last stop its code is ready to scan. */
@@ -126,7 +106,7 @@ const CODE = 0.24;
 
 const CALLS = BIDS.map(({ team, bid }, i) => {
   const { short } = TEAMS[team];
-  return [`${short} open at`, `${short} go to`, `${short} come back with`, `${short} jump in at`][i] + ` ${money(bid)}`;
+  return [`${short} open at`, `${short} go to`, `${short} jump in at`][i] + ` ${money(bid)}`;
 });
 const WINNER = BIDS[BIDS.length - 1];
 CALLS.push(
@@ -135,38 +115,27 @@ CALLS.push(
   `Priya goes to ${TEAMS[WINNER.team].name} for ${money(WINNER.bid)} points`,
 );
 
-const STANDINGS = [
-  'One match left. Hawks lead',
-  'Royals win. Level with Hawks on 4 points',
-  'Royals go top on net run rate, +1.14\u00a0to\u00a0+0.38',
+const CHASE = ['Royals need 10 from 4 balls', 'Four! Royals need 6 from 3', 'Six! Royals win the final'];
+/** The same three moments for someone who can't see the phone and the big screen. */
+const SCORES = [
+  'Royals 88 for 5 after 9.2 overs, chasing 97.',
+  'Royals 92 for 5 after 9.3 overs, chasing 97.',
+  'Royals 98 for 5, Hawks 97. Royals win by 5 wickets.',
 ];
 
-/** The same three moments for someone who can't see the columns. */
-const TABLES = [
-  'First, Hawks, 4 points, net run rate +0.38. Second, Royals, 2 points, +0.52. Third, Strikers, 2 points, −0.42. Fourth, Warriors, 2 points, −0.66.',
-  'Level on 4 points, Hawks with a net run rate of +0.38 and Royals with +1.14. Third, Strikers, 2 points, −0.42. Fourth, Warriors, 2 points, −1.10.',
-  'First, Royals, 4 points, net run rate +1.14. Second, Hawks, 4 points, +0.38. Third, Strikers, 2 points, −0.42. Fourth, Warriors, 2 points, −1.10.',
-];
-
-/** The last of them as rows, for a page without the columns. */
-const FINAL = [
-  ['Royals', '4', '+1.14'],
-  ['Hawks', '4', '+0.38'],
-  ['Strikers', '2', '\u22120.42'],
-  ['Warriors', '2', '\u22121.10'],
-];
+/** How much of a section plays its stop, in pixels. The rest is the way to the next one: `data-leg`, in screens. */
+const dwellOf = (el: HTMLElement) => el.offsetHeight - window.innerHeight * Number(el.dataset.leg ?? 1);
 
 /** Reads the scroll position as a stop on the court, and how far through it we are. */
 function readSpot(sections: HTMLElement[]): Spot {
-  const vh = window.innerHeight;
   let spot: Spot = { at: 0, u: 0, leg: 0 };
   sections.forEach((el, i) => {
     const box = el.getBoundingClientRect();
     if (box.top > 0) return;
-    const dwell = box.height - vh;
+    const dwell = dwellOf(el);
     const into = -box.top;
     if (into <= dwell) spot = { at: i, u: dwell > 0 ? into / dwell : 1, leg: 0 };
-    else if (i < sections.length - 1) spot = { at: i, u: 1, leg: clamp((into - dwell) / vh) };
+    else if (i < sections.length - 1) spot = { at: i, u: 1, leg: clamp((into - dwell) / (box.height - dwell)) };
     else spot = { at: i, u: 1, leg: 0 };
   });
   return spot;
@@ -193,7 +162,7 @@ function restOn(at: number, u: number, leg: number): number | null {
   if (leg > 0) return leg < LEAVE ? at * 2 + 1 : null;
   if (at === 1) return 2 + restingBid(u);
   if (at === 2) return 4 + restingU(u);
-  if (at === 3) return 6 + restingTable(u);
+  if (at === 3) return 6 + restingFinal(u);
   return at === 4 && u < CODE ? 8 + CODE : null;
 }
 
@@ -204,19 +173,19 @@ function keep(sections: HTMLElement[]) {
     0,
     sections.findLastIndex((el) => el.getBoundingClientRect().top <= 0),
   );
-  const { top, height } = sections[at].getBoundingClientRect();
-  const dwell = height - vh;
+  const { top } = sections[at].getBoundingClientRect();
+  const dwell = dwellOf(sections[at]);
   return { at, u: dwell > 0 ? clamp(-top / dwell) : 0, past: Math.max(0, -top - dwell) / vh };
 }
 function topOf(sections: HTMLElement[], { at, u, past }: ReturnType<typeof keep>) {
   const vh = window.innerHeight;
-  const { top, height } = sections[at].getBoundingClientRect();
-  return Math.round(window.scrollY + top + Math.max(0, height - vh) * u + past * vh);
+  const { top } = sections[at].getBoundingClientRect();
+  return Math.round(window.scrollY + top + Math.max(0, dwellOf(sections[at])) * u + past * vh);
 }
 
 type Scene = ReturnType<(typeof import('@/components/landing/scene'))['createScene']>;
 
-/** Beside the first step of the auction and the table, which only play as the page scrolls. Gone after that. */
+/** Beside the first step of the auction and the final, which only play as the page scrolls. Gone after that. */
 const More = () => (
   <span className={s.more} aria-hidden>
     Keep scrolling <ArrowDown />
@@ -231,7 +200,7 @@ export function Landing() {
   const chapters = useRef<HTMLElement>(null);
   const matches = useRef<HTMLElement>(null);
   const scene = useRef<Scene | null>(null);
-  const painted = useRef(EXAMPLE);
+  const painted = useRef('');
   /** Seconds the ball should take over a jump the page has just made. */
   const jumped = useRef(0);
   /** After an arrow the page lands where it will stay, and the ball plays the last bit of that stop to catch up. */
@@ -241,7 +210,7 @@ export function Landing() {
   const [game, setGame] = useState(0);
   const [hit, setScored] = useState(false);
   const [sport, setSport] = useState('');
-  const [ranked, setStanding] = useState(0);
+  const [chased, setChase] = useState(0);
   const [stop, setStop] = useState(0);
   const caption = useRef<HTMLParagraphElement>(null);
   const [way, setWay] = useState(WAY[0][0]);
@@ -257,7 +226,7 @@ export function Landing() {
   const wasCramped = useRef(false);
   const beat = flat ? BEATS.length - 1 : called;
   const scored = flat || hit;
-  const standing = flat ? STANDINGS.length - 1 : ranked;
+  const chase = flat ? CHASE.length - 1 : chased;
   const [said, setSaid] = useState({ key: '', text: '' });
   /** The last sport read out in full. Its next score is read out on its own. */
   const told = useRef(-1);
@@ -455,7 +424,7 @@ export function Landing() {
         }
         setGame(playing);
         setScored(hasScored(through(2)));
-        setStanding(TABLE_BEATS.findLastIndex((b) => through(3) >= b));
+        setChase(FINAL_BEATS.findLastIndex((b) => through(3) >= b));
         const end = ending.getBoundingClientRect().top;
         // The footer slides over the last button, or the link to copy by hand, before the page has left it.
         const final = words[words.length - 1];
@@ -493,7 +462,7 @@ export function Landing() {
     const el = root.current!.querySelectorAll<HTMLElement>('[data-stop]')[stop];
     const top = stop > 0 ? window.scrollY + el.getBoundingClientRect().top + 2 : 0;
     const played = cramped || el !== matches.current ? 0 : (game + SCORED) / GAMES.length;
-    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * played, behavior: 'instant' });
+    window.scrollTo({ top: top + dwellOf(el) * played, behavior: 'instant' });
   }, [cramped, stop, game]);
 
   // Without the court there is no drawing loop, so the top bar follows the scroll from here.
@@ -562,12 +531,12 @@ export function Landing() {
     return true;
   }
   const startOf = (el: HTMLElement) => window.scrollY + el.getBoundingClientRect().top;
-  /** Where a stop is at rest. The code needs a moment of scroll to settle, and the ball to get to the leader. */
+  /** Where a stop is at rest. The code needs a moment of scroll to settle. */
   function restOf(el: HTMLElement) {
     const at = [...root.current!.querySelectorAll('[data-stop]')].indexOf(el);
     if (at === 0) return 0;
-    const u = flat || reduced ? 0 : at === 3 ? TABLE_STEPS[0] : at === STOPS.length ? CODE : 0;
-    return startOf(el) + Math.max(2, (el.offsetHeight - window.innerHeight) * u);
+    const u = flat || reduced ? 0 : at === 3 ? FINAL_STEPS[0] : at === STOPS.length ? CODE : 0;
+    return startOf(el) + Math.max(2, dwellOf(el) * u);
   }
   function goTo(index: number) {
     const all = root.current!.querySelectorAll<HTMLElement>('[data-stop]');
@@ -589,7 +558,7 @@ export function Landing() {
   function askedGame() {
     if (flat) return game;
     const el = matches.current!;
-    const u = clamp(-el.getBoundingClientRect().top / (el.offsetHeight - window.innerHeight));
+    const u = clamp(-el.getBoundingClientRect().top / dwellOf(el));
     return gameAt(u).index;
   }
   function showGame(index: number, seconds = 0.6) {
@@ -597,16 +566,16 @@ export function Landing() {
     pressed.current = true;
     if (flat) return setGame(index);
     const el = matches.current!;
-    const each = (el.offsetHeight - window.innerHeight) / GAMES.length;
+    const each = dwellOf(el) / GAMES.length;
     const top = startOf(el) + each * index;
     // One move of the page. The court is drawn as the ball lands, then the ball goes on to score.
     if (!jump(top + each * SCORED, seconds) || index === OWN || reduced) return;
-    trail.current = { by: (SCORED - 0.27) / GAMES.length, from: performance.now() + seconds * 1000 + 50, seconds: 1.3 };
+    trail.current = { by: (SCORED - 0.27) / GAMES.length, from: performance.now() + seconds * 1000 + 50, seconds: 1 };
   }
   /** Plays the next bid or result, for anyone who isn't scrolling. After the last one it starts again. */
   function playNext(at: number, beats: number[], steps: number[], resting: (u: number) => number) {
     const el = root.current!.querySelectorAll<HTMLElement>('[data-stop]')[at];
-    const dwell = el.offsetHeight - window.innerHeight;
+    const dwell = dwellOf(el);
     const from = clamp(-el.getBoundingClientRect().top / dwell);
     // The page is already at the step pressed last, even while the ball is on its way there, so quick presses all count.
     // At rest the scene may already have gone on to the bid it was in the middle of, so count from what is showing.
@@ -625,7 +594,7 @@ export function Landing() {
   }
   function nameSport(name: string) {
     setSport(name);
-    painted.current = name.trim() || EXAMPLE;
+    painted.current = name.trim();
     scene.current?.setSport(painted.current);
     if (!reduced) scene.current?.kick();
   }
@@ -681,11 +650,11 @@ export function Landing() {
             <div className={s.pin}>
               <div data-words className={s.words}>
                 <h1>
-                  <span>Going once.</span> <span>Going twice.</span> <span>Game on.</span>
+                  <span>Host the</span> <span>whole</span> <span>tournament.</span>
                 </h1>
                 <p>
-                  Run the player auction, score matches from your phone, and share one live link with everyone.{' '}
-                  <span className={s.extra}>Leave the spreadsheet at home.</span>
+                  Auction the players on Friday. Draw and score the matches on Saturday. Crown a champion on Sunday.{' '}
+                  <span className={s.extra}>Everyone follows on one live link.</span>
                 </p>
                 <div className={s.actions}>
                   <WayIn className={s.button} noteClassName={s.note} />
@@ -698,20 +667,27 @@ export function Landing() {
           </div>
         </section>
 
-        <section data-stop tabIndex={-1} aria-label="Auction" className={s.auction}>
+        <section data-stop data-leg={LEG} tabIndex={-1} aria-label="Auction" className={s.auction}>
           <div className={s.track}>
             <div className={s.pin}>
               <div data-words className={s.words}>
-                <p className={s.tag}>{beat === BEATS.length - 1 ? 'Sold' : 'Up now'}: Priya Nair, bowler</p>
+                <p className={s.tag}>
+                  <b>Friday</b> <span>The auction</span>
+                </p>
                 <h2>
-                  <span>You call the bids.</span> <span>We do the math.</span>
+                  <span>Teams bid.</span> <span>You run the room.</span>
                 </h2>
                 <p className={s.long}>
-                  Record each bid with one tap. We set the next price and keep enough points back to fill every squad.
+                  Every team gets the same points to spend. Tap the team that bids, and we make sure they can still fill
+                  their squad.
                 </p>
-                <p className={s.short}>We set the next price and save points for a full squad.</p>
+                <p className={s.short}>Tap the team that bids. We do the math.</p>
                 <p className={s.now}>
-                  <span>{CALLS[beat]}</span> {!still && beat === 0 && <More />}
+                  <span>
+                    {beat === 0 && 'Priya Nair is up. '}
+                    {CALLS[beat]}
+                  </span>{' '}
+                  {!still && beat === 0 && <More />}
                 </p>
                 {!still && (
                   <div className={s.progress} aria-hidden>
@@ -731,17 +707,20 @@ export function Landing() {
           </div>
         </section>
 
-        <section data-stop tabIndex={-1} ref={matches} className={s.matches} aria-label="Sports">
+        <section data-stop data-leg={LEG} tabIndex={-1} ref={matches} className={s.matches} aria-label="Matches">
           <div className={s.track}>
             <div className={s.pin}>
               <div data-words className={s.words}>
                 {match ? (
                   <div key={now} className={s.sport}>
                     <p className={s.tag}>
-                      Built in{' '}
-                      <span>
-                        {game + 1} of {OWN}
-                      </span>
+                      {game === 0 ? (
+                        <>
+                          <b>Saturday</b> <span>Built in</span>
+                        </>
+                      ) : (
+                        'Also built in'
+                      )}
                     </p>
                     <h2 data-lift={/^[CV]/.test(match.name) || undefined}>{match.name}</h2>
                     <div className={s.score}>
@@ -762,29 +741,20 @@ export function Landing() {
                       })}
                     </div>
                     <p className={s.now}>{match.note[+scored]}</p>
-                    <p className={s.how}>{howTo(now as keyof typeof BUILT_IN, flat)}</p>
+                    <p className={s.how}>{match.how}</p>
                     <p className={s.brief}>{match.brief}</p>
                   </div>
                 ) : (
                   <div key={now} data-own className={s.sport}>
-                    <p className={s.tag}>
-                      <b>+ Any other sport</b>
-                      <b data-tiny>Points or sets</b>
-                    </p>
-                    <h2>Bring your own</h2>
+                    <p className={s.tag}>+ Any other sport</p>
+                    <h2>
+                      <span>If you can score it,</span> <span>you can host it.</span>
+                    </h2>
                     <p className={s.how}>
-                      {sport.trim()
-                        ? `Your ${sport.trim()} tournament can use points or sets.`
-                        : 'Score it in points or in sets.'}{' '}
-                      The auction and the table work just the same.
+                      Volleyball and kabaddi are built in too. Change the rules of any sport, or bring your own and
+                      score it in points or sets.
                     </p>
-                    <p className={s.brief}>
-                      {flat
-                        ? 'Score it in points or in sets.'
-                        : sport.trim()
-                          ? `Your ${sport.trim()} tournament: points or sets.`
-                          : 'Points or sets. Type a name to try it.'}
-                    </p>
+                    <p className={s.brief}>Points or sets, any squad size.</p>
                     {!broken && (
                       <form
                         className={s.name}
@@ -795,8 +765,8 @@ export function Landing() {
                           scene.current?.kick();
                         }}
                       >
-                        <label htmlFor="your-sport">
-                          What do you play?<span> Score in points or sets</span>
+                        <label htmlFor="your-sport" className="sr-only">
+                          What do you play?
                         </label>
                         <div>
                           <input
@@ -804,7 +774,7 @@ export function Landing() {
                             id="your-sport"
                             value={sport}
                             onChange={(e) => nameSport(e.target.value)}
-                            placeholder={EXAMPLE}
+                            placeholder="What do you play?"
                             maxLength={24}
                             autoComplete="off"
                             enterKeyHint="done"
@@ -825,7 +795,7 @@ export function Landing() {
                         </div>
                         {!flat && (
                           <p id="sport-hint" className={s.how}>
-                            {sport.trim() ? 'On the court now' : 'Type a name to see it on the court'}
+                            {sport.trim() ? 'On the court now, with your rules' : 'Type it and see it on the court'}
                           </p>
                         )}
                       </form>
@@ -866,57 +836,41 @@ export function Landing() {
           </div>
         </section>
 
-        <section data-stop tabIndex={-1} aria-label="Table" className={s.table}>
+        <section data-stop data-leg={LEG} tabIndex={-1} aria-label="Final" className={s.final}>
           <div className={s.track}>
             <div className={s.pin}>
               <div data-words className={s.words}>
-                <h2>The table sorts itself out</h2>
+                <p className={s.tag}>
+                  <b>Sunday</b> <span>The final</span>
+                </p>
+                <h2>
+                  <span>One phone</span> <span>runs the final.</span>
+                </h2>
                 <p className={s.long}>
-                  Run a league, a knockout or both. Finish a match and the standings update, down to net run rate or
-                  goal difference.
+                  Tap the score as it happens. The big screen and every fan’s phone change with it, right up to the
+                  winning run.
                 </p>
-                <p className={s.short}>Finish a match and the standings update.</p>
+                <p className={s.short}>Tap the score. Every screen changes with it.</p>
                 <p className={s.now}>
-                  <span>{STANDINGS[standing]}</span> {!still && standing === 0 && <More />}
+                  <span>{CHASE[chase]}</span> {!still && chase === 0 && <More />}
                 </p>
-                {flat ? (
-                  <table className={s.rows}>
-                    <thead>
-                      <tr>
-                        {['Team', 'Points', 'Net run rate'].map((name) => (
-                          <th key={name}>{name}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {FINAL.map(([team, points, rate]) => (
-                        <tr key={team}>
-                          <th scope="row">{team}</th>
-                          <td>{points}</td>
-                          <td>{rate}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <p className="sr-only">Sample table. {TABLES[standing]}</p>
-                )}
+                <p className="sr-only">Sample match. {SCORES[chase]}</p>
                 {!still && (
                   <div className={s.progress} aria-hidden>
-                    <i style={{ width: `${((standing + 1) / STANDINGS.length) * 100}%` }} />
+                    <i style={{ width: `${((chase + 1) / CHASE.length) * 100}%` }} />
                   </div>
                 )}
                 {!still && (
                   <button
                     type="button"
                     className={s.next}
-                    onClick={() => playNext(3, TABLE_BEATS, TABLE_STEPS, restingTable)}
+                    onClick={() => playNext(3, FINAL_BEATS, FINAL_STEPS, restingFinal)}
                   >
-                    {standing < STANDINGS.length - 1 ? 'Next result' : 'Play it again'}
+                    {chase < CHASE.length - 1 ? 'Next ball' : 'Play it again'}
                   </button>
                 )}
                 <p className="sr-only" aria-live="polite">
-                  {played.at === 3 && played.step === standing ? STANDINGS[standing] : ''}
+                  {played.at === 3 && played.step === chase ? CHASE[chase] : ''}
                 </p>
               </div>
             </div>
@@ -927,14 +881,19 @@ export function Landing() {
           <div className={s.track}>
             <div className={s.pin}>
               <div data-words className={s.words}>
-                <h2>One link for the whole crowd</h2>
+                <p className={s.tag}>
+                  <b>All weekend</b> <span>Live</span>
+                </p>
+                <h2>
+                  <span>One link for</span> <span>the group chat.</span>
+                </h2>
                 <p className={s.long}>
-                  Share your tournament’s link once. Fans see every bid, score and change in the standings.
+                  Send it once. Everyone sees each bid, score and result as it happens, from the stands or from home.
                   No&nbsp;account&nbsp;needed.
                 </p>
                 <p className={s.short}>Live bids and scores. No account needed.</p>
                 <p className={s.now}>
-                  <span>Know another organizer? {flat ? 'Send them this page' : 'Share Going Once with them'}</span>
+                  <span>Know another organizer? {flat ? 'Send them this page' : 'The code opens this page'}</span>
                   <span data-tiny>Know another organizer?</span>
                 </p>
                 <Share className={s.share} fieldClassName={s.copy} />
@@ -945,6 +904,7 @@ export function Landing() {
       </main>
       <footer tabIndex={-1} aria-label="Get started" className={s.footer}>
         <h2>SOLD?</h2>
+        <p className={s.last}>Then host your own tournament.</p>
         <div className={s.actions}>
           <WayIn className={s.button} noteClassName={s.note} />
         </div>
