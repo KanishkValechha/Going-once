@@ -25,6 +25,7 @@ import {
   type Side,
 } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
+import type { Id } from '@/types';
 import { CricketPad } from './CricketPad';
 import { Decider, EnterResult, isLevel } from './EnterResult';
 import { PointsPad } from './PointsPad';
@@ -37,28 +38,20 @@ const SIDES = ['A', 'B'] as const;
  * `const { openMatch, pad } = useScorePad(data)`.
  */
 export function useScorePad(data: BracketView | null | undefined) {
-  const [opened, setOpened] = useState<Match | null>(null);
+  const [matchId, setMatchId] = useState<Id<'matches'> | null>(null);
   const [open, setOpen] = useState(false);
-  const match = data?.matches.find((m) => m._id === opened?._id);
-  const newTeams = !!match && (match.teamAId !== opened?.teamAId || match.teamBId !== opened?.teamBId);
+  const match = data?.matches.find((m) => m._id === matchId);
 
   return {
     openMatch: (m: Match) => {
-      setOpened(m);
+      setMatchId(m._id);
       setOpen(true);
     },
     pad: (
       <Dialog open={open && !!match} onOpenChange={setOpen}>
         {data && match && (
           <DialogContent className="short:gap-3">
-            {/* Starts over if a correction swaps the teams, so a score never goes to the wrong ones. */}
-            <ScorePad
-              key={`${match._id}-${match.teamAId}-${match.teamBId}`}
-              match={match}
-              data={data}
-              newTeams={newTeams}
-              onClose={() => setOpen(false)}
-            />
+            <ScorePad key={match._id} match={match} data={data} onClose={() => setOpen(false)} />
           </DialogContent>
         )}
       </Dialog>
@@ -68,19 +61,17 @@ export function useScorePad(data: BracketView | null | undefined) {
 
 type Mode = 'main' | 'enter' | 'confirm';
 
+type PadProps = { match: Match; data: BracketView; onClose: () => void };
+
+/** The pad for one match. Starts over if a correction swaps its teams, so a score never goes to the wrong ones. */
+function ScorePad(props: PadProps) {
+  const teams = `${props.match.teamAId}-${props.match.teamBId}`;
+  const [opened] = useState(teams);
+  return <MatchPad key={teams} newTeams={teams !== opened} {...props} />;
+}
+
 /** One match from start to result. The pad in the middle depends on the sport. */
-function ScorePad({
-  match,
-  data,
-  newTeams,
-  onClose,
-}: {
-  match: Match;
-  data: BracketView;
-  /** The teams were swapped while the pad was open. */
-  newTeams: boolean;
-  onClose: () => void;
-}) {
+function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boolean }) {
   const [mode, setMode] = useState<Mode>('main');
   const scoring = useScoring();
   const confirm = useConfirm();
