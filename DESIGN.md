@@ -64,6 +64,14 @@ in.
 - No grey shapes or shimmer. They move without anything having changed (rule 7).
 - Give links between these pages `prefetch`, so a tap doesn't wait for the server.
 
+## Wrong links and errors
+
+Both use `<GateScreen>`: what happened in plain words, then the one action that helps.
+
+- A tournament that doesn't exist and one you haven't been added to look the same, so a link never gives away that a
+  tournament exists.
+- Only offer "Try again" when trying again can help.
+
 ## Projector
 
 The live page has a third size, `tv:`, from 1700px wide. While a match is on or a champion is known, the
