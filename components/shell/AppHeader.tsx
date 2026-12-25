@@ -8,12 +8,23 @@ import { LogOut, Trophy, Users } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/button';
+import { isSessionOver } from '@/helpers/accessToken';
 
 /** Header for screens outside a tournament: the dashboard and the people list. */
 export function AppHeader() {
   const me = useQuery(api.users.currentUser);
   const { signOut } = useAuth();
   const onPeople = usePathname().startsWith('/internal');
+
+  async function leave() {
+    try {
+      await signOut();
+    } catch (error) {
+      // Already signed out in another tab, so there is nothing left to end.
+      if (error instanceof TypeError && (await isSessionOver())) window.location.assign('/');
+      else throw error;
+    }
+  }
 
   return (
     <header className="page-header relative z-10 pt-[env(safe-area-inset-top)]">
@@ -43,7 +54,7 @@ export function AppHeader() {
           )}
           <Button
             variant="court-ghost"
-            onClick={() => void signOut()}
+            onClick={() => void leave()}
             title={me ? `Signed in as ${me.email}` : undefined}
             className="max-sm:size-11 max-sm:px-0"
           >

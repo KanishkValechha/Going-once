@@ -23,6 +23,7 @@ import {
 import { TEAMS, clamp, ease, lerp, money, span, siteCode, useMedia, useReducedMotion } from '@/components/landing/kit';
 import { Share } from '@/components/landing/Share';
 import { HeaderWayIn, WayIn } from '@/components/landing/WayIn';
+import type { WayInState } from '@/components/landing/useWayIn';
 import s from './Landing.module.css';
 
 type Side = { team: string; score: [string, string] };
@@ -193,7 +194,7 @@ const More = () => (
 );
 
 /** The home page: one court from top to bottom, and a ball that follows the scroll down it. */
-export function Landing() {
+export function Landing({ visitor }: { visitor: WayInState }) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const bar = useRef<HTMLElement>(null);
@@ -645,7 +646,7 @@ export function Landing() {
           ))}
         </nav>
         <div className={s.corner} data-on={midway || undefined}>
-          <HeaderWayIn className={s.small} />
+          <HeaderWayIn visitor={visitor} className={s.small} />
         </div>
       </header>
       <main className={s.main}>
@@ -661,7 +662,7 @@ export function Landing() {
                   <span className={s.extra}>Everyone follows on one live link.</span>
                 </p>
                 <div className={s.actions}>
-                  <WayIn className={s.button} noteClassName={s.note} />
+                  <WayIn visitor={visitor} className={s.button} noteClassName={s.note} />
                 </div>
                 <button type="button" className={s.cue} onClick={() => goTo(1)}>
                   <span>{flat ? 'See how it works' : 'Follow the ball'}</span> <ArrowDown aria-hidden />
@@ -910,7 +911,7 @@ export function Landing() {
         <h2>SOLD?</h2>
         <p className={s.last}>Then host your own tournament.</p>
         <div className={s.actions}>
-          <WayIn className={s.button} noteClassName={s.note} />
+          <WayIn visitor={visitor} className={s.button} noteClassName={s.note} />
         </div>
         <button type="button" className={s.home} aria-label="Going Once, back to the start" onClick={() => goTo(0)}>
           <span aria-hidden>

@@ -10,6 +10,7 @@ import type { Id, TeamWithLogo, Tournament } from '@/types';
 import type { Progress } from '@/helpers/tournament';
 import { TournamentFrame } from '@/components/shell/Frames';
 import { GateScreen } from '@/components/shell/Gate';
+import { useTournamentDetail } from '@/components/shell/useTournamentDetail';
 import { SportProvider } from '@/components/sport/SportProvider';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
 import { Button } from '@/components/ui/button';
@@ -77,8 +78,8 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
   const known = useFromDashboard(id);
   const loaded = useQuery(api.tournaments.get, { tournamentId: id });
   const tournament = loaded === undefined ? known : loaded;
-  const progress = useQuery(api.tournaments.progress, { tournamentId: id }) ?? known;
-  const teams = useQuery(api.teams.listByTournament, { tournamentId: id });
+  const progress = useTournamentDetail(api.tournaments.progress, id, !!loaded) ?? known;
+  const teams = useTournamentDetail(api.teams.listByTournament, id, !!loaded);
 
   const keep = useKeep(id);
 
@@ -99,7 +100,7 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
     return (
       <GateScreen
         title="We can’t find that tournament"
-        body="It may have been removed, or the link is wrong."
+        body={<WhyMissing />}
         action={
           <Button variant="ball" size="lg" asChild>
             <Link href="/admin">Your tournaments</Link>
@@ -119,6 +120,14 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
       </SportProvider>
     </TournamentContext.Provider>
   );
+}
+
+/** We don't say which one it is. The tournament opens by itself once a member is added. */
+function WhyMissing() {
+  const me = useQuery(api.users.currentUser);
+  return me?.role === 'member'
+    ? `The link may be wrong, or you haven’t been added yet. If so, ask the organizer to add ${me.email}.`
+    : 'It may have been removed, or the link is wrong.';
 }
 
 /** The current tournament, its headline counts and its teams. Always loaded, except the teams on Home. */

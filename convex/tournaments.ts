@@ -1,7 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query, MutationCtx, QueryCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
-import { requireTournamentAccess, requireUser } from './lib/auth';
+import { hasTournamentAccess, requireTournamentAccess, requireUser } from './lib/auth';
 import { MAX_ON_AIR } from './lib/limits';
 import { guardLeadingBid } from './lib/leadingBid';
 import { SPORTS, rulesOf, rulesProblem, rulesValidator, sportValidator, type Rules } from './lib/sports';
@@ -82,12 +82,18 @@ export const list = query({
   },
 });
 
-/** A single tournament by id (caller must have access). */
+/**
+ * The tournament behind a link. Null if the id is wrong, the tournament is gone
+ * or the caller isn't in it. They all look the same, so a link never gives away
+ * that a tournament exists.
+ */
 export const get = query({
-  args: { tournamentId: v.id('tournaments') },
+  args: { tournamentId: v.string() },
   handler: async (ctx, args) => {
-    await requireTournamentAccess(ctx, args.tournamentId);
-    return await ctx.db.get('tournaments', args.tournamentId);
+    const user = await requireUser(ctx);
+    const id = ctx.db.normalizeId('tournaments', args.tournamentId);
+    if (!id || !(await hasTournamentAccess(ctx, user, id))) return null;
+    return await ctx.db.get('tournaments', id);
   },
 });
 
