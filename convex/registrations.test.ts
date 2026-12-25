@@ -4,7 +4,7 @@ import type { FunctionArgs } from 'convex/server';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { api, internal } from './_generated/api';
 import { Id } from './_generated/dataModel';
-import { DEFAULT_CONFIG, FormConfig, normalizePhone, normalizeUtr } from './lib/registration';
+import { DEFAULT_CONFIG, findProblems, FormConfig, normalizePhone, normalizeUtr } from './lib/registration';
 import schema from './schema';
 import { buildUpiUri } from '../helpers/upi';
 
@@ -325,6 +325,83 @@ describe('custom questions', () => {
     await expect(
       save({ ...FREE, customFields: [{ id: 'a', label: 'Size', type: 'select', required: true, options: [' '] }] }),
     ).rejects.toThrow('at least one option');
+  });
+});
+
+describe('pointing at what is wrong', () => {
+  const everything: FormConfig = {
+    ...PAID,
+    photoMode: 'required',
+    utrMode: 'required',
+    roleField: { mode: 'required', options: ['Bowler'] },
+    customFields: [
+      { id: 'size', label: 'Size', type: 'select', required: true, options: ['M'] },
+      { id: 'age', label: 'Age', type: 'number', required: false },
+    ],
+  };
+  const blank = { name: ' ', phone: '12345', answers: [], hasPhoto: false, hasScreenshot: false };
+  const right = {
+    name: 'Asha',
+    phone: '9876543210',
+    role: 'Bowler',
+    utr: '123456789012',
+    answers: [{ fieldId: 'size', values: ['M'] }],
+    hasPhoto: true,
+    hasScreenshot: true,
+  };
+  /** What the browser is told when the server turns a sign-up down. */
+  const refusal = (args: ReturnType<typeof entry>) =>
+    submit(args).then(
+      () => null,
+      (e: { data: unknown }) => e.data,
+    );
+
+  test('finds every mistake in one go, in the order of the form', () => {
+    const answers = [{ fieldId: 'age', values: ['ten'] }];
+    expect(findProblems(everything, { ...blank, answers }).map((p) => p.field)).toEqual([
+      'name',
+      'phone',
+      'role',
+      'photo',
+      'answer:size',
+      'answer:age',
+      'utr',
+      'screenshot',
+    ]);
+    expect(findProblems(everything, right)).toEqual([]);
+  });
+
+  test('does not complain about what the form does not ask for', () => {
+    expect(findProblems(FREE, { ...blank, role: 'x'.repeat(5), utr: 'junk' }).map((p) => p.field)).toEqual([
+      'name',
+      'phone',
+    ]);
+  });
+
+  test('the server stops at the first mistake and says which question it is', async () => {
+    await save(everything);
+    expect(await refusal(entry({ name: '', phone: '1' }))).toEqual({
+      message: 'Please enter your name.',
+      field: 'name',
+    });
+    expect(await refusal(entry({ role: 'Bowler', photo: JPEG }))).toEqual({
+      message: 'Please pick an option for "Size".',
+      field: 'answer:size',
+    });
+  });
+
+  test('so do the checks only the server can do', async () => {
+    await save(PAID);
+    await submit(paid());
+    expect(await refusal(paid({ utr: '222222222222' }))).toMatchObject({ field: 'phone' });
+    expect(await refusal(paid({ name: 'Vikram' }))).toMatchObject({ field: 'utr' });
+    expect(await refusal(paid({ photo: PNG }))).toMatchObject({ field: 'photo' });
+    expect(await refusal(paid({ screenshot: PNG }))).toMatchObject({ field: 'screenshot' });
+  });
+
+  test('a problem with the whole form names no question', async () => {
+    await organizer().mutation(api.registrationForms.setOpen, { tournamentId, isOpen: false });
+    expect(await refusal(entry())).toMatch('Registration is closed');
   });
 });
 
