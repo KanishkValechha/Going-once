@@ -1,0 +1,261 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import { useQuery } from 'convex/react';
+import { ListOrdered, Network, Shirt, Swords } from 'lucide-react';
+import { api } from '@/convex/_generated/api';
+import { Logo } from '@/components/brand/Logo';
+import { LiveAuction } from '@/components/live/LiveAuction';
+import { LiveSquads } from '@/components/live/LiveSquads';
+import { ShareButton } from '@/components/live/ShareButton';
+import { BracketTree } from '@/components/matches/BracketTree';
+import { ChampionBanner } from '@/components/matches/ChampionBanner';
+import { MatchBand } from '@/components/matches/LiveScore';
+import { MatchList, UpNextStrip } from '@/components/matches/MatchList';
+import { useScorePad } from '@/components/matches/ScorePad';
+import { isWideTable, Standings } from '@/components/matches/StandingsTable';
+import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
+import { SportProvider } from '@/components/sport/SportProvider';
+import { TeamsProvider } from '@/components/teams/TeamsProvider';
+import { LiveBadge } from '@/components/ui/badge';
+import { Segmented } from '@/components/ui/segmented';
+import { Spinner } from '@/components/ui/spinner';
+import { findChampion, matchTally, playedLine, type BracketView } from '@/helpers/matches';
+import { cn } from '@/lib/utils';
+
+/** What everyone with the link sees: the auction, then the matches, then who won. */
+export function LiveScreen({ token }: { token: string }) {
+  const info = useQuery(api.live.phase, { token });
+  const board = useQuery(api.auction.liveBoard, { token });
+
+  if (info === undefined || board === undefined) return <FullScreenSpinner label="Connecting" />;
+  if (info.phase === 'invalid' || !board.valid) {
+    return (
+      <GateScreen
+        title="Nothing on air here"
+        body="The tournament may be paused, or the link has changed. Keep this page open and it will start by itself, or ask the organizer for a new link."
+      />
+    );
+  }
+
+  const name = info.tournamentName ?? 'Tournament';
+  return (
+    <SportProvider sport={info.sport}>
+      <TeamsProvider teams={board.teams}>
+        <div className="flex min-h-dvh flex-col [--header:calc(4.5rem+env(safe-area-inset-top))] lg:[--header:6rem]">
+          {info.phase === 'auction' ? (
+            <>
+              {/* Clear on a wide screen, where the stage and its lines carry on behind it. */}
+              <LiveHeader name={name} className="lg:bg-transparent">
+                {/* The player is the headline during an auction, so the tournament steps back. */}
+                <h1 className="flex items-center gap-2.5 px-4 pb-1 text-lg font-semibold sm:px-6 lg:hidden">
+                  <LiveBadge onCourt /> {name}
+                </h1>
+              </LiveHeader>
+              <LiveAuction token={token} />
+            </>
+          ) : (
+            <MatchPhase token={token} name={name} final={info.phase === 'completed'} />
+          )}
+        </div>
+      </TeamsProvider>
+    </SportProvider>
+  );
+}
+
+/** Logo, name and share. The name only shows from `lg` up, where there is room on the row. */
+function LiveHeader({
+  name,
+  nameClassName,
+  className,
+  actions,
+  children,
+}: {
+  name: string;
+  nameClassName?: string;
+  className?: string;
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <header className={cn('page-header relative z-10 pt-[env(safe-area-inset-top)]', className)}>
+      <div className="flex h-18 items-center gap-6 px-4 sm:px-6 lg:h-24 lg:px-10">
+        <Logo className="h-10 sm:h-12" />
+        <h1 className={cn('hidden min-w-0 truncate text-2xl font-semibold lg:block tv:text-3xl', nameClassName)}>
+          {name}
+        </h1>
+        <div className="ml-auto flex items-center gap-4">
+          {actions}
+          <ShareButton name={name} />
+        </div>
+      </div>
+      {children}
+    </header>
+  );
+}
+
+type LiveTab = 'matches' | 'table' | 'squads';
+
+function MatchPhase({ token, name, final }: { token: string; name: string; final: boolean }) {
+  const result = useQuery(api.live.bracket, { token });
+  const canScore = !!useQuery(api.live.scorerAccess, { token });
+  const data = result?.valid && result.bracket ? result : null;
+  const { openMatch, pad } = useScorePad(data);
+  // Until someone picks a tab, show the scores, then the result once it's over.
+  const [picked, setPicked] = useState<LiveTab | null>(null);
+  const tab = picked ?? (final ? 'table' : 'matches');
+
+  if (result === undefined) return <Spinner label="Loading matches" className="flex-1" />;
+  if (!data) return null;
+
+  const onSelect = canScore ? openMatch : undefined;
+  const champion = findChampion(data);
+  const { done, total } = matchTally(data.matches);
+  const knockoutOnly = data.standings.length === 0;
+  const tabs = [
+    { value: 'matches' as const, label: 'Matches', icon: Swords },
+    { value: 'table' as const, label: knockoutOnly ? 'Bracket' : 'Table', icon: knockoutOnly ? Network : ListOrdered },
+    { value: 'squads' as const, label: 'Squads', icon: Shirt },
+  ];
+
+  const live = data.matches.some((m) => m.isLive);
+  return (
+    <>
+      <LiveHeader
+        name={name}
+        // A score or a champion fills the band, so the name moves up here.
+        nameClassName={live || champion ? undefined : 'lg:hidden'}
+        actions={
+          <Segmented
+            onCourt
+            label="Show"
+            className="hidden lg:flex"
+            value={tab === 'squads' ? 'squads' : 'scores'}
+            onChange={(v) => setPicked(v === 'squads' ? 'squads' : 'matches')}
+            options={[
+              { value: 'scores', label: knockoutOnly ? 'Matches and bracket' : 'Matches and table' },
+              { value: 'squads', label: 'Squads' },
+            ]}
+          />
+        }
+      />
+      <MatchBand
+        stage
+        title={name}
+        detail={playedLine(final ? total : done, total)}
+        matches={data.matches}
+        onSelect={onSelect}
+        className="max-w-none pt-2! lg:px-10 lg:pt-4! tv:pb-11"
+      >
+        {champion && <ChampionBanner {...champion} stage />}
+      </MatchBand>
+      {/* On a projector everything below the score is a third bigger. */}
+      <main className="w-full flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12 tv:[zoom:1.3] tv:px-[1.9rem] tv:pt-7">
+        {tab === 'squads' ? (
+          <LiveSquads token={token} />
+        ) : (
+          <Scores data={data} tab={tab} onSelect={onSelect} over={!!champion} />
+        )}
+      </main>
+      {pad}
+      <nav
+        aria-label="Sections"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-3">
+          {tabs.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              aria-current={t.value === tab ? 'page' : undefined}
+              onClick={() => {
+                setPicked(t.value);
+                window.scrollTo({ top: 0 });
+              }}
+              className={cn(
+                'relative flex h-16 flex-col items-center justify-center gap-1 text-[0.8125rem] font-semibold',
+                t.value === tab ? 'text-court' : 'text-muted-foreground',
+              )}
+            >
+              {t.value === tab && (
+                <span aria-hidden className="absolute inset-x-6 top-0 h-[3px] rounded-b-full bg-court" />
+              )}
+              <t.icon className="size-[1.375rem]" strokeWidth={t.value === tab ? 2.5 : 2} aria-hidden />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+    </>
+  );
+}
+
+/**
+ * Matches and table: one at a time on phones, side by side on a big screen.
+ * Once a knockout is over the bracket leads, because the final is what people
+ * came back for.
+ */
+function Scores({
+  data,
+  tab,
+  onSelect,
+  over,
+}: {
+  data: BracketView;
+  tab: 'matches' | 'table';
+  onSelect?: Parameters<typeof MatchList>[0]['onSelect'];
+  over: boolean;
+}) {
+  const knockoutOnly = data.standings.length === 0;
+  const knockout = data.matches.filter((m) => m.stage === 'knockout');
+  const hasBracket = knockout.length > 0;
+  const justFinal = knockout.length === 1;
+  const fullWidth = over && hasBracket;
+  const wideTable = !over && !knockoutOnly && isWideTable(data);
+
+  const matches = (
+    <div className={cn('min-w-0', tab !== 'matches' && 'max-lg:hidden')}>
+      {onSelect && (
+        <p className="mb-5 rounded-lg bg-court-tint px-3 py-2.5 text-court">
+          You can update scores here. Tap a match to start.
+        </p>
+      )}
+      <MatchList matches={data.matches} onSelect={onSelect} stripAbove={wideTable} />
+    </div>
+  );
+  const table = !knockoutOnly && (
+    <section aria-label="Table">
+      <h2 className={cn('heading mb-2 text-2xl', wideTable && 'tv:sr-only')}>
+        {data.standings.length > 1 ? 'Groups' : 'Table'}
+      </h2>
+      <Standings data={data} stage />
+    </section>
+  );
+  const bracket = hasBracket && (
+    // Once it's over the scores sit close to the names, and the last two rounds fit one projector screen.
+    <section aria-label="Knockout bracket" className={cn(over && 'tv:max-w-6xl', over && justFinal && 'tv:[zoom:1.1]')}>
+      <h2 className={cn('heading mb-3 text-2xl', over && 'tv:sr-only')}>{knockoutOnly ? 'Bracket' : 'Knockout'}</h2>
+      <BracketTree matches={data.matches} onSelect={onSelect} stage={over} />
+    </section>
+  );
+
+  return (
+    <div
+      className={cn(
+        'grid gap-10 lg:gap-16',
+        fullWidth
+          ? 'grid-cols-1'
+          : knockoutOnly
+            ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
+            : ['lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]', wideTable && 'tv:grid-cols-1 tv:gap-10'],
+      )}
+    >
+      <div className={cn('flex min-w-0 flex-col gap-10', wideTable && 'tv:gap-5', tab !== 'table' && 'max-lg:hidden')}>
+        {wideTable && <UpNextStrip matches={data.matches} />}
+        {over ? bracket : table}
+        {over ? table : bracket}
+      </div>
+      {matches}
+    </div>
+  );
+}

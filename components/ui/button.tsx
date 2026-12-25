@@ -4,27 +4,37 @@ import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
 
+/**
+ * `ball` is the yellow button: at most one per screen, for the single next
+ * action. `default` (court blue) is every other primary action.
+ */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[1.15em]",
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:brightness-110 active:scale-[0.98]',
-        secondary:
-          'bg-surface-2 text-foreground border border-border hover:border-accent/60 hover:bg-surface-2/80 active:scale-[0.98]',
-        destructive:
-          'bg-destructive/15 text-destructive border border-destructive/40 hover:bg-destructive/25 active:scale-[0.98]',
-        outline:
-          'border border-border bg-transparent hover:bg-surface-2 hover:border-accent/50 active:scale-[0.98]',
-        ghost: 'text-muted-foreground hover:bg-surface-2 hover:text-foreground',
-        link: 'text-accent underline-offset-4 hover:underline',
+        'default': 'bg-court text-white hover:bg-court-deep disabled:bg-surface-2 disabled:text-muted-foreground',
+        'ball': 'bg-ball text-ink hover:bg-ball-deep disabled:bg-surface-2 disabled:text-muted-foreground',
+        'secondary':
+          'border border-input bg-surface text-foreground hover:bg-surface-2/60 disabled:border-transparent disabled:bg-surface-2 disabled:text-muted-foreground',
+        'destructive':
+          'bg-destructive text-white hover:bg-destructive/90 disabled:bg-surface-2 disabled:text-muted-foreground',
+        'destructive-quiet':
+          'text-destructive hover:bg-destructive-tint disabled:bg-surface-2 disabled:text-muted-foreground',
+        'ghost': 'text-muted-foreground hover:bg-surface-2 hover:text-foreground disabled:bg-surface-2',
+        /** Outlined, for blue court panels. */
+        'on-court':
+          'border-2 border-white text-white hover:bg-white/16 disabled:border-transparent disabled:bg-court-deep disabled:text-white',
+        /** Quiet, for the blue header. */
+        'court-ghost': 'text-white hover:bg-white/16',
+        'link': 'h-auto! px-0! text-court underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-12 rounded-xl px-6 text-base',
-        xl: 'h-16 rounded-xl px-8 text-lg font-bold',
-        icon: 'size-10',
+        default: 'h-11 px-4 text-base',
+        sm: 'h-9 px-3 text-[0.9375rem]',
+        lg: 'h-13 px-5 text-lg',
+        xl: 'h-16 px-7 text-xl font-bold',
+        icon: 'size-11',
       },
     },
     defaultVariants: {
@@ -39,6 +49,7 @@ function Button({
   variant,
   size,
   asChild = false,
+  type,
   ...props
 }: React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
@@ -48,6 +59,7 @@ function Button({
   return (
     <Comp
       data-slot="button"
+      type={asChild ? type : (type ?? 'button')}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

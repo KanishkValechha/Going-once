@@ -1,3 +1,4 @@
+import { ConvexError } from 'convex/values';
 import { Doc, Id } from '../_generated/dataModel';
 import { QueryCtx, MutationCtx } from '../_generated/server';
 
@@ -23,7 +24,7 @@ export async function getCurrentUser(ctx: AnyCtx): Promise<Doc<'users'> | null> 
  */
 export async function requireUser(ctx: AnyCtx): Promise<Doc<'users'>> {
   const user = await getCurrentUser(ctx);
-  if (!user) throw new Error('Forbidden: no portal access');
+  if (!user) throw new ConvexError('Forbidden: no portal access');
   return user;
 }
 
@@ -33,7 +34,7 @@ export async function requireUser(ctx: AnyCtx): Promise<Doc<'users'>> {
  */
 export async function requireSuperAdmin(ctx: AnyCtx): Promise<Doc<'users'>> {
   const user = await requireUser(ctx);
-  if (user.role !== 'admin') throw new Error('Forbidden: admin access required');
+  if (user.role !== 'admin') throw new ConvexError('Forbidden: admin access required');
   return user;
 }
 
@@ -41,36 +42,28 @@ export async function requireSuperAdmin(ctx: AnyCtx): Promise<Doc<'users'>> {
  * Gate per-tournament functions. Super-admins access any tournament; members
  * must have a `tournamentMembers` row for this tournament. Throws otherwise.
  */
-export async function requireTournamentAccess(
-  ctx: AnyCtx,
-  tournamentId: Id<'tournaments'>,
-): Promise<Doc<'users'>> {
+export async function requireTournamentAccess(ctx: AnyCtx, tournamentId: Id<'tournaments'>): Promise<Doc<'users'>> {
   const user = await requireUser(ctx);
   if (user.role === 'admin') return user;
   const membership = await ctx.db
     .query('tournamentMembers')
-    .withIndex('by_user_and_tournament', (q) =>
-      q.eq('userId', user._id).eq('tournamentId', tournamentId),
-    )
+    .withIndex('by_user_and_tournament', (q) => q.eq('userId', user._id).eq('tournamentId', tournamentId))
     .unique();
-  if (!membership) throw new Error('Forbidden: no access to this tournament');
+  if (!membership) throw new ConvexError('Forbidden: no access to this tournament');
   return user;
 }
 
 /** Resolve a team's parent tournament and gate access to it. */
 export async function requireAccessForTeam(ctx: AnyCtx, teamId: Id<'teams'>): Promise<Doc<'users'>> {
   const team = await ctx.db.get('teams', teamId);
-  if (!team) throw new Error('Team not found');
+  if (!team) throw new ConvexError('Team not found');
   return await requireTournamentAccess(ctx, team.tournamentId);
 }
 
 /** Resolve a player's parent tournament and gate access to it. */
-export async function requireAccessForPlayer(
-  ctx: AnyCtx,
-  playerId: Id<'players'>,
-): Promise<Doc<'users'>> {
+export async function requireAccessForPlayer(ctx: AnyCtx, playerId: Id<'players'>): Promise<Doc<'users'>> {
   const player = await ctx.db.get('players', playerId);
-  if (!player) throw new Error('Player not found');
+  if (!player) throw new ConvexError('Player not found');
   return await requireTournamentAccess(ctx, player.tournamentId);
 }
 
@@ -80,13 +73,13 @@ export async function requireAccessForPlayer(
  * or throws.
  */
 export async function requireViewer(ctx: QueryCtx, token: string): Promise<Doc<'tournaments'>> {
-  if (!token) throw new Error('Missing viewer token');
+  if (!token) throw new ConvexError('Missing viewer token');
   const tournament = await ctx.db
     .query('tournaments')
     .withIndex('by_viewerToken', (q) => q.eq('viewerToken', token))
     .unique();
   if (!tournament || tournament.status !== 'live') {
-    throw new Error('Invalid or inactive viewer token');
+    throw new ConvexError('Invalid or inactive viewer token');
   }
   return tournament;
 }

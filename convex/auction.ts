@@ -1,4 +1,4 @@
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import { mutation, query, QueryCtx, MutationCtx } from './_generated/server';
 import { Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
@@ -15,7 +15,7 @@ async function getState(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tournamen
 
 async function requireState(ctx: MutationCtx, tournamentId: Id<'tournaments'>) {
   const state = await getState(ctx, tournamentId);
-  if (!state) throw new Error('Auction state not initialized for this tournament');
+  if (!state) throw new ConvexError('Auction state not initialized for this tournament');
   return state;
 }
 
@@ -54,16 +54,17 @@ export const selectPlayer = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
-    if (await activeLot(ctx, state)) throw new Error('Finish the current lot before selecting another');
+    if (await activeLot(ctx, state)) throw new ConvexError('Finish the current lot before selecting another');
     const player = await ctx.db.get('players', args.playerId);
-    if (!player || player.tournamentId !== args.tournamentId) throw new Error('Player not found');
-    if (player.status === 'sold') throw new Error('Player already sold');
+    if (!player || player.tournamentId !== args.tournamentId) throw new ConvexError('Player not found');
+    if (player.status === 'sold') throw new ConvexError('Player already sold');
 
     await ctx.db.patch('auctionState', state._id, {
       activePlayerId: args.playerId,
       currentBid: undefined,
       leadingTeamId: undefined,
       bidCount: 0,
+      call: undefined,
       phase: 'bidding',
     });
     return null;
@@ -82,13 +83,11 @@ export const revealNextPlayer = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
-    if (await activeLot(ctx, state)) throw new Error('Finish the current lot before revealing the next');
+    if (await activeLot(ctx, state)) throw new ConvexError('Finish the current lot before revealing the next');
 
     let pool = await ctx.db
       .query('players')
-      .withIndex('by_tournament_and_status', (q) =>
-        q.eq('tournamentId', args.tournamentId).eq('status', 'available'),
-      )
+      .withIndex('by_tournament_and_status', (q) => q.eq('tournamentId', args.tournamentId).eq('status', 'available'))
       .take(1000);
 
     // End of the round: bring every unsold player back for another pass so they
@@ -96,9 +95,7 @@ export const revealNextPlayer = mutation({
     if (pool.length === 0) {
       const unsold = await ctx.db
         .query('players')
-        .withIndex('by_tournament_and_status', (q) =>
-          q.eq('tournamentId', args.tournamentId).eq('status', 'unsold'),
-        )
+        .withIndex('by_tournament_and_status', (q) => q.eq('tournamentId', args.tournamentId).eq('status', 'unsold'))
         .take(1000);
       for (const p of unsold) {
         await ctx.db.patch('players', p._id, { status: 'available' });
@@ -113,6 +110,7 @@ export const revealNextPlayer = mutation({
         currentBid: undefined,
         leadingTeamId: undefined,
         bidCount: 0,
+        call: undefined,
         phase: 'idle',
       });
       return { revealed: false as const };
@@ -124,6 +122,7 @@ export const revealNextPlayer = mutation({
       currentBid: undefined,
       leadingTeamId: undefined,
       bidCount: 0,
+      call: undefined,
       phase: 'bidding',
     });
     return { revealed: true as const };
@@ -148,7 +147,7 @@ export const placeBid = mutation({
     const state = await requireState(ctx, args.tournamentId);
     const player = await activeLot(ctx, state);
     if (!player) {
-      throw new Error('No active lot to bid on');
+      throw new ConvexError('No active lot to bid on');
     }
     // Idempotency guard: a stale/duplicate click is silently ignored.
     if (args.expectedBidCount !== undefined && args.expectedBidCount !== state.bidCount) {
@@ -156,14 +155,14 @@ export const placeBid = mutation({
     }
 
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
-    if (!tournament) throw new Error('Tournament missing');
+    if (!tournament) throw new ConvexError('Tournament missing');
 
     const openingBid = playerMinBid(tournament, player);
     let amount: number;
     if (args.overrideAmount !== undefined) {
       const floor = state.currentBid ?? openingBid;
       if (state.currentBid === undefined ? args.overrideAmount < floor : args.overrideAmount <= floor) {
-        throw new Error('Override must exceed the current bid');
+        throw new ConvexError('Override must exceed the current bid');
       }
       amount = args.overrideAmount;
     } else {
@@ -173,9 +172,9 @@ export const placeBid = mutation({
     // Hard limit: a team may not bid past what it can pay while still affording
     // the minimum for its remaining roster slots. Rejected before any write.
     const team = await ctx.db.get('teams', args.teamId);
-    if (!team || team.tournamentId !== args.tournamentId) throw new Error('Team not found');
+    if (!team || team.tournamentId !== args.tournamentId) throw new ConvexError('Team not found');
     if (!canTeamAfford(team, tournament, amount)) {
-      throw new Error('Team cannot afford this bid given its remaining roster slots');
+      throw new ConvexError('Team cannot afford this bid given its remaining roster slots');
     }
 
     const newBidCount = state.bidCount + 1;
@@ -183,6 +182,7 @@ export const placeBid = mutation({
       currentBid: amount,
       leadingTeamId: args.teamId,
       bidCount: newBidCount,
+      call: undefined,
     });
     await ctx.db.insert('bids', {
       tournamentId: args.tournamentId,
@@ -228,7 +228,30 @@ export const undoBid = mutation({
     await ctx.db.patch('auctionState', state._id, {
       currentBid: newLeaderAmount,
       leadingTeamId: newLeaderTeam,
+      call: undefined,
     });
+    return null;
+  },
+});
+
+/**
+ * Announce "going once" (1) or "going twice" (2) on the standing bid, or clear
+ * the announcement (null). The live screen mirrors it. `expectedBidCount` drops
+ * a call that raced with a fresh bid, so a new leader is never called early.
+ */
+export const setCall = mutation({
+  args: {
+    tournamentId: v.id('tournaments'),
+    call: v.union(v.literal(1), v.literal(2), v.null()),
+    expectedBidCount: v.number(),
+  },
+  handler: async (ctx, args) => {
+    await requireTournamentAccess(ctx, args.tournamentId);
+    const state = await requireState(ctx, args.tournamentId);
+    if (!(await activeLot(ctx, state))) throw new ConvexError('No active lot');
+    if (args.expectedBidCount !== state.bidCount) return null;
+    if (args.call !== null && !state.leadingTeamId) throw new ConvexError('No bids placed yet');
+    await ctx.db.patch('auctionState', state._id, { call: args.call ?? undefined });
     return null;
   },
 });
@@ -240,16 +263,16 @@ export const markSold = mutation({
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
     const player = await activeLot(ctx, state);
-    if (!player) throw new Error('No active lot');
+    if (!player) throw new ConvexError('No active lot');
     if (!state.leadingTeamId || state.currentBid === undefined) {
-      throw new Error('No bids placed — mark unsold instead');
+      throw new ConvexError('No bids placed — mark unsold instead');
     }
 
     const team = await ctx.db.get('teams', state.leadingTeamId);
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
-    if (!team || !tournament) throw new Error('Auction data missing');
+    if (!team || !tournament) throw new ConvexError('Auction data missing');
     if (!canTeamAfford(team, tournament, state.currentBid)) {
-      throw new Error('Winning team cannot afford this bid given its remaining roster slots');
+      throw new ConvexError('Winning team cannot afford this bid given its remaining roster slots');
     }
 
     await ctx.db.patch('players', player._id, {
@@ -267,6 +290,7 @@ export const markSold = mutation({
       currentBid: undefined,
       leadingTeamId: undefined,
       bidCount: 0,
+      call: undefined,
       phase: 'result',
     });
     return null;
@@ -280,12 +304,13 @@ export const markUnsold = mutation({
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
     const player = await activeLot(ctx, state);
-    if (!player) throw new Error('No active lot');
+    if (!player) throw new ConvexError('No active lot');
     await ctx.db.patch('players', player._id, { status: 'unsold' });
     await ctx.db.patch('auctionState', state._id, {
       currentBid: undefined,
       leadingTeamId: undefined,
       bidCount: 0,
+      call: undefined,
       phase: 'result',
     });
     return null;
@@ -307,6 +332,7 @@ export const nextLot = mutation({
       currentBid: undefined,
       leadingTeamId: undefined,
       bidCount: 0,
+      call: undefined,
       phase: 'idle',
     });
     return null;
@@ -326,10 +352,10 @@ export const reopenLot = mutation({
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
     if (state.phase !== 'result' || !state.activePlayerId) {
-      throw new Error('No resolved lot to reopen');
+      throw new ConvexError('No resolved lot to reopen');
     }
     const player = await ctx.db.get('players', state.activePlayerId);
-    if (!player) throw new Error('Player not found');
+    if (!player) throw new ConvexError('Player not found');
 
     // Reverse a completed sale: refund the buyer and free the roster slot.
     if (player.status === 'sold' && player.soldToTeamId && player.soldPrice !== undefined) {
@@ -369,6 +395,7 @@ export const reopenLot = mutation({
       currentBid,
       leadingTeamId,
       bidCount,
+      call: undefined,
       phase: 'bidding',
     });
     return null;
@@ -381,9 +408,9 @@ export const undoSold = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const player = await ctx.db.get('players', args.playerId);
-    if (!player || player.tournamentId !== args.tournamentId) throw new Error('Player not found');
+    if (!player || player.tournamentId !== args.tournamentId) throw new ConvexError('Player not found');
     if (player.status !== 'sold' || !player.soldToTeamId || player.soldPrice === undefined) {
-      throw new Error('Player is not sold');
+      throw new ConvexError('Player is not sold');
     }
     const team = await ctx.db.get('teams', player.soldToTeamId);
     if (team) {
@@ -408,6 +435,7 @@ export const undoSold = mutation({
         currentBid: undefined,
         leadingTeamId: undefined,
         bidCount: 0,
+        call: undefined,
         phase: 'idle',
       });
     }
@@ -476,12 +504,14 @@ export const resetAuction = mutation({
         currentBid: undefined,
         leadingTeamId: undefined,
         bidCount: 0,
+        call: undefined,
         phase: 'idle',
       });
     } else {
       await ctx.db.insert('auctionState', {
         tournamentId: args.tournamentId,
         bidCount: 0,
+        call: undefined,
         phase: 'idle',
       });
     }
@@ -506,9 +536,7 @@ export const consoleState = query({
     // Roster contents: the players each team has already won.
     const soldPlayers = await ctx.db
       .query('players')
-      .withIndex('by_tournament_and_status', (q) =>
-        q.eq('tournamentId', args.tournamentId).eq('status', 'sold'),
-      )
+      .withIndex('by_tournament_and_status', (q) => q.eq('tournamentId', args.tournamentId).eq('status', 'sold'))
       .take(1000);
     const rosterByTeam = new Map<string, { _id: Id<'players'>; name: string; soldPrice: number }[]>();
     for (const p of soldPlayers) {
@@ -535,17 +563,16 @@ export const consoleState = query({
     const teamsFull = teams.filter((t) => t.playersWon >= tournament.rosterSize).length;
     const availableCount = await ctx.db
       .query('players')
-      .withIndex('by_tournament_and_status', (q) =>
-        q.eq('tournamentId', args.tournamentId).eq('status', 'available'),
-      )
+      .withIndex('by_tournament_and_status', (q) => q.eq('tournamentId', args.tournamentId).eq('status', 'available'))
       .take(1000);
 
     return {
       tournament,
       phase: isBidding ? ('bidding' as const) : isResult ? ('result' as const) : ('idle' as const),
-      currentBid: isBidding ? state?.currentBid ?? null : null,
-      leadingTeamId: isBidding ? state?.leadingTeamId ?? null : null,
-      bidCount: isBidding ? state?.bidCount ?? 0 : 0,
+      currentBid: isBidding ? (state?.currentBid ?? null) : null,
+      leadingTeamId: isBidding ? (state?.leadingTeamId ?? null) : null,
+      bidCount: isBidding ? (state?.bidCount ?? 0) : 0,
+      call: isBidding ? (state?.call ?? null) : null,
       activePlayer,
       teamsFull,
       teamCount: teams.length,
@@ -590,9 +617,7 @@ export const liveTicker = query({
     // auctioneer advances to the next player.
     if (state.phase === 'result') {
       const soldTeam =
-        player.status === 'sold' && player.soldToTeamId
-          ? await ctx.db.get('teams', player.soldToTeamId)
-          : null;
+        player.status === 'sold' && player.soldToTeamId ? await ctx.db.get('teams', player.soldToTeamId) : null;
       return {
         phase: 'result' as const,
         player: playerPayload,
@@ -611,6 +636,7 @@ export const liveTicker = query({
     return {
       phase: 'bidding' as const,
       currentBid: state.currentBid ?? null,
+      call: state.call ?? null,
       player: playerPayload,
       leadingTeam: leadingTeam
         ? {
@@ -637,9 +663,7 @@ export const liveBoard = query({
       .take(100);
     const soldPlayers = await ctx.db
       .query('players')
-      .withIndex('by_tournament_and_status', (q) =>
-        q.eq('tournamentId', tournament._id).eq('status', 'sold'),
-      )
+      .withIndex('by_tournament_and_status', (q) => q.eq('tournamentId', tournament._id).eq('status', 'sold'))
       .take(1000);
     const rosterByTeam = new Map<string, { name: string; soldPrice: number }[]>();
     for (const p of soldPlayers) {

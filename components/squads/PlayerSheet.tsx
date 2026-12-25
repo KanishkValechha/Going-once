@@ -1,0 +1,219 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { useMutation } from 'convex/react';
+import { Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { api } from '@/convex/_generated/api';
+import type { Id, PlayerWithImage } from '@/types';
+import { PhotoField, type PickedPhoto } from '@/components/squads/PhotoField';
+import { useTournament } from '@/components/shell/TournamentContext';
+import { AvatarImage } from '@/components/ui/avatar-image';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useConfirm } from '@/components/ui/confirm';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
+import { RoleInput } from '@/components/sport/RoleInput';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { attempt } from '@/helpers/errors';
+import { formatAmount } from '@/helpers/format';
+import { uploadFile } from '@/helpers/upload';
+
+const NO_TEAM = 'none';
+
+/** Everything about one player, saved with one button. */
+export function PlayerSheet({ player, onClose }: { player: PlayerWithImage | null; onClose: () => void }) {
+  return (
+    <Dialog open={player !== null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>{player && <PlayerForm key={player._id} player={player} onClose={onClose} />}</DialogContent>
+    </Dialog>
+  );
+}
+
+function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () => void }) {
+  const { teams, tournament } = useTournament();
+  const update = useMutation(api.players.update);
+  const directAssign = useMutation(api.players.directAssign);
+  const unassign = useMutation(api.players.unassign);
+  const remove = useMutation(api.players.remove);
+  const uploadUrl = useMutation(api.players.generateUploadUrl);
+  const confirm = useConfirm();
+
+  const sold = player.status === 'sold';
+  const startTeam = (sold && player.soldToTeamId) || NO_TEAM;
+  const startPrice = sold ? String(player.soldPrice ?? 0) : '0';
+  const defaultMin = tournament.minBid ?? 100;
+
+  const [name, setName] = useState(player.name);
+  const [role, setRole] = useState(player.role ?? '');
+  const [isCaptain, setIsCaptain] = useState(player.isCaptain);
+  const [captainMin, setCaptainMin] = useState(player.captainMinBid != null ? String(player.captainMinBid) : '');
+  const [teamId, setTeamId] = useState<string>(startTeam);
+  const [price, setPrice] = useState(startPrice);
+  const [photo, setPhoto] = useState<PickedPhoto | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const priceValue = Number(price);
+  const priceValid = teamId === NO_TEAM || (price.trim() !== '' && Number.isFinite(priceValue) && priceValue >= 0);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim() || !priceValid) return;
+    setBusy(true);
+    const ok = await attempt(async () => {
+      const imageStorageId = photo ? ((await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>) : undefined;
+      await update({
+        playerId: player._id,
+        name: name.trim(),
+        role: role.trim() !== (player.role ?? '') ? role.trim() : undefined,
+        isCaptain,
+        captainMinBid: isCaptain && captainMin ? Number(captainMin) : undefined,
+        imageStorageId,
+      });
+      if (teamId === NO_TEAM) {
+        if (sold) await unassign({ playerId: player._id });
+      } else if (teamId !== startTeam || price !== startPrice) {
+        await directAssign({ playerId: player._id, teamId: teamId as Id<'teams'>, price: priceValue });
+      }
+    }, 'Could not save the player');
+    setBusy(false);
+    if (ok) onClose();
+  }
+
+  async function removePlayer() {
+    const ok = await confirm({
+      title: `Remove ${player.name}?`,
+      body: sold ? 'Their team gets the money back.' : undefined,
+      action: 'Remove player',
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    const removed = await attempt(() => remove({ playerId: player._id }), 'Could not remove the player');
+    setBusy(false);
+    if (removed) {
+      toast.success(`${player.name} removed`);
+      onClose();
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void save(e)} className="flex flex-col gap-5">
+      <DialogHeader>
+        <DialogTitle>{player.name}</DialogTitle>
+        <DialogDescription>
+          {sold
+            ? `Sold for ${formatAmount(player.soldPrice)}`
+            : player.status === 'unsold'
+              ? 'Went unsold'
+              : 'In the pool'}
+        </DialogDescription>
+      </DialogHeader>
+
+      <PhotoField
+        noun="photo"
+        currentUrl={player.imageUrl}
+        picked={photo}
+        onPick={setPhoto}
+        fallback={<AvatarImage name={player.name} className="size-14 text-xl" />}
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name" htmlFor="edit-player-name">
+          <Input id="edit-player-name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Role" htmlFor="edit-player-role">
+          <RoleInput
+            id="edit-player-role"
+            placeholder="Optional"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+          />
+        </Field>
+      </div>
+
+      <div>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
+          <Checkbox checked={isCaptain} onCheckedChange={(c) => setIsCaptain(c === true)} />
+          Captain
+        </label>
+        {isCaptain && (
+          <Field
+            label="Captain’s minimum bid"
+            htmlFor="edit-captain-min"
+            hint={`Leave empty to use the usual ${formatAmount(defaultMin)}.`}
+            className="mt-2"
+          >
+            <Input
+              id="edit-captain-min"
+              type="number"
+              min={0}
+              placeholder={String(defaultMin)}
+              value={captainMin}
+              onChange={(e) => setCaptainMin(e.target.value)}
+            />
+          </Field>
+        )}
+      </div>
+
+      <div className="grid grid-cols-[1fr_7rem] gap-3">
+        <Field label="Team" htmlFor="edit-player-team">
+          <Select value={teamId} onValueChange={setTeamId}>
+            <SelectTrigger id="edit-player-team">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_TEAM}>
+                {player.status === 'unsold' ? 'None (unsold)' : 'None (in the pool)'}
+              </SelectItem>
+              {teams.map((t) => (
+                <SelectItem key={t._id} value={t._id}>
+                  {t.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field label="Price" htmlFor="edit-player-price">
+          <Input
+            id="edit-player-price"
+            type="number"
+            min={0}
+            disabled={teamId === NO_TEAM}
+            aria-invalid={!priceValid}
+            value={teamId === NO_TEAM ? '' : price}
+            onChange={(e) => setPrice(e.target.value)}
+          />
+        </Field>
+        <p className="col-span-2 -mt-1 text-[0.9375rem] text-muted-foreground">
+          Pick a team to skip the auction for this player. The price comes off the team’s budget; use 0 for free.
+        </p>
+      </div>
+
+      <Button
+        variant="destructive-quiet"
+        disabled={busy}
+        onClick={() => void removePlayer()}
+        className="-ml-4 self-start"
+      >
+        <Trash2 /> Remove player
+      </Button>
+      <DialogFooter>
+        <Button variant="secondary" onClick={onClose} disabled={busy}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={busy || !name.trim() || !priceValid}>
+          {busy ? 'Saving…' : 'Save player'}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}

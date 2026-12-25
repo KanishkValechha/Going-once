@@ -1,7 +1,9 @@
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import { mutation, query, MutationCtx, QueryCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess, requireUser } from './lib/auth';
+import { MAX_ON_AIR } from './lib/limits';
+import { SPORTS, rulesOf, rulesProblem, rulesValidator, sportValidator, type Rules } from './lib/sports';
 import { upsertUserByEmail } from './users';
 
 function newViewerToken(): string {
@@ -16,7 +18,7 @@ function newViewerToken(): string {
  */
 async function computeReadiness(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tournaments'>) {
   const tournament = await ctx.db.get('tournaments', tournamentId);
-  if (!tournament) throw new Error('Tournament not found');
+  if (!tournament) throw new ConvexError('Tournament not found');
   const teams = await ctx.db
     .query('teams')
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
@@ -51,6 +53,7 @@ async function ensureAuctionState(ctx: MutationCtx, tournamentId: Id<'tournament
     await ctx.db.insert('auctionState', {
       tournamentId,
       bidCount: 0,
+      call: undefined,
       phase: 'idle',
     });
   }
@@ -73,6 +76,7 @@ async function resetAuctionState(ctx: MutationCtx, tournamentId: Id<'tournaments
       currentBid: undefined,
       leadingTeamId: undefined,
       bidCount: 0,
+      call: undefined,
       phase: 'idle',
     });
   } else {
@@ -95,9 +99,7 @@ export const list = query({
       .query('tournamentMembers')
       .withIndex('by_user_and_tournament', (q) => q.eq('userId', user._id))
       .take(100);
-    const tournaments = await Promise.all(
-      memberships.map((m) => ctx.db.get('tournaments', m.tournamentId)),
-    );
+    const tournaments = await Promise.all(memberships.map((m) => ctx.db.get('tournaments', m.tournamentId)));
     return tournaments
       .filter((t): t is Doc<'tournaments'> => t !== null)
       .sort((a, b) => b._creationTime - a._creationTime);
@@ -140,6 +142,7 @@ async function tournamentProgress(ctx: QueryCtx, tournamentId: Id<'tournaments'>
     matchCount: matches.length,
     playableCount: playable.length,
     finalsCount: playable.filter((m) => m.status === 'done').length,
+    liveMatchCount: matches.filter((m) => m.isLive).length,
   };
 }
 
@@ -170,6 +173,46 @@ export const dashboard = query({
   },
 });
 
+/** Tournaments on air now. One more than the limit is enough to tell if it is full. */
+async function loadOnAir(ctx: QueryCtx | MutationCtx) {
+  return await ctx.db
+    .query('tournaments')
+    .withIndex('by_status', (q) => q.eq('status', 'live'))
+    .take(MAX_ON_AIR + 1);
+}
+
+/** Throws when every place on air is taken. `except` is the one asking for a place. */
+async function requirePlaceOnAir(ctx: MutationCtx, except?: Id<'tournaments'>) {
+  const others = (await loadOnAir(ctx)).filter((t) => t._id !== except);
+  if (others.length >= MAX_ON_AIR) {
+    throw new ConvexError(`${MAX_ON_AIR} tournaments are already on air. Finish one of them first`);
+  }
+}
+
+/**
+ * Whether there is room for another tournament on air, and which ones the
+ * caller could finish to make some. Tournaments they don't run are only
+ * counted, since members can't see those.
+ */
+export const onAir = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    const live = await loadOnAir(ctx);
+    const mine = [];
+    for (const t of live) {
+      const membership =
+        user.role === 'admin' ||
+        (await ctx.db
+          .query('tournamentMembers')
+          .withIndex('by_user_and_tournament', (q) => q.eq('userId', user._id).eq('tournamentId', t._id))
+          .unique());
+      if (membership) mine.push({ _id: t._id, name: t.name, ...(await tournamentProgress(ctx, t._id)) });
+    }
+    return { full: live.length >= MAX_ON_AIR, mine, othersCount: live.length - mine.length };
+  },
+});
+
 /** Headline counts for a single tournament workspace (caller must have access). */
 export const progress = query({
   args: { tournamentId: v.id('tournaments') },
@@ -183,10 +226,17 @@ export const progress = query({
 // then fine-tuned in its setup screen.
 const DEFAULTS = {
   defaultBudget: 10000,
-  rosterSize: 11,
   minBidIncrement: 100,
   minBid: 100,
 } as const;
+
+function checkScoring(rules: Rules | undefined, winPoints: number | undefined) {
+  const problem = rules && rulesProblem(rules);
+  if (problem) throw new ConvexError(problem);
+  if (winPoints !== undefined && !(Number.isInteger(winPoints) && winPoints >= 1 && winPoints <= 10)) {
+    throw new ConvexError('Points for a win must be a whole number from 1 to 10');
+  }
+}
 
 const formatValidator = v.union(
   v.literal('single_elimination'),
@@ -198,6 +248,8 @@ const formatValidator = v.union(
 export const create = mutation({
   args: {
     name: v.string(),
+    sport: v.optional(sportValidator),
+    rules: v.optional(rulesValidator),
     format: v.optional(formatValidator),
     defaultBudget: v.optional(v.number()),
     rosterSize: v.optional(v.number()),
@@ -206,13 +258,19 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    checkScoring(args.rules, undefined);
+    await requirePlaceOnAir(ctx);
+    const sport = args.sport ?? 'other';
     const tournamentId = await ctx.db.insert('tournaments', {
       name: args.name,
+      sport,
+      rules: args.rules ?? SPORTS[sport].rules,
+      winPoints: SPORTS[sport].winPoints,
       status: 'draft',
       format: args.format ?? 'round_robin',
       viewerToken: newViewerToken(),
       defaultBudget: args.defaultBudget ?? DEFAULTS.defaultBudget,
-      rosterSize: args.rosterSize ?? DEFAULTS.rosterSize,
+      rosterSize: args.rosterSize ?? SPORTS[sport].squad,
       minBidIncrement: args.minBidIncrement ?? DEFAULTS.minBidIncrement,
       minBid: args.minBid ?? DEFAULTS.minBid,
       createdBy: user._id,
@@ -232,6 +290,9 @@ export const update = mutation({
   args: {
     tournamentId: v.id('tournaments'),
     name: v.optional(v.string()),
+    sport: v.optional(sportValidator),
+    rules: v.optional(rulesValidator),
+    winPoints: v.optional(v.number()),
     format: v.optional(formatValidator),
     defaultBudget: v.optional(v.number()),
     rosterSize: v.optional(v.number()),
@@ -241,10 +302,25 @@ export const update = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
-    if (!tournament) throw new Error('Tournament not found');
+    if (!tournament) throw new ConvexError('Tournament not found');
 
     const { tournamentId, ...patch } = args;
     const fields = Object.fromEntries(Object.entries(patch).filter(([, val]) => val !== undefined));
+
+    checkScoring(args.rules, args.winPoints);
+    // Sets can't be turned into goals, so the kind of scoring is fixed once a
+    // match has started. Limits such as overs or best-of can still change.
+    const { rules } = rulesOf(tournament);
+    const nextRules = rulesOf({ ...tournament, ...fields }).rules;
+    if (nextRules.kind !== rules.kind) {
+      const matches = await ctx.db
+        .query('matches')
+        .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
+        .take(2000);
+      if (matches.some((m) => !m.isBye && (m.isLive || m.status === 'done'))) {
+        throw new ConvexError('Scores are already in, so the scoring can’t change. Delete the matches first');
+      }
+    }
 
     // Changing the per-team budget shifts every existing team's current balance
     // by the same delta (raise it and everyone gains headroom; lower it and
@@ -262,7 +338,7 @@ export const update = mutation({
           null,
         );
         if (tightest && tightest.remainingBudget + delta < 0) {
-          throw new Error(
+          throw new ConvexError(
             `Can't lower the budget by ${-delta}: ${tightest.name} only has ${tightest.remainingBudget} left. ` +
               `Reduce by at most ${tightest.remainingBudget}.`,
           );
@@ -287,38 +363,28 @@ export const liveReadiness = query({
   },
 });
 
-/** Make this tournament the single `live` one; demote any other live tournament. */
+/** Put this tournament on air, if there is a place. See `MAX_ON_AIR`. */
 export const setLive = mutation({
   args: { tournamentId: v.id('tournaments') },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const readiness = await computeReadiness(ctx, args.tournamentId);
     if (!readiness.enoughTeams) {
-      throw new Error('Add at least two teams before going live');
+      throw new ConvexError('Add at least two teams before going live');
     }
     if (!readiness.enoughPlayers) {
-      throw new Error(
+      throw new ConvexError(
         `Not enough players: ${readiness.playerCount}/${readiness.requiredPlayers} needed ` +
           `(roster ${readiness.rosterSize} × ${readiness.teamCount} teams)`,
       );
     }
-    const currentlyLive = await ctx.db
-      .query('tournaments')
-      .withIndex('by_status', (q) => q.eq('status', 'live'))
-      .take(10);
-    for (const t of currentlyLive) {
-      if (t._id !== args.tournamentId) {
-        await ctx.db.patch('tournaments', t._id, { status: 'completed' });
-      }
-    }
+    await requirePlaceOnAir(ctx, args.tournamentId);
     await ctx.db.patch('tournaments', args.tournamentId, { status: 'live' });
     // Resuming from a pause keeps the auction exactly as it was; only a genuine
     // first go-live (nothing sold yet) clears out any stale mid-bid lot.
     const anySold = await ctx.db
       .query('players')
-      .withIndex('by_tournament_and_status', (q) =>
-        q.eq('tournamentId', args.tournamentId).eq('status', 'sold'),
-      )
+      .withIndex('by_tournament_and_status', (q) => q.eq('tournamentId', args.tournamentId).eq('status', 'sold'))
       .first();
     if (anySold) {
       await ensureAuctionState(ctx, args.tournamentId);
@@ -340,7 +406,7 @@ export const pause = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
-    if (!tournament) throw new Error('Tournament not found');
+    if (!tournament) throw new ConvexError('Tournament not found');
     if (tournament.status === 'live') {
       await ctx.db.patch('tournaments', args.tournamentId, { status: 'draft' });
     }
@@ -407,12 +473,16 @@ export const addMember = mutation({
   args: { tournamentId: v.id('tournaments'), email: v.string() },
   handler: async (ctx, args) => {
     const caller = await requireTournamentAccess(ctx, args.tournamentId);
-    const userId = await upsertUserByEmail(ctx, args.email, 'member', caller._id);
+    // Someone who already has an account keeps their role: adding an admin here
+    // must not turn them into a member.
+    const user = await ctx.db
+      .query('users')
+      .withIndex('by_email', (q) => q.eq('email', args.email.trim().toLowerCase()))
+      .unique();
+    const userId = user?._id ?? (await upsertUserByEmail(ctx, args.email, 'member', caller._id));
     const existing = await ctx.db
       .query('tournamentMembers')
-      .withIndex('by_user_and_tournament', (q) =>
-        q.eq('userId', userId).eq('tournamentId', args.tournamentId),
-      )
+      .withIndex('by_user_and_tournament', (q) => q.eq('userId', userId).eq('tournamentId', args.tournamentId))
       .unique();
     if (existing) return existing._id;
     return await ctx.db.insert('tournamentMembers', {
@@ -430,13 +500,11 @@ export const removeMember = mutation({
     await requireTournamentAccess(ctx, args.tournamentId);
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
     if (tournament?.createdBy === args.userId) {
-      throw new Error('The tournament creator cannot be removed');
+      throw new ConvexError('The tournament creator cannot be removed');
     }
     const membership = await ctx.db
       .query('tournamentMembers')
-      .withIndex('by_user_and_tournament', (q) =>
-        q.eq('userId', args.userId).eq('tournamentId', args.tournamentId),
-      )
+      .withIndex('by_user_and_tournament', (q) => q.eq('userId', args.userId).eq('tournamentId', args.tournamentId))
       .unique();
     if (membership) await ctx.db.delete('tournamentMembers', membership._id);
     return null;

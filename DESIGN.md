@@ -1,0 +1,149 @@
+# Going Once design system: Hard court
+
+Flat court blue on top, a white page with ruled lines below, and one bright yellow ball. Admins can
+see every piece rendered at `/internal/design-system`. Tokens live in [`app/globals.css`](app/globals.css).
+
+## Who it is for
+
+| Person     | Device                    | What they need                                       |
+| ---------- | ------------------------- | ---------------------------------------------------- |
+| Auctioneer | Laptop, sometimes a phone | Record a bid in one tap without looking for the team |
+| Scorer     | Phone, outdoors, one hand | Add a point without zooming or typing                |
+| Spectator  | Phone, or a projector     | See the bid or the score at a glance, no sign-in     |
+| Organizer  | Phone or laptop           | Know the next step                                   |
+
+The theme is light on purpose. Dark screens are hard to read in daylight.
+
+## Logo
+
+A G that ends in a 1. "Going once" opens the auction, and first place closes the table.
+
+- On blue or ink, the G and the letters are white and the 1 is yellow. This is the main version.
+- On white, use `tone="white"`: blue G, ink 1 and letters. Blue and ink are too close to tell apart
+  when small, so use `tone="mono"` under 32px. On yellow, use `mono` in ink.
+- The outlines live in `components/brand/paths.ts`. Don't set the name in live text.
+- `<Place>` puts the same 1 on whoever is top of a table. Nothing else gets to use it.
+- `<Watermark>` is a giant G1 cropped by the right edge of a panel. It is for pages outside a
+  tournament. Inside one, `<CourtLines>` draws the sport instead. Both use `court-line`.
+
+## Page
+
+Every screen starts with a `<Band>`: solid blue, carrying on from the header, with the page title in
+`.display` and whatever is happening now. Under it, `<PageBody>` is white. Lists there are flat, with
+hairlines (`.ruled` and `.ruled-row`). Keep boxes for things you pick up and act on: a match, a
+tournament, a player in the pool. Things you can tap get the darker `border-input` edge, and
+things you only read keep the light one.
+
+The header is part of the band. `.page-header` turns clear while a band sits right under it, so the
+court lines run behind both, and goes solid blue once the page scrolls. Set `--header` when a screen
+has a taller one. Use `<TitleBand>` for a page with a title and one live fact, such as who is top.
+
+A match in play shows two names over two huge numbers, with the number in front in yellow. In cricket
+the side batting is marked "Batting", because the lower score isn't losing yet. Sets won and finished
+sets sit under the digits, each number on its own team's side and the winner's in bold. Two or three
+matches at once stand side by side with a rule between them, and each pair closes up around its own
+middle so scores from different matches never look like one. On a phone and on a projector, several
+matches show sets won only, so more fits on the first screen.
+
+When a tournament ends, `<ChampionBanner>` puts the logo's 1 on a yellow tile beside the winner, over
+the court of the sport they won, and
+the knockout moves above the groups. Names in `.display` never break inside a word: put them in an
+`@container` and cap the size with `nameFit()` from `helpers/fit.ts`. Bids use `figureFit()`.
+
+## Projector
+
+The live page has a third size, `tv:`, from 1700px wide. While a match is on or a champion is known, the
+tournament name moves into the header and the result fills the band. Digits are 19rem tall for one
+match and 12rem for several. Everything below is 1.3 times its normal size, which fits a four-team
+table on the first screen. A longer league splits into two halves side by side, with
+the next matches on one line above it, because nobody can scroll a projector. During an auction the squads scale up too, and SOLD, the price and the
+buyer are the largest things in the room. The stage stays the height of the window, so the call bar is always in
+view, and seven squads or more get tighter rows. More than ten go down to one line each. `short:` is a
+phone with little height, such as a small one with the browser's bars showing. The scoring sheets use it to keep every
+button in reach without scrolling.
+
+## Rules
+
+1. **One yellow thing.** `ball` marks the next action on a screen, or the number in front when there
+   is a score or a bid to read. Outside the logo and first place, use it once. Never use it as text
+   on white. On the console it belongs to the next call, so the price and the calls already made are
+   white there. The crowd's screen keeps them yellow. When a player is
+   sold the stamp is the yellow thing, so the price turns white.
+2. **Blue is the stage.** `court` is for what is happening now: the player up for bidding, the live
+   match, the next step. Everything else is white.
+3. **Red means live or destructive.** `live` is for something happening right now. `destructive` is
+   for deleting, a wicket or an error. Red isn't a brand colour, so it still means something when it
+   turns up. It is hard to read on blue, so use `<LiveBadge onCourt />` there, which is white with
+   red text. A score is never red, even while it is live.
+4. **Touch targets are 44px or taller.** The main action sits at the bottom of the screen on phones.
+5. **Never rely on colour alone.** Bibs always have the team name beside them. States also have words.
+   On blue, bibs get a white edge from `--bib-edge`, so a blue or navy team still stands out. A
+   disabled control is grey, never a faded colour. On blue it is a deeper blue instead. If a button can't be used for a while, leave it out.
+6. **Say what happens.** Buttons name the action ("Draw matches", not "Submit"). Errors say what to
+   do next. Confirm only when something is lost.
+7. **Motion marks a change.** The bid pops, the SOLD stamp lands, the live dot blinks. Nothing else
+   moves. A number is never faded out, not even for a frame, and reduced-motion settings turn it all off.
+
+## Type
+
+| Class      | Font                                   | Use                                                |
+| ---------- | -------------------------------------- | -------------------------------------------------- |
+| `.display` | Anybody, 112% wide, 900                | Page titles, stage headlines                       |
+| `.heading` | Anybody, 98%, 800                      | Section and card headings, team names on the stage |
+| `.figure`  | Anybody, 78% condensed, tabular digits | Every score, price, budget and position            |
+| default    | Sofia Sans                             | Everything else, 16px base, 13px minimum           |
+
+## Shape
+
+Controls have a 10px radius, cards 16px and sheets 24px. There is one shadow, `shadow-float`, for
+things that float above the page. Cards use a border instead. Buttons on blue are solid or outlined in
+white.
+
+## Sports
+
+The app runs volleyball, cricket, football, basketball, kabaddi and anything else scored in points or
+sets. Everything that differs between them lives in [`convex/lib/sports.ts`](convex/lib/sports.ts):
+the default rules, squad size, player roles, quick-add buttons and how a level knockout is decided.
+To add a sport, add it there, then give it an icon in `SportIcon` and markings in `CourtLines`.
+
+- Never assume one game. Write "match", "score" and "End match", not "goal" or "full time". Words
+  that belong to a sport come from its entry in `SPORTS`.
+- `<SportProvider>` wraps a tournament and its live page. Inside it, `<CourtLines />` draws the right
+  markings by itself. Outside it, you get sports-hall lines that belong to no single game.
+- `<CourtLines>` draws in the right-hand corner from `lg` up, and its long lines carry on to the far
+  edges. Keep text out of that corner. Anything that can't move, such as the settings icon or a team
+  name on the scoreboard, gets a solid blue background so the line stops around it.
+- `<CentreLines>` draws the middle of the court between two teams on a wide scoreboard.
+- There are three ways to score: `points`, `sets` and `innings`. The maths for them is in
+  `convex/lib/scoring.ts` and runs on both the server and the phone.
+
+## Components
+
+| Need                              | Use                                   |
+| --------------------------------- | ------------------------------------- |
+| Next action                       | `<Button variant="ball">`             |
+| Ask before losing something       | `useConfirm()`                        |
+| Run a mutation and show its error | `attempt()` from `helpers/errors`     |
+| Team identity                     | `<TeamBib>` inside `<TeamsProvider>`  |
+| Switch views on one screen        | `<Segmented>`                         |
+| Page title and one live fact      | `<TitleBand>`                         |
+| Match in play, on blue            | `<MatchBand>`                         |
+| Closing call                      | `<CallTrack>`, `quiet` on the console |
+| Knockout                          | `<BracketTree>`, stacked on phones    |
+| Form row                          | `<Field>`                             |
+| Settings with a sensible default  | `<Preset>`                            |
+| Choose a sport and its rules      | `<SportPicker>`, `<RulesFields>`      |
+| Player role, with suggestions     | `<RoleInput>`                         |
+| Start, score and finish a match   | `useScorePad()`                       |
+| Nothing here yet                  | `<EmptyState>`                        |
+| Dialog, or bottom sheet on phones | `<Dialog>`                            |
+
+Convex hides the text of a plain `Error` in production. Throw `ConvexError` for any message a person
+should read.
+
+## Words
+
+- **On air / Off air**: whether the public link works. This is separate from the stage.
+- **Stages**: Setting up, Auction, Matches, Finished.
+- **Places**: Home, Squads, Auction, Matches, Table.
+- Use sentence case. Say points, not credits. Say sold and unsold, not won and passed.
