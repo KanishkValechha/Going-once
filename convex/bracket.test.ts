@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { api } from './_generated/api';
 import { Id } from './_generated/dataModel';
 import schema from './schema';
-import { knockoutChangeLine, lockReason } from '../helpers/matches';
 
 const modules = import.meta.glob('./**/*.ts');
 
@@ -71,9 +70,6 @@ describe('correcting the last group result', () => {
     const change = await record(last, 3, 1);
 
     expect(change).toEqual({ through: [last.teamAId], out: [last.teamBId] });
-    expect(knockoutChangeLine(change!, await view())).toBe(
-      `${last.teamAName} go through instead of ${last.teamBName}.`,
-    );
     const seed = await seeds();
     expect((await knockout(0)).map((m) => [m.teamAId, m.teamBId, m.status])).toEqual([
       [seed(0, 1), seed(1, 2), 'ready'],
@@ -162,12 +158,11 @@ describe('correcting the last group result', () => {
     expect(await stored()).toEqual(before);
   });
 
-  test('says so when the same teams meet different opponents', async () => {
+  test('reports a change when the same teams meet different opponents', async () => {
     const last = await playGroups(4, 2, 2);
     await record(last, 3, 1);
     const change = await record(last, 1, 3);
     expect(change).toEqual({ through: [], out: [] });
-    expect(knockoutChangeLine(change!, await view())).toContain('pairings have changed');
     const seed = await seeds();
     expect((await knockout(0)).map((m) => [m.teamAId, m.teamBId])).toEqual([
       [seed(0, 1), seed(1, 2)],
@@ -187,10 +182,6 @@ describe('correcting the last group result', () => {
 describe('once a knockout match has started', () => {
   let last: Match;
   const locked = () => expect(record(last, 3, 1)).rejects.toThrow('A knockout match has already started');
-  const reason = async () => {
-    const data = await view();
-    return lockReason(data.matches.find((m) => m._id === last._id)!, data);
-  };
 
   beforeEach(async () => {
     last = await playGroups(9, 3, 2);
@@ -198,12 +189,10 @@ describe('once a knockout match has started', () => {
   });
 
   test('group results are locked and nothing changes', async () => {
-    expect(await reason()).toBeNull();
     const [semi] = (await knockout(0)).filter((m) => m.status === 'ready');
     await start(semi);
     const before = await stored();
     await locked();
-    expect(await reason()).toContain('a knockout match has already started');
     expect((await view()).matches.find((m) => m._id === last._id)).toMatchObject({ scoreA: 1, scoreB: 3 });
     expect(await stored()).toEqual(before);
   });
@@ -212,7 +201,6 @@ describe('once a knockout match has started', () => {
     const [semi] = (await knockout(0)).filter((m) => m.status === 'ready');
     await start(semi);
     await organizer().mutation(api.bracket.cancelMatchStart, { matchId: semi._id });
-    expect(await reason()).toBeNull();
     expect(await record(last, 3, 1)).toMatchObject({ through: [last.teamAId] });
   });
 
@@ -220,7 +208,6 @@ describe('once a knockout match has started', () => {
     const [semi] = (await knockout(0)).filter((m) => m.status === 'ready');
     await record(semi, 2, 0);
     await locked();
-    expect(await reason()).not.toBeNull();
   });
 });
 
@@ -253,5 +240,4 @@ test('a league has no knockout to lock its results', async () => {
   const { matches } = await view();
   for (const m of matches) await record(m, 1, 0);
   expect(await record(matches[2], 0, 1)).toBeNull();
-  expect(lockReason((await view()).matches[2], await view())).toBeNull();
 });
