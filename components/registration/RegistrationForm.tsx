@@ -95,12 +95,13 @@ const FORM_ERROR = 'r-form-error';
 const dependsOn = (field: FieldKey): FieldKey[] => (field === 'phone' ? ['name', 'phone'] : [field]);
 
 /**
- * Take someone to a question they have to fix, or to the message by the send
- * button if it isn't about a question. Jumps instead of scrolling, so it lands
+ * Take someone to the first of these questions on the form, or to the message by
+ * the send button if it isn't about a question. Jumps instead of scrolling, so it lands
  * before a phone's keyboard opens and there is no motion to reduce.
  */
-function goTo(field: FieldKey | undefined, notice: HTMLElement | null) {
-  const control = field && document.getElementById(controlId(field));
+function goTo(fields: FieldKey[], notice: HTMLElement | null) {
+  const ids = fields.map((field) => `#${CSS.escape(controlId(field))}`);
+  const control = ids.length > 0 && document.querySelector<HTMLElement>(ids.join());
   if (!control) {
     document.getElementById(FORM_ERROR)?.scrollIntoView({ block: 'nearest' });
     return;
@@ -206,13 +207,15 @@ export function RegistrationForm({
     event.preventDefault();
     if (!onSubmit || busy || imagesLoading > 0) return;
     const wrong = check().flatMap(({ field }) => field ?? []);
+    // The server isn't asked again yet, so an answer it refused is still wrong.
+    const stillRefused = wrong.length > 0 && refused?.field ? refused : null;
     // Drawn before focus moves, so a screen reader finds the message on the question it lands on.
     flushSync(() => {
       setMarked(wrong);
-      setRefused(null);
+      setRefused(stillRefused);
     });
     if (wrong.length > 0) {
-      goTo(wrong[0], noticeBox.current);
+      goTo(stillRefused?.field ? [...wrong, stillRefused.field] : wrong, noticeBox.current);
       return;
     }
     setBusy(true);
@@ -237,7 +240,7 @@ export function RegistrationForm({
           setRefused({ message, field: isHere ? field : undefined });
         });
         // Don't pull anyone away from what they are typing.
-        if (!hasChanged) goTo(field, noticeBox.current);
+        if (!hasChanged) goTo(field ? [field] : [], noticeBox.current);
       }
     } finally {
       setBusy(false);
@@ -389,7 +392,8 @@ export function RegistrationForm({
           </FormSection>
         )}
 
-        {onSubmit && (formError || canSend) && (
+        {/* Once the form is closed or full, the notice at the top says so, and there is nothing left to send. */}
+        {onSubmit && canSend && (
           <FormSection>
             <div className="flex flex-col gap-4">
               {formError && (
@@ -397,17 +401,15 @@ export function RegistrationForm({
                   {formError}
                 </p>
               )}
-              {canSend && (
-                <Button
-                  type="submit"
-                  variant="ball"
-                  size="lg"
-                  className="sm:self-start"
-                  disabled={busy || imagesLoading > 0}
-                >
-                  {busy ? 'Sending…' : imagesLoading > 0 ? 'Preparing image…' : 'Send registration'}
-                </Button>
-              )}
+              <Button
+                type="submit"
+                variant="ball"
+                size="lg"
+                className="sm:self-start"
+                disabled={busy || imagesLoading > 0}
+              >
+                {busy ? 'Sending…' : imagesLoading > 0 ? 'Preparing image…' : 'Send registration'}
+              </Button>
             </div>
           </FormSection>
         )}
@@ -542,7 +544,7 @@ function CustomQuestion({
       ) : field.type === 'textarea' ? (
         // Scrolls inside, so a message under a long answer isn't far below the start of it.
         <Textarea
-          className="max-h-72"
+          className="max-h-60"
           id={id}
           {...invalidProps(id, error)}
           value={value}
@@ -643,7 +645,14 @@ function ImagePicker({
         </Button>
         {image && (
           // Off while a replacement loads, or it would come back after being removed.
-          <Button variant="ghost" disabled={busy} onClick={() => onChange(null)}>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setFailed(false);
+              onChange(null);
+            }}
+          >
             <X /> Remove
           </Button>
         )}

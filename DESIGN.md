@@ -209,7 +209,8 @@ Follow it when another form gets that long.
   and `invalidProps()` on the control, which ties the two together for a screen reader.
 - The page jumps there, near the top of the screen and clear of a phone's keyboard, and focus moves with it. Focus is
   what gets the message read out, so it has no `role="alert"`.
-- A problem that isn't about one question, such as a form that just closed, shows by the send button.
+- A problem that isn't about one question, such as too many people sending at once, shows by the send button. A form
+  that closes or fills up says so in the notice that sticks to the top, and only there.
 - The rules are in `convex/lib/registration.ts` and run on both the phone and the server. A check only the server can do
   names its question with `fail(message, field)`.
 
