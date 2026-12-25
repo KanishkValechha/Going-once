@@ -61,7 +61,18 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
       price: sold ? String(player.soldPrice ?? 0) : '0',
     },
   };
-  const { form, set, resolve, send } = useEdits(saved);
+  const { form, set, resolve, send } = useEdits(saved, {
+    name: ['Name', (v) => v],
+    role: ['Role', (v) => v.trim() || 'none'],
+    captain: ['Captain', (v) => (v.on ? `yes, opening at ${formatAmount(Number(v.min || defaultMin))}` : 'no')],
+    deal: [
+      'Team',
+      (v) =>
+        v.teamId === NO_TEAM
+          ? 'none'
+          : `${teams.find((t) => t._id === v.teamId)?.name ?? 'another team'} for ${formatAmount(Number(v.price))}`,
+    ],
+  });
   const { captain, deal } = form;
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
@@ -91,18 +102,7 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
     e.preventDefault();
     const sheet = e.currentTarget;
     if (!form.name.trim() || !priceValid) return;
-    const edits = await resolve(confirm, {
-      name: ['Name', (v) => v],
-      role: ['Role', (v) => v.trim() || 'none'],
-      captain: ['Captain', (v) => (v.on ? `yes, opening at ${formatAmount(Number(v.min || defaultMin))}` : 'no')],
-      deal: [
-        'Team',
-        (v) =>
-          v.teamId === NO_TEAM
-            ? 'none'
-            : `${teams.find((t) => t._id === v.teamId)?.name ?? 'another team'} for ${formatAmount(Number(v.price))}`,
-      ],
-    });
+    const edits = await resolve(confirm);
     if (!edits) return;
     const { changed } = edits;
     setBusy(true);
@@ -125,10 +125,13 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
     );
     // Last, because somebody else may save while it uploads.
     if (ok && photo) {
-      ok = await attempt(async () => {
+      try {
         const imageStorageId = (await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>;
         await update({ playerId: player._id, imageStorageId });
-      }, 'Could not save the photo');
+      } catch {
+        ok = false;
+        toast.error('The photo didn’t save. Everything else did.');
+      }
     }
     setBusy(false);
     // Closed early, there may be another sheet open by now.

@@ -289,17 +289,21 @@ function CorrectScore({
     wickets: String(innings.wickets),
     overs: formatOvers(innings.balls),
   };
-  const { form: text, set, resolve } = useEdits(saved);
+  const {
+    form: text,
+    set,
+    resolve,
+  } = useEdits(saved, {
+    runs: ['Runs', (v) => v],
+    wickets: ['Wickets', (v) => v],
+    overs: ['Overs', (v) => v],
+  });
   const next = readInnings(text, cricket);
   const [busy, setBusy] = useState(false);
 
   async function save() {
     if (!next) return;
-    const edits = await resolve(confirm, {
-      runs: ['Runs', (v) => v],
-      wickets: ['Wickets', (v) => v],
-      overs: ['Overs', (v) => v],
-    });
+    const edits = await resolve(confirm);
     const score = edits && readInnings(edits.form, cricket);
     if (!score) return;
     // Saving clears the balls so far, so don't when there is nothing to correct.

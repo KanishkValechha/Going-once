@@ -147,7 +147,10 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
   const confirm = useConfirm();
   const { tournament } = useTournament();
   const saved = { name: team.name, budget: String(team.remainingBudget) };
-  const { form, set, resolve, send } = useEdits(saved);
+  const { form, set, resolve, send } = useEdits(saved, {
+    name: ['Team name', (v) => v],
+    budget: ['Left to spend', (v) => formatAmount(Number(v))],
+  });
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -161,10 +164,7 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
     e.preventDefault();
     const sheet = e.currentTarget;
     if (!form.name.trim() || !budgetValid) return;
-    const edits = await resolve(confirm, {
-      name: ['Team name', (v) => v],
-      budget: ['Left to spend', (v) => formatAmount(Number(v))],
-    });
+    const edits = await resolve(confirm);
     if (!edits) return;
     const { changed } = edits;
     setBusy(true);
@@ -181,10 +181,13 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
     );
     // Last, because somebody else may save while it uploads.
     if (ok && photo) {
-      ok = await attempt(async () => {
+      try {
         const logoStorageId = (await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>;
         await update({ teamId: team._id, logoStorageId });
-      }, 'Could not save the logo');
+      } catch {
+        ok = false;
+        toast.error('The logo didn’t save. Everything else did.');
+      }
     }
     setBusy(false);
     // Closed early, there may be another sheet open by now.

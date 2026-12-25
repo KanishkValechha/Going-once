@@ -81,7 +81,16 @@ export function DetailsForm() {
     winPoints: String(rulesOf(tournament).winPoints),
   };
   const [busy, setBusy] = useState(false);
-  const { form, set, changed, resolve, send } = useEdits(saved);
+  const { form, set, changed, resolve, send } = useEdits(saved, {
+    name: ['Tournament name', (v) => v],
+    game: ['Sport', (v) => `${SPORTS[v.sport ?? 'other'].label} (${describeRules(readDraft(v.rules))})`],
+    winPoints: ['Points for a win', (v) => v],
+    format: ['Format', (v) => FORMAT_LABEL[v]],
+    purse: ['Purse per team', showAmount],
+    squad: ['Squad size', (v) => v],
+    minBid: ['Minimum bid', showAmount],
+    step: ['Bid step', showAmount],
+  });
   const { sport, rules } = form.game;
 
   function pickSport(next: Sport) {
@@ -121,16 +130,7 @@ export function DetailsForm() {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (blocker) return showBlocker();
-    const edits = await resolve(confirm, {
-      name: ['Tournament name', (v) => v],
-      game: ['Sport', (v) => `${SPORTS[v.sport ?? 'other'].label} (${describeRules(readDraft(v.rules))})`],
-      winPoints: ['Points for a win', (v) => v],
-      format: ['Format', (v) => FORMAT_LABEL[v]],
-      purse: ['Purse per team', showAmount],
-      squad: ['Squad size', (v) => v],
-      minBid: ['Minimum bid', showAmount],
-      step: ['Bid step', showAmount],
-    });
+    const edits = await resolve(confirm);
     // Somebody else's change can make these values impossible. The bar then says why.
     if (!edits || check(edits.form).blocker) return;
     const sent = edits.changed;

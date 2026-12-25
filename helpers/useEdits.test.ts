@@ -45,6 +45,9 @@ describe('two people editing the same thing', () => {
   test('a space at the end of a saved name is not a clash', () => {
     const edits = addEdits(opened, {}, { name: 'Royals XI ' });
     expect(asks({ ...opened, name: 'Royals XI' }, edits)).toBeNull();
+    // Typing went on while "Royals XI " was being saved.
+    const more = dropSent(addEdits(opened, edits, { name: 'Royals XII' }), { name: 'Royals XI ' });
+    expect(asks({ ...opened, name: 'Royals XI' }, more)).toBeNull();
   });
 
   test('a change made after seeing the new value is not a clash', () => {
@@ -107,13 +110,12 @@ describe('asking before a save', () => {
     let live: Team | null = start;
     const questions: string[] = [];
     const result = await resolveClashes(
-      () => live && { saved: live, edits },
+      () => live && { saved: live, edits, words },
       async ({ body }) => {
         questions.push(body);
         if (whileOpen.length > 0) live = whileOpen.shift()!;
         return true;
       },
-      words,
     );
     return { result, questions };
   }
@@ -142,8 +144,8 @@ describe('asking before a save', () => {
   });
 
   test('a different value that reads the same is asked about again', async () => {
-    const vague = { ...words, name: ['Team name', () => 'Kings'] } as FieldWords<Team>;
-    const named = (name: string) => ({ saved: { ...opened, name }, edits: both });
+    const vague: FieldWords<Team> = { ...words, name: ['Team name', () => 'Kings'] };
+    const named = (name: string) => ({ saved: { ...opened, name }, edits: both, words: vague });
     let live = named('team-1');
     let questions = 0;
     await resolveClashes(
@@ -153,17 +155,30 @@ describe('asking before a save', () => {
         live = named('team-2');
         return true;
       },
-      vague,
     );
     expect(questions).toBe(2);
+  });
+
+  test('each question uses the latest words', async () => {
+    const label = (name: string): FieldWords<Team> => ({ ...words, name: [name, String] });
+    let live = { saved: renamed, edits: both, words: label('Old label') };
+    const questions: string[] = [];
+    await resolveClashes(
+      () => live,
+      async ({ body }) => {
+        questions.push(body);
+        live = { ...live, saved: { ...opened, name: 'Queens' }, words: label('New label') };
+        return true;
+      },
+    );
+    expect(questions[1]).toContain('New label: now Queens');
   });
 
   test('nothing is saved if the form is gone or the answer is no', async () => {
     expect((await answer(renamed, both, [null])).result).toBeNull();
     const no = resolveClashes(
-      () => ({ saved: renamed, edits: both }),
+      () => ({ saved: renamed, edits: both, words }),
       async () => false,
-      words,
     );
     expect(await no).toBeNull();
   });

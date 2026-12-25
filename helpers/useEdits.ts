@@ -53,9 +53,10 @@ export function dropSent<T extends object>(edits: Edits<T>, sent: Partial<T>): E
 
 /** Fields this person changed that somebody else has changed since. */
 export function clashingFields<T extends object>(saved: T, edits: Edits<T>): (keyof T)[] {
-  return keysOf(changedFields(saved, edits)).filter(
-    (key) => !same(edits[key]?.was, saved[key]) && trimmed(edits[key]?.mine) !== trimmed(saved[key]),
-  );
+  return keysOf(changedFields(saved, edits)).filter((key) => {
+    const now = trimmed(saved[key]);
+    return now !== trimmed(edits[key]?.was) && now !== trimmed(edits[key]?.mine);
+  });
 }
 
 /** How to name a field and its value when asking about a clash. */
@@ -78,7 +79,7 @@ export function clashPrompt<T extends object>(saved: T, edits: Edits<T>, words: 
 }
 
 type Prompt = NonNullable<ReturnType<typeof clashPrompt>>;
-type Snapshot<T> = { saved: T; edits: Edits<T> };
+type Snapshot<T> = { saved: T; edits: Edits<T>; words: FieldWords<T> };
 
 /**
  * Asks about clashes, and again if another one turns up while the question is open.
@@ -87,14 +88,13 @@ type Snapshot<T> = { saved: T; edits: Edits<T> };
 export async function resolveClashes<T extends object>(
   latest: () => Snapshot<T> | null,
   ask: (prompt: Prompt) => Promise<boolean>,
-  words: FieldWords<T>,
 ): Promise<{ saved: T; form: T; changed: Partial<T> } | null> {
   let agreed: unknown = null;
   for (;;) {
     const now = latest();
     if (!now) return null;
     const changed = changedFields(now.saved, now.edits);
-    const prompt = clashPrompt(now.saved, now.edits, words);
+    const prompt = clashPrompt(now.saved, now.edits, now.words);
     // Compared by value, because two teams can share a name.
     const clash = clashingFields(now.saved, now.edits).map((key) => [key, now.saved[key], changed[key]]);
     if (!prompt || same(clash, agreed)) return { saved: now.saved, form: { ...now.saved, ...changed }, changed };
@@ -106,9 +106,9 @@ export async function resolveClashes<T extends object>(
 /**
  * State for a form that others may save while it is open. Untouched fields follow
  * `saved`, the live data. Values that only make sense together, like a team and a
- * price, belong in one field.
+ * price, belong in one field. `words` name the fields when asking about a clash.
  */
-export function useEdits<T extends object>(saved: T) {
+export function useEdits<T extends object>(saved: T, words: NoInfer<FieldWords<T>>) {
   const [stored, setStored] = useState<Edits<T>>({});
   const [sending, setSending] = useState<Partial<T>>({});
   const edits = dropMatching(saved, stored, sending);
@@ -116,7 +116,7 @@ export function useEdits<T extends object>(saved: T) {
 
   const latest = useRef<Snapshot<T> | null>(null);
   useLayoutEffect(() => {
-    latest.current = { saved, edits };
+    latest.current = { saved, edits, words };
     return () => {
       latest.current = null;
     };
@@ -128,8 +128,7 @@ export function useEdits<T extends object>(saved: T) {
     changed,
     set: (patch: Partial<T>) => setStored((current) => addEdits(saved, current, patch)),
     /** Call before saving, and save what it returns. Pass `useConfirm()` as `ask`. */
-    resolve: (ask: (prompt: Prompt) => Promise<boolean>, words: FieldWords<T>) =>
-      resolveClashes(() => latest.current, ask, words),
+    resolve: (ask: (prompt: Prompt) => Promise<boolean>) => resolveClashes(() => latest.current, ask),
     /** Runs a save in a form that stays open after it, keeping what is typed meanwhile. */
     send: async (sent: Partial<T>, save: () => Promise<boolean>) => {
       setSending(sent);
