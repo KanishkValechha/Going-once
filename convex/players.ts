@@ -1,6 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query } from './_generated/server';
 import { requireAccessForPlayer, requireTournamentAccess, requireUser } from './lib/auth';
+import { isSquadFull } from './lib/budget';
 import { guardLeadingBid } from './lib/leadingBid';
 import { clearLot, insertPlayer, lotOf, refundTeam } from './lib/players';
 import { releaseRegistrationForPlayer } from './lib/registrationStore';
@@ -110,6 +111,7 @@ export const remove = mutation({
  *
  * Refused while the player is up for bidding, or two teams could pay for them.
  * Once the result is showing, the bidding is over and they can be moved.
+ * Also refused for a team with a full squad, unless the player is already in it.
  */
 export const directAssign = mutation({
   args: {
@@ -134,6 +136,15 @@ export const directAssign = mutation({
     // Re-fetch the destination team after the refund (it may be the same team).
     const team = await ctx.db.get('teams', args.teamId);
     if (!team || team.tournamentId !== player.tournamentId) throw new ConvexError('Team not found');
+    const tournament = await ctx.db.get('tournaments', player.tournamentId);
+    if (!tournament) throw new ConvexError('Tournament not found');
+    // Changing the price of someone already in the team takes no extra place.
+    if (player.soldToTeamId !== team._id && isSquadFull(team, tournament)) {
+      throw new ConvexError(
+        `${team.name} have no place left in their squad. ` +
+          'Move a player out of the team first, or raise the squad size in Settings.',
+      );
+    }
     if (args.price > team.remainingBudget) throw new ConvexError('Team cannot afford this assignment');
 
     await ctx.db.patch('players', args.playerId, {

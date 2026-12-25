@@ -221,7 +221,11 @@ export const placeBid = mutation({
     const team = await ctx.db.get('teams', args.teamId);
     if (!team || team.tournamentId !== args.tournamentId) throw new ConvexError('Team not found');
     if (!canTeamAfford(team, tournament, amount)) {
-      throw new ConvexError('Team cannot afford this bid given its remaining roster slots');
+      throw new ConvexError(
+        isSquadFull(team, tournament)
+          ? `${team.name} have no place left in their squad. Take a bid from another team.`
+          : 'Team cannot afford this bid given its remaining roster slots',
+      );
     }
 
     const newBidCount = state.bidCount + 1;
