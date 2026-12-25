@@ -9,6 +9,7 @@ import { CourtLines } from '@/components/brand/CourtLines';
 import { Logo, LogoMark, Watermark } from '@/components/brand/Logo';
 import { Place } from '@/components/matches/StandingsTable';
 import { Band, PageBody } from '@/components/shell/Band';
+import { ShareButton } from '@/components/share/ShareButton';
 import { SportIcon } from '@/components/sport/SportIcon';
 import { SPORTS, SPORT_ORDER } from '@/convex/lib/sports';
 import { TeamBib } from '@/components/teams/TeamBib';
@@ -21,6 +22,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
+import { shareTournament } from '@/helpers/share';
 
 /** Living reference for the rules in DESIGN.md, built from the real components. */
 export default function DesignSystemPage() {
@@ -42,6 +44,7 @@ export default function DesignSystemPage() {
         <TeamSection />
         <AuctionSection />
         <ControlSection />
+        <ShareSection />
       </PageBody>
     </>
   );
@@ -326,6 +329,17 @@ function ControlSection() {
           className="justify-center"
         />
       </div>
+    </Section>
+  );
+}
+
+function ShareSection() {
+  return (
+    <Section
+      title="Sharing"
+      rule="WhatsApp first, then the link, then the other apps. The menu shows the message before it goes. One share button to a screen, and it shares whatever that screen is about."
+    >
+      <ShareButton share={shareTournament({ name: 'Riverside Premier League', token: 'demo' })} />
     </Section>
   );
 }

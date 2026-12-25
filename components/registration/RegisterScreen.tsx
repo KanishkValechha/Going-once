@@ -13,7 +13,7 @@ import { SportProvider } from '@/components/sport/SportProvider';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { nameFit } from '@/helpers/fit';
-import { formatRupees } from '@/helpers/format';
+import { formatDateTime, formatRupees } from '@/helpers/format';
 import { useNow } from '@/helpers/useNow';
 
 type PublicForm = NonNullable<FunctionReturnType<typeof api.registrationForms.publicForm>>;
@@ -89,13 +89,7 @@ export function RegisterScreen({ token, initialForm }: { token: string; initialF
   }
 
   return (
-    <Page
-      form={form}
-      closes={
-        form.closesAt !== undefined &&
-        `Closes ${new Date(form.closesAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`
-      }
-    >
+    <Page form={form} closes={form.closesAt !== undefined && `Closes ${formatDateTime(form.closesAt)}.`}>
       <RegistrationForm
         form={form}
         draftKey={draftKey}

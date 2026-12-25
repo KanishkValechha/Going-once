@@ -164,17 +164,22 @@ export function sideName(m: Match, side: Side, matches: Match[]): string {
   return 'To be decided';
 }
 
-/** A match in play as one line: "Hawks 12–14 Warriors, set 2" or "Hawks 84/3, Royals yet to bat". */
-export function liveLine(m: Match, matches: Match[]): string {
+/** Both teams and their scores on one line: "Hawks 2–1 Royals" or "Hawks 84/3, Royals yet to bat". */
+export function scoreLine(m: Match, matches: Match[]): string {
   const [nameA, nameB] = [sideName(m, 'A', matches), sideName(m, 'B', matches)];
   const [a, b] = [sideScore(m, 'A'), sideScore(m, 'B')];
   if (m.cricket) {
     const part = (name: string, main: string) => `${name} ${main === '–' ? 'yet to bat' : main}`;
     return `${part(nameA, a.main)}, ${part(nameB, b.main)}`;
   }
-  const set = m.sets && m.sets.length > 1 ? `, set ${m.sets.length}` : '';
   // The word joiners keep the score on one line.
-  return `${nameA} ${a.main}\u2060–\u2060${b.main} ${nameB}${set}`;
+  return `${nameA} ${a.main}\u2060–\u2060${b.main} ${nameB}`;
+}
+
+/** A match in play as one line: "Hawks 12–14 Warriors, set 2". */
+export function liveLine(m: Match, matches: Match[]): string {
+  const set = m.sets && m.sets.length > 1 ? `, set ${m.sets.length}` : '';
+  return `${scoreLine(m, matches)}${set}`;
 }
 
 /** Why a finished match can no longer be corrected, or null if it still can. */

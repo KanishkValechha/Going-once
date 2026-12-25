@@ -8,6 +8,7 @@ import {
   Check,
   ClipboardList,
   Copy,
+  ExternalLink,
   Pencil,
   Phone,
   RefreshCw,
@@ -21,7 +22,8 @@ import { api } from '@/convex/_generated/api';
 import type { Doc } from '@/convex/_generated/dataModel';
 import { isFull, LIMITS } from '@/convex/lib/registration';
 import { FormEditor, hasUnsavedEdits } from '@/components/registration/FormEditor';
-import { ShareLink } from '@/components/shell/LiveLink';
+import { ShareMessage } from '@/components/share/ShareButton';
+import { ShareOptions } from '@/components/share/ShareOptions';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Badge } from '@/components/ui/badge';
@@ -40,7 +42,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Segmented } from '@/components/ui/segmented';
 import { Spinner } from '@/components/ui/spinner';
 import { attempt } from '@/helpers/errors';
-import { formatRupees } from '@/helpers/format';
+import { formatDateTime, formatRupees } from '@/helpers/format';
+import { shareRegistration } from '@/helpers/share';
 import { useNow } from '@/helpers/useNow';
 
 type Form = Doc<'registrationForms'>;
@@ -113,12 +116,13 @@ function FormStatus({ form, editing, onEdit }: { form: Form; editing: boolean; o
   const now = useNow();
 
   const over = tournament.status === 'completed';
+  const expired = form.closesAt !== undefined && form.closesAt < now;
   const signedUp = form.pendingCount + form.approvedCount;
   const problem = over
     ? 'This tournament is finished, so the form is closed.'
     : !form.isOpen
       ? 'Check the form, then open it to start taking players.'
-      : form.closesAt !== undefined && form.closesAt < now
+      : expired
         ? 'The closing time has passed. Change it in the form to take more players.'
         : form.pendingCount >= LIMITS.pending
           ? 'Too many sign-ups are waiting. Review some to take more players.'
@@ -159,7 +163,7 @@ function FormStatus({ form, editing, onEdit }: { form: Form; editing: boolean; o
             {busy ? 'Opening…' : 'Open registration'}
           </Button>
         )}
-        {!over && form.isOpen && <ShareForm form={form} />}
+        {!over && form.isOpen && !expired && <ShareForm form={form} />}
         <Button variant="secondary" onClick={() => onEdit(!editing)}>
           {editing ? <ArrowLeft /> : <Pencil />} {editing ? 'Back to sign-ups' : 'Edit form'}
         </Button>
@@ -176,6 +180,7 @@ function FormStatus({ form, editing, onEdit }: { form: Form; editing: boolean; o
 function ShareForm({ form }: { form: Form }) {
   const { id, tournament } = useTournament();
   const regenerate = useMutation(api.registrationForms.regenerateToken);
+  const share = shareRegistration({ ...form, name: tournament.name });
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
 
@@ -206,7 +211,14 @@ function ShareForm({ form }: { form: Form }) {
           <DialogTitle>Registration link</DialogTitle>
           <DialogDescription>Players sign up here. They don’t need an account.</DialogDescription>
         </DialogHeader>
-        <ShareLink kind="registration" token={form.token} name={tournament.name} />
+        <ShareMessage share={share} />
+        <ShareOptions share={share}>
+          <Button variant="secondary" asChild>
+            <a href={share.url} target="_blank" rel="noreferrer">
+              <ExternalLink /> Open the form
+            </a>
+          </Button>
+        </ShareOptions>
         <Button variant="ghost" disabled={busy} onClick={() => void reset()} className="self-start">
           <RefreshCw /> {busy ? 'Resetting…' : 'Reset link'}
         </Button>
@@ -287,9 +299,7 @@ function SignupCard({ registration: r }: { registration: Registration }) {
           <h3 className="text-lg leading-tight font-semibold wrap-break-word">{r.name}</h3>
           {r.role && <p className="wrap-break-word text-muted-foreground">{r.role}</p>}
           <p className="tabular-nums">{r.phone}</p>
-          <p className="text-[0.9375rem] text-muted-foreground">
-            {new Date(r._creationTime).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
-          </p>
+          <p className="text-[0.9375rem] text-muted-foreground">{formatDateTime(r._creationTime)}</p>
         </div>
         <Button variant="secondary" size="icon" asChild>
           <a href={`tel:+91${r.phone}`} aria-label={`Call ${r.name}`}>
