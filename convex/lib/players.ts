@@ -25,6 +25,27 @@ export async function insertPlayer(
   });
 }
 
+/** The auction state while this player is on its screens, up for bidding or with their result showing. */
+export async function lotOf(ctx: MutationCtx, player: Doc<'players'>): Promise<Doc<'auctionState'> | null> {
+  const state = await ctx.db
+    .query('auctionState')
+    .withIndex('by_tournament', (q) => q.eq('tournamentId', player.tournamentId))
+    .unique();
+  return state?.activePlayerId === player._id ? state : null;
+}
+
+/** Take the player off the auction screens, back to choosing who is next. */
+export async function clearLot(ctx: MutationCtx, lot: Doc<'auctionState'>) {
+  await ctx.db.patch('auctionState', lot._id, {
+    activePlayerId: undefined,
+    currentBid: undefined,
+    leadingTeamId: undefined,
+    bidCount: 0,
+    call: undefined,
+    phase: 'idle',
+  });
+}
+
 /** Give a sold player's team its points and roster slot back. No-op if the player isn't sold. */
 export async function refundTeam(ctx: MutationCtx, player: Doc<'players'>) {
   if (player.status !== 'sold' || !player.soldToTeamId) return;

@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
 import { uploadFile } from '@/helpers/upload';
+import { useEdits } from '@/helpers/useEdits';
 
 export function TeamsView({ players }: { players: PlayerWithImage[] }) {
   const { teams, tournament } = useTournament();
@@ -145,32 +146,52 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
   const uploadUrl = useMutation(api.teams.generateUploadUrl);
   const confirm = useConfirm();
   const { tournament } = useTournament();
-  const [name, setName] = useState(team.name);
-  const [budget, setBudget] = useState(String(team.remainingBudget));
+  const saved = { name: team.name, budget: String(team.remainingBudget) };
+  const { form, set, resolve, send } = useEdits(saved, {
+    name: ['Team name', (v) => v],
+    budget: ['Left to spend', (v) => formatAmount(Number(v))],
+  });
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const budgetValue = Number(budget);
-  const budgetValid = budget.trim() !== '' && Number.isFinite(budgetValue) && budgetValue >= 0;
+  const budgetValue = Number(form.budget);
+  const budgetValid = form.budget.trim() !== '' && Number.isFinite(budgetValue) && budgetValue >= 0;
   const roster = [...squad].sort(
     (a, b) => Number(b.isCaptain) - Number(a.isCaptain) || (b.soldPrice ?? 0) - (a.soldPrice ?? 0),
   );
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !budgetValid) return;
+    const sheet = e.currentTarget;
+    if (!form.name.trim() || !budgetValid) return;
+    const edits = await resolve(confirm);
+    if (!edits) return;
+    const { changed } = edits;
     setBusy(true);
-    const ok = await attempt(async () => {
-      const logoStorageId = photo ? ((await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>) : undefined;
-      await update({
-        teamId: team._id,
-        name: name.trim(),
-        logoStorageId,
-        remainingBudget: budgetValue !== team.remainingBudget ? budgetValue : undefined,
-      });
-    }, 'Could not save the team');
+    let ok = await send(changed, () =>
+      attempt(
+        () =>
+          update({
+            teamId: team._id,
+            name: changed.name?.trim(),
+            remainingBudget: changed.budget !== undefined ? Number(changed.budget) : undefined,
+          }),
+        'Could not save the team',
+      ),
+    );
+    // Last, because somebody else may save while it uploads.
+    if (ok && photo) {
+      try {
+        const logoStorageId = (await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>;
+        await update({ teamId: team._id, logoStorageId });
+      } catch {
+        ok = false;
+        toast.error('The logo didn’t save. Everything else did.');
+      }
+    }
     setBusy(false);
-    if (ok) onClose();
+    // Closed early, there may be another sheet open by now.
+    if (ok && sheet.isConnected) onClose();
   }
 
   async function removeTeam() {
@@ -215,30 +236,37 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
         </ul>
       )}
 
-      <PhotoField
-        noun="logo"
-        currentUrl={team.logoUrl}
-        picked={photo}
-        onPick={setPhoto}
-        fallback={<TeamBib id={team._id} name={team.name} size="lg" />}
-      />
-      <Field label="Team name" htmlFor="edit-team-name">
-        <Input id="edit-team-name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      <Field
-        label="Left to spend"
-        htmlFor="edit-team-budget"
-        hint="Change this to give one team a bigger or smaller purse than the rest."
-      >
-        <Input
-          id="edit-team-budget"
-          type="number"
-          min={0}
-          aria-invalid={!budgetValid}
-          value={budget}
-          onChange={(e) => setBudget(e.target.value)}
+      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
+        <PhotoField
+          noun="logo"
+          currentUrl={team.logoUrl}
+          picked={photo}
+          onPick={setPhoto}
+          fallback={<TeamBib id={team._id} name={team.name} size="lg" />}
         />
-      </Field>
+        <Field label="Team name" htmlFor="edit-team-name">
+          <Input
+            id="edit-team-name"
+            autoComplete="off"
+            value={form.name}
+            onChange={(e) => set({ name: e.target.value })}
+          />
+        </Field>
+        <Field
+          label="Left to spend"
+          htmlFor="edit-team-budget"
+          hint="Change this to give one team a bigger or smaller purse than the rest."
+        >
+          <Input
+            id="edit-team-budget"
+            type="number"
+            min={0}
+            aria-invalid={!budgetValid}
+            value={form.budget}
+            onChange={(e) => set({ budget: e.target.value })}
+          />
+        </Field>
+      </fieldset>
       <Button
         variant="destructive-quiet"
         disabled={busy}
@@ -251,7 +279,7 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
         <Button variant="secondary" onClick={onClose} disabled={busy}>
           Cancel
         </Button>
-        <Button type="submit" disabled={busy || !name.trim() || !budgetValid}>
+        <Button type="submit" disabled={busy || !form.name.trim() || !budgetValid}>
           {busy ? 'Saving…' : 'Save team'}
         </Button>
       </DialogFooter>
