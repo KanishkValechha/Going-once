@@ -10,6 +10,6 @@ export function whyTeamStays(
 ): string | null {
   if (!matches.some((m) => m.teamAId === _id || m.teamBId === _id)) return null;
   return matches.some((m) => !m.isBye && (m.isLive || m.status === 'done'))
-    ? `Scores are already in, so ${name} can’t be removed. If they dropped out, give the win to each team they still have to play. To start over, delete the matches first`
-    : `${name} can’t be removed while they have matches to play. Delete the matches first, then draw again without them`;
+    ? `Scores are already in, so ${name} can’t be removed. If they dropped out, enter a winning score for the other team in each match they have left. To start over, delete the matches first`
+    : `${name} can’t be removed while they have matches to play. Delete the matches, remove ${name}, then draw again`;
 }

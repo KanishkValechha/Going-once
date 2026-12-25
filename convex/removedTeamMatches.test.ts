@@ -49,7 +49,7 @@ describe('removing a team that has matches', () => {
     async (format) => {
       await draw(format);
       const before = await stored();
-      await expect(removeTeam(hawks)).rejects.toThrow('Delete the matches first, then draw again without them');
+      await expect(removeTeam(hawks)).rejects.toThrow('Delete the matches, remove Hawks, then draw again');
       expect(await stored()).toEqual(before);
     },
   );
@@ -58,7 +58,9 @@ describe('removing a team that has matches', () => {
     await draw('round_robin');
     await play();
     const before = await stored();
-    await expect(removeTeam(hawks)).rejects.toThrow('Scores are already in, so Hawks can’t be removed');
+    await expect(removeTeam(hawks)).rejects.toThrow(
+      'enter a winning score for the other team in each match they have left',
+    );
     expect(await stored()).toEqual(before);
   });
 
@@ -82,7 +84,7 @@ describe('removing a team that has matches', () => {
     await removeTeam((await stored())[0].at(-1)!._id as Id<'teams'>);
     await draw('single_elimination');
     const bye = (await view()).matches.find((m) => m.isBye)!;
-    await expect(removeTeam((bye.teamAId ?? bye.teamBId)!)).rejects.toThrow('draw again without them');
+    await expect(removeTeam((bye.teamAId ?? bye.teamBId)!)).rejects.toThrow('then draw again');
   });
 
   test('works once the matches are deleted, and the next draw is without them', async () => {
