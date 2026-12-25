@@ -17,6 +17,7 @@ import {
   type Match,
   type StandingGroup,
 } from '@/helpers/matches';
+import { setsWon } from '@/convex/lib/scoring';
 import type { Shareable } from '@/helpers/share';
 import { cn } from '@/lib/utils';
 
@@ -24,16 +25,20 @@ import { cn } from '@/lib/utils';
 const MAX_SCORES = 3;
 
 /**
- * A share as a tall picture, for an Instagram story or a WhatsApp status. It is
- * 540 by 960 and saved at twice that. Those apps cover the top and bottom with
- * their own buttons, so both ends stay empty. No `sm:` or `lg:` in here: a phone
- * has to draw the same picture as a laptop.
+ * A share as a tall picture, for an Instagram story or a WhatsApp status. Those
+ * apps cover the top and bottom with their own buttons, so both ends stay empty.
+ * It is 540 by 960 at the usual text size, and saved at twice that. A phone has
+ * to draw the same picture as a laptop, so there is no `sm:` or `lg:` in here,
+ * and the size is in rem: larger browser text makes all of it bigger, not just
+ * the words.
  */
 export function SharePoster({ share }: { share: Shareable }) {
   const { story, title, url } = share;
   const invited = story.kind === 'link';
   return (
-    <div className="court flex h-[960px] w-[540px] flex-col px-10 pt-22 pb-24">
+    <div className="poster court flex h-240 w-135 flex-col px-10 pt-22 pb-24">
+      {/* Chrome reports a different `display` for cut-off text than the one that cuts it off, and the picture copies that. */}
+      <style>{'.poster [class*=line-clamp] { display: -webkit-box !important; }'}</style>
       {/* Turned over, so the corner of the court is at the top and the QR code sits on plain blue. */}
       <CourtLines className="top-0 bottom-auto size-72 -scale-y-100 max-lg:block xl:size-72" />
       <Logo className="h-12 self-start" />
@@ -41,8 +46,11 @@ export function SharePoster({ share }: { share: Shareable }) {
         <p
           style={nameFit(title)}
           className={cn(
-            'display line-clamp-3',
-            invited ? 'text-[min(3.75rem,var(--name-fit))]' : 'text-[min(2.125rem,var(--name-fit))]',
+            'display',
+            // Three lines or so at most. A long name gets smaller instead of losing its end.
+            invited
+              ? 'text-[min(3.75rem,var(--name-fit),calc(var(--line-fit)*2.6))]'
+              : 'text-[min(2.125rem,var(--name-fit),calc(var(--line-fit)*2.6))]',
           )}
         >
           {title}
@@ -62,6 +70,9 @@ export function SharePoster({ share }: { share: Shareable }) {
             {story.matches.slice(0, MAX_SCORES).map((m) => (
               <Score key={m._id} match={m} all={story.matches} big={story.matches.length < 3} />
             ))}
+            {story.matches.length > MAX_SCORES && (
+              <li className="text-xl font-semibold text-white/90">and {story.matches.length - MAX_SCORES} more</li>
+            )}
           </ul>
         )}
       </div>
@@ -92,7 +103,10 @@ function Winner({ id, name, how, detail }: Champion) {
         <p className="flex items-center gap-3 text-2xl font-semibold text-white/90">
           <TeamBib id={id} name={name} /> Champions
         </p>
-        <p style={nameFit(name)} className="display mt-2.5 line-clamp-3 text-[min(3.25rem,var(--name-fit))] text-ball">
+        <p
+          style={nameFit(name)}
+          className="display mt-2.5 text-[min(3.25rem,var(--name-fit),calc(var(--line-fit)*2.3))] text-ball"
+        >
           {name}
         </p>
         <p className="mt-3 line-clamp-3 text-2xl leading-snug font-semibold">{how.full}</p>
@@ -139,6 +153,8 @@ function Score({ match, all, big }: { match: Match; all: Match[]; big: boolean }
   const sport = useSport();
   // While it's on, yellow marks who is in front. Once it's over it's whoever won.
   const top = match.isLive ? sideOnTop(match) : match.winnerTeamId === match.teamAId ? 'A' : 'B';
+  // The big numbers are for the set in play, so the sets already won go beside them.
+  const before = match.isLive && match.sets && match.sets.length > 1 ? setsWon(match.sets.slice(0, -1)) : null;
   // Level scores need the reason in words.
   const decider =
     match.decidedFor &&
@@ -149,6 +165,8 @@ function Score({ match, all, big }: { match: Match; all: Match[]; big: boolean }
       {(['A', 'B'] as const).map((side) => {
         const name = sideName(match, side, all);
         const score = sideScore(match, side);
+        const sets = before && (side === 'A' ? before.a : before.b);
+        const note = sets === null ? score.note : `${sets} ${sets === 1 ? 'set' : 'sets'}`;
         return (
           <div key={side} className={cn('flex items-center gap-3.5', big ? 'h-18' : 'h-11')}>
             <TeamBib id={side === 'A' ? match.teamAId : match.teamBId} name={name} size={big ? 'md' : 'sm'} />
@@ -160,7 +178,7 @@ function Score({ match, all, big }: { match: Match; all: Match[]; big: boolean }
             >
               {name}
             </span>
-            {score.note && <span className="shrink-0 text-lg text-white/90 tabular-nums">{score.note}</span>}
+            {note && <span className="shrink-0 text-lg text-white/90 tabular-nums">{note}</span>}
             <span className={cn('figure font-black!', big ? 'text-6xl' : 'text-4xl', side === top && 'text-ball')}>
               {score.main}
             </span>

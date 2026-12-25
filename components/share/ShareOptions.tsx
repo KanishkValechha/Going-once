@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { Check, Copy, Ellipsis } from 'lucide-react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
+import { Ellipsis } from 'lucide-react';
 import { BrandIcon } from '@/components/share/BrandIcon';
+import { CopyLinkButton } from '@/components/share/CopyLinkButton';
 import { QrCode } from '@/components/share/QrCode';
 import { SharePictureDialog } from '@/components/share/SharePicture';
-import { useCopy } from '@/components/share/useCopy';
 import { Button } from '@/components/ui/button';
 import { messageOf, shareLinks, type Shareable } from '@/helpers/share';
 import { cn } from '@/lib/utils';
@@ -26,7 +26,7 @@ export function ShareOptions({
   children?: ReactNode;
 }) {
   const [picture, setPicture] = useState(false);
-  const { copied, copy } = useCopy(share.url);
+  const instagram = useRef<HTMLButtonElement>(null);
   const links = shareLinks(share);
   const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
 
@@ -47,14 +47,12 @@ export function ShareOptions({
               <BrandIcon name="whatsapp" className="size-[1.35em]" /> Send on WhatsApp
             </a>
           </Button>
-          <Button variant="secondary" onClick={() => void copy()}>
-            {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy link'}
-          </Button>
+          <CopyLinkButton url={share.url} />
           {children}
         </div>
       </div>
       <ul aria-label="Other apps" className="flex justify-between gap-1 sm:justify-around">
-        <App label="Instagram" onClick={() => setPicture(true)} className="bg-instagram text-white">
+        <App ref={instagram} label="Instagram" onClick={() => setPicture(true)} className="bg-instagram text-white">
           <BrandIcon name="instagram" />
         </App>
         <App label="Facebook" href={links.facebook} className="bg-[#0866ff] text-white">
@@ -79,19 +77,21 @@ export function ShareOptions({
           </App>
         )}
       </ul>
-      {picture && <SharePictureDialog share={share} onClose={() => setPicture(false)} />}
+      {picture && <SharePictureDialog share={share} opener={instagram} onClose={() => setPicture(false)} />}
     </div>
   );
 }
 
 /** One app: its logo on its own colour, with its name underneath. */
 function App({
+  ref,
   label,
   href,
   onClick,
   className,
   children,
 }: {
+  ref?: Ref<HTMLButtonElement>;
   label: string;
   href?: string;
   onClick?: () => void;
@@ -115,7 +115,7 @@ function App({
           {body}
         </a>
       ) : (
-        <button type="button" onClick={onClick} className={tile}>
+        <button ref={ref} type="button" onClick={onClick} className={tile}>
           {body}
         </button>
       )}

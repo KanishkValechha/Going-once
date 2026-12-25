@@ -89,7 +89,7 @@ button in reach without scrolling.
 There are three places to share from: the live page, the live link panel in a tournament's header and
 Home, and the Table page. Each one shares what it is about, so don't add a button to a match, a team or a
 card. `shareTournament()` in `helpers/share.ts` picks the news: the champion, the match in play, the
-latest knockout results, the table, or an invitation when nothing has happened yet.
+results of the latest knockout round, the table, or an invitation when nothing has happened yet.
 
 - WhatsApp comes first, because that is where most of our tournaments are organized. Then the link by
   itself, then the other apps in one row. "More" is the phone's own share sheet, and only shows where

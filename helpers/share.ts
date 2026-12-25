@@ -1,6 +1,7 @@
 import { buildLiveUrl } from '@/helpers/live';
 import {
   findChampion,
+  groupByRound,
   isPlayable,
   liveLine,
   matchTally,
@@ -59,7 +60,7 @@ export function shareTournament({
   /** The organizer has finished the tournament, so nothing more is coming. */
   closed?: boolean;
 }): Shareable {
-  const story = data ? storyOf(data, view) : ({ kind: 'link' } as const);
+  const story = data ? storyOf(data, view, closed) : ({ kind: 'link' } as const);
   const over = closed || story.kind === 'champion';
   const share = {
     title: name,
@@ -81,7 +82,7 @@ export function shareTournament({
         ...share,
         action: 'Share the score',
         headline: 'On now',
-        lines: story.matches.map((m) => plain(liveLine(m, data!.matches))),
+        lines: matchLines(story.matches, (m) => plain(liveLine(m, data!.matches))),
       };
     case 'table':
       return { ...share, action: 'Share the table', headline: tableHeadline(data!), lines: tableLines(story.groups) };
@@ -89,8 +90,8 @@ export function shareTournament({
       return {
         ...share,
         action: 'Share the results',
-        headline: 'Latest results',
-        lines: story.matches.map((m) => resultText(m, data!)),
+        headline: resultsHeadline(story.matches),
+        lines: matchLines(story.matches, (m) => resultText(m, data!)),
       };
     case 'link':
       return {
@@ -103,20 +104,19 @@ export function shareTournament({
   }
 }
 
-function storyOf(data: BracketView, view?: 'table'): Story {
+function storyOf(data: BracketView, view: 'table' | undefined, closed: boolean): Story {
   const champion = findChampion(data);
   if (champion) return { kind: 'champion', champion };
 
-  const live = data.matches.filter((m) => m.isLive);
+  // Finishing a tournament early can leave a match marked as live.
+  const live = closed ? [] : data.matches.filter((m) => m.isLive);
   const started = data.standings.some((g) => g.rows.some((r) => r.played > 0));
-  if (live.length > 0 && !(view === 'table' && started)) return { kind: 'live', matches: live.slice(0, MAX_MATCHES) };
+  if (live.length > 0 && !(view === 'table' && started)) return { kind: 'live', matches: live };
 
   // Once a knockout is under way the group tables are old news, unless the table is what they asked for.
   const played = data.matches.filter((m) => isPlayable(m) && m.status === 'done');
-  const knockout = played.filter((m) => m.stage === 'knockout').sort((a, b) => b.round - a.round || a.slot - b.slot);
-  if (knockout.length > 0 && !(view === 'table' && started)) {
-    return { kind: 'results', matches: knockout.slice(0, MAX_MATCHES) };
-  }
+  const latest = groupByRound(played.filter((m) => m.stage === 'knockout')).at(-1);
+  if (latest && !(view === 'table' && started)) return { kind: 'results', matches: latest.matches };
   return started ? { kind: 'table', groups: topRows(data) } : { kind: 'link' };
 }
 
@@ -128,6 +128,16 @@ function championLines({ how, detail }: Champion, data: BracketView): string[] {
   return [plain(how.full), ...(detail ? [plain(detail)] : [])];
 }
 
+function matchLines(matches: Match[], line: (m: Match) => string): string[] {
+  const more = matches.length - MAX_MATCHES;
+  return [...matches.slice(0, MAX_MATCHES).map(line), ...(more > 0 ? [`and ${more} more`] : [])];
+}
+
+/** "Semifinal results". Matches don't record when they ended, so the round is as recent as it gets. */
+function resultsHeadline(matches: Match[]): string {
+  return `${matches[0].label ?? 'Knockout'} ${matches.length === 1 ? 'result' : 'results'}`;
+}
+
 function topRows({ standings }: BracketView): StandingGroup[] {
   const groups = standings.filter((g) => g.rows.length > 0);
   const rows = groups.length > 1 ? GROUP_ROWS : LEAGUE_ROWS;
@@ -137,7 +147,12 @@ function topRows({ standings }: BracketView): StandingGroup[] {
 function tableHeadline(data: BracketView): string {
   const group = data.matches.filter((m) => m.stage === 'group');
   const { done, total } = matchTally(group);
-  return done === total ? 'Final table' : `Table after ${done} of ${total} matches`;
+  // With a knockout to come, "final table" would sound like it's all over.
+  const knockout = data.matches.some((m) => m.stage === 'knockout');
+  const table = !knockout ? 'table' : data.standings.length > 1 ? 'group tables' : 'group table';
+  return done === total
+    ? `Final ${table}`
+    : `${table[0].toUpperCase()}${table.slice(1)} after ${done} of ${total} matches`;
 }
 
 function tableLines(groups: StandingGroup[]): string[] {
