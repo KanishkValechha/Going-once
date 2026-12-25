@@ -1,5 +1,5 @@
 import { paginationOptsValidator } from 'convex/server';
-import { v } from 'convex/values';
+import { ObjectType, v } from 'convex/values';
 import { action, internalMutation, internalQuery, mutation, query, MutationCtx, QueryCtx } from './_generated/server';
 import { internal } from './_generated/api';
 import { Doc, Id } from './_generated/dataModel';
@@ -21,7 +21,6 @@ const submissionFields = {
   answers: v.array(answerInputValidator),
 };
 const checkedFields = { ...submissionFields, hasPhoto: v.boolean(), hasScreenshot: v.boolean() };
-const checkedValidator = v.object(checkedFields);
 
 /** Fail if a UTR already belongs to another live sign-up. Rejected ones don't count, so people can retry. */
 async function requireUnusedUtr(
@@ -76,7 +75,7 @@ async function findReceived(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tourn
 async function checkSubmission(
   ctx: QueryCtx | MutationCtx,
   form: Doc<'registrationForms'>,
-  args: typeof checkedValidator.type,
+  args: ObjectType<typeof checkedFields>,
 ) {
   // Someone may have paid before the form closed on them, so point them to the organizer.
   const paidHint = form.feeAmount !== undefined ? ' If you have already paid, contact the organizer.' : '';
@@ -130,7 +129,7 @@ export const precheck = internalQuery({
 /** Re-checks everything in one transaction, then saves the sign-up as pending. Returns the name it is saved under. */
 export const record = internalMutation({
   args: {
-    submission: checkedValidator,
+    submission: v.object(submissionFields),
     photoStorageId: v.optional(v.id('_storage')),
     screenshotStorageId: v.optional(v.id('_storage')),
   },
@@ -142,7 +141,22 @@ export const record = internalMutation({
       if (screenshotStorageId) await ctx.storage.delete(screenshotStorageId);
       return received.name;
     }
-    const clean = await checkSubmission(ctx, form, submission);
+    // The organizer may have changed which images the form asks for since the
+    // precheck, so go by the files that were stored, not by what was sent.
+    const asked = imagesAsked(form);
+    if (photoStorageId && !asked.photo) {
+      await ctx.storage.delete(photoStorageId);
+      photoStorageId = undefined;
+    }
+    if (screenshotStorageId && !asked.screenshot) {
+      await ctx.storage.delete(screenshotStorageId);
+      screenshotStorageId = undefined;
+    }
+    const clean = await checkSubmission(ctx, form, {
+      ...submission,
+      hasPhoto: photoStorageId !== undefined,
+      hasScreenshot: screenshotStorageId !== undefined,
+    });
     await ctx.db.insert('registrations', {
       tournamentId: form.tournamentId,
       submissionId: submission.submissionId,
@@ -183,12 +197,15 @@ function requireJpeg(bytes: ArrayBuffer) {
  */
 export const submit = action({
   args: { ...submissionFields, photo: v.optional(v.bytes()), screenshot: v.optional(v.bytes()) },
-  handler: async (ctx, { photo, screenshot, ...fields }): Promise<string> => {
+  handler: async (ctx, { photo, screenshot, ...submission }): Promise<string> => {
     if (photo) requireJpeg(photo);
     if (screenshot) requireJpeg(screenshot);
-    const submission = { ...fields, hasPhoto: !!photo, hasScreenshot: !!screenshot };
     const check: { receivedAs: string } | { receivedAs: null; asked: ReturnType<typeof imagesAsked> } =
-      await ctx.runQuery(internal.registrations.precheck, submission);
+      await ctx.runQuery(internal.registrations.precheck, {
+        ...submission,
+        hasPhoto: !!photo,
+        hasScreenshot: !!screenshot,
+      });
     if (check.receivedAs !== null) return check.receivedAs;
 
     const stored: Id<'_storage'>[] = [];

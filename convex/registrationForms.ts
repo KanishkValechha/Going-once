@@ -40,14 +40,21 @@ export const create = mutation({
   },
 });
 
-/** Replace the form's settings. Fields left out are cleared. */
+/**
+ * Replace the form's settings. Fields left out are cleared. `replaces` is the
+ * revision the organizer was looking at, so a save can't undo one they never
+ * saw. Returns the new revision.
+ */
 export const save = mutation({
-  args: { tournamentId: v.id('tournaments'), config: formConfigValidator },
+  args: { tournamentId: v.id('tournaments'), config: formConfigValidator, replaces: v.number() },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const form = await requireForm(ctx, args.tournamentId);
-    await ctx.db.patch('registrationForms', form._id, cleanConfig(args.config));
-    return null;
+    const current = form.revision ?? 0;
+    if (args.replaces !== current) fail('Someone else just saved this form. Save again to replace their changes.');
+    const revision = current + 1;
+    await ctx.db.patch('registrationForms', form._id, { ...cleanConfig(args.config), revision });
+    return revision;
   },
 });
 

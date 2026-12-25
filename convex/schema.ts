@@ -109,6 +109,8 @@ export default defineSchema({
     // The organizer's on/off switch. `closesAt` and `maxPlayers` can also stop sign-ups.
     isOpen: v.boolean(),
     ...formConfigFields,
+    // Goes up with every save of the settings above. Absent means never saved.
+    revision: v.optional(v.number()),
     // Kept in step by lib/registrationStore so enforcing `maxPlayers` never
     // means counting rows.
     pendingCount: v.number(),

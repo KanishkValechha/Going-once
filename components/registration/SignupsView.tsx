@@ -212,7 +212,8 @@ function ShareForm({ form }: { form: Form }) {
           <DialogDescription>Players sign up here. They don’t need an account.</DialogDescription>
         </DialogHeader>
         <ShareMessage share={share} />
-        <ShareOptions share={share}>
+        {/* Keyed by the link, so a picture made with one that has been reset can't be sent. */}
+        <ShareOptions key={form.token} share={share}>
           <Button variant="secondary" asChild>
             <a href={share.url} target="_blank" rel="noreferrer">
               <ExternalLink /> Open the form

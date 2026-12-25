@@ -71,7 +71,6 @@ function toDraft(form: FormConfig): FormDraft {
     photoMode: form.photoMode,
     roleMode: form.roleField.mode,
     roleOptions: form.roleField.options.join('\n'),
-    // Spelled out so two drafts with the same settings always read the same as JSON.
     questions: form.customFields.map((field) => ({
       id: field.id,
       label: field.label,
@@ -103,9 +102,9 @@ function toConfig(draft: FormDraft): FormConfig {
 
 /**
  * Unsaved edits by form, so a look at another screen doesn't throw them away.
- * `base` is the saved form they started from, to notice if someone changed it since.
+ * `base` is the revision they started from, to notice if someone saved another since.
  */
-const unsaved = new Map<string, { draft: FormDraft; base: string }>();
+const unsaved = new Map<string, { draft: FormDraft; base: number }>();
 
 export const hasUnsavedEdits = (formId: string) => unsaved.has(formId);
 
@@ -117,16 +116,16 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
   const confirm = useConfirm();
   const [draft, setDraft] = useState(() => unsaved.get(form._id)?.draft ?? toDraft(form));
   const [isDirty, setIsDirty] = useState(() => unsaved.has(form._id));
-  const savedConfig = JSON.stringify(toDraft(form));
-  const [syncedConfig, setSyncedConfig] = useState(() => unsaved.get(form._id)?.base ?? savedConfig);
+  const revision = form.revision ?? 0;
+  const [base, setBase] = useState(() => unsaved.get(form._id)?.base ?? revision);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<FormConfig | null>(null);
 
   // Pick up a co-organizer's changes, so saving here doesn't undo them. Never
   // while there are unsaved edits or a save that may still fail.
-  if (!isDirty && !saving && savedConfig !== syncedConfig) {
-    setSyncedConfig(savedConfig);
+  if (!isDirty && !saving && revision > base) {
+    setBase(revision);
     setDraft(toDraft(form));
   }
 
@@ -140,7 +139,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
   function change(patch: Partial<FormDraft>) {
     const next = { ...draft, ...patch };
     setDraft(next);
-    unsaved.set(form._id, { draft: next, base: syncedConfig });
+    unsaved.set(form._id, { draft: next, base });
     setIsDirty(true);
     setError(null);
   }
@@ -160,7 +159,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
   }
 
   async function handleSave() {
-    if (savedConfig !== syncedConfig) {
+    if (revision > base) {
       const ok = await confirm({
         title: 'Replace the other changes?',
         body: 'Someone else saved this form while you were editing. Saving yours undoes their changes. To keep theirs, cancel and reload this page.',
@@ -175,14 +174,14 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
     setError(null);
     try {
       const config = toConfig(draft);
-      await save({ tournamentId: form.tournamentId, config });
-      const base = JSON.stringify(toDraft(config));
-      setSyncedConfig(base);
+      // The server refuses if yet another save lands before this one does.
+      const saved = await save({ tournamentId: form.tournamentId, config, replaces: revision });
+      setBase(saved);
       const later = unsaved.get(form._id);
       if (later?.draft === draft) {
         unsaved.delete(form._id);
         setDraft(toDraft(config));
-      } else if (later) unsaved.set(form._id, { ...later, base });
+      } else if (later) unsaved.set(form._id, { ...later, base: saved });
     } catch (e) {
       setIsDirty(true);
       setError(errorMessage(e, 'Could not save the form. Check your connection and try again.'));

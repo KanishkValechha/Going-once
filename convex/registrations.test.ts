@@ -2,7 +2,7 @@
 import { convexTest } from 'convex-test';
 import type { FunctionArgs } from 'convex/server';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { api } from './_generated/api';
+import { api, internal } from './_generated/api';
 import { Id } from './_generated/dataModel';
 import { DEFAULT_CONFIG, FormConfig, normalizePhone, normalizeUtr } from './lib/registration';
 import schema from './schema';
@@ -22,7 +22,8 @@ const organizer = () => t.withIdentity({ tokenIdentifier: 'org' });
 const outsider = () => t.withIdentity({ tokenIdentifier: 'other' });
 
 async function save(config: FormConfig) {
-  await organizer().mutation(api.registrationForms.save, { tournamentId, config });
+  const replaces = (await form()).revision ?? 0;
+  await organizer().mutation(api.registrationForms.save, { tournamentId, config, replaces });
 }
 let sent = 0;
 const entry = (over: object = {}) => ({
@@ -138,9 +139,9 @@ describe('review', () => {
       await expect(caller.mutation(api.registrations.reject, { registrationId: r._id })).rejects.toThrow('Forbidden');
       await expect(caller.mutation(api.registrations.remove, { registrationId: r._id })).rejects.toThrow('Forbidden');
       await expect(caller.query(api.registrationForms.get, { tournamentId })).rejects.toThrow('Forbidden');
-      await expect(caller.mutation(api.registrationForms.save, { tournamentId, config: FREE })).rejects.toThrow(
-        'Forbidden',
-      );
+      await expect(
+        caller.mutation(api.registrationForms.save, { tournamentId, config: FREE, replaces: 1 }),
+      ).rejects.toThrow('Forbidden');
     }
   });
 });
@@ -212,6 +213,24 @@ describe('payment', () => {
     expect(await fileCount()).toBe(0);
   });
 
+  test('goes by the images that were stored if the form changes while they upload', async () => {
+    const storeImage = () => t.run((ctx) => ctx.storage.store(new Blob([JPEG])));
+    const record = (images: { photoStorageId?: Id<'_storage'>; screenshotStorageId?: Id<'_storage'> }) =>
+      t.mutation(internal.registrations.record, { submission: entry({ utr: '123456789012' }), ...images });
+
+    // Turned on after the upload was skipped.
+    await save({ ...FREE, photoMode: 'required' });
+    await expect(record({})).rejects.toThrow('add your photo');
+    await save({ ...PAID, screenshotMode: 'required' });
+    await expect(record({})).rejects.toThrow('payment screenshot');
+
+    // Turned off after the upload.
+    await save({ ...PAID, photoMode: 'off', screenshotMode: 'off' });
+    await record({ photoStorageId: await storeImage(), screenshotStorageId: await storeImage() });
+    expect((await listed('pending'))[0]).toMatchObject({ photoUrl: null, screenshotUrl: null });
+    expect(await fileCount()).toBe(0);
+  });
+
   test('organizers can require a UTR and screenshot, and the current fee is recorded', async () => {
     await save({ ...PAID, utrMode: 'required' });
     await expect(submit(paid({ utr: undefined }))).rejects.toThrow('12-digit UTR');
@@ -240,6 +259,17 @@ describe('payment', () => {
     await expect(save({ ...PAID, upiId: 'nope' })).rejects.toThrow("doesn't look right");
     await expect(save({ ...PAID, feeAmount: -5 })).rejects.toThrow('entry fee');
   });
+});
+
+test('a save cannot undo one the organizer never saw', async () => {
+  const replaces = (await form()).revision!;
+  const saveAs = (description: string) =>
+    organizer().mutation(api.registrationForms.save, { tournamentId, config: { ...FREE, description }, replaces });
+  const results = await Promise.allSettled([saveAs('Mine'), saveAs('Theirs')]);
+  expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+  await expect(saveAs('Late')).rejects.toThrow('Someone else just saved');
+  expect(await form()).toMatchObject({ revision: replaces + 1 });
+  expect((await form()).description).not.toBe('Late');
 });
 
 describe('custom questions', () => {

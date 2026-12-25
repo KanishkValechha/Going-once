@@ -1,4 +1,4 @@
-import { formatDateTime, formatRupees } from '@/helpers/format';
+import { formatDateTimeZone, formatRupees } from '@/helpers/format';
 import { buildLiveUrl, buildRegisterUrl } from '@/helpers/live';
 import {
   findChampion,
@@ -123,7 +123,7 @@ export function shareRegistration({
     headline: 'Sign up to play.',
     lines: [
       feeAmount !== undefined ? `Entry fee: ${formatRupees(feeAmount)}` : 'Free entry',
-      ...(closesAt !== undefined ? [`Closes: ${formatDateTime(closesAt)}`] : []),
+      ...(closesAt !== undefined ? [`Closes: ${formatDateTimeZone(closesAt)}`] : []),
     ],
     invite: 'Register here, no sign-in:',
     url: buildRegisterUrl(token),
