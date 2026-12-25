@@ -101,6 +101,11 @@ describe('a player who comes up again', () => {
       await act('nextLot');
       await organizer().mutation(api.players.unassign, { playerId });
     },
+    'buying team removed': async () => {
+      await act('markSold');
+      await act('nextLot');
+      await organizer().mutation(api.teams.remove, { teamId: a });
+    },
     'auction reset': () => act('resetAuction'),
     'lot dropped with bids on it': () =>
       t.run(async (ctx) => {
