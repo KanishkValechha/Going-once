@@ -30,6 +30,8 @@ import { uploadFile } from '@/helpers/upload';
 import { useEdits } from '@/helpers/useEdits';
 
 const NO_TEAM = 'none';
+const isPriced = ({ teamId, price }: { teamId: string; price: string }) =>
+  teamId === NO_TEAM || (price.trim() !== '' && Number.isFinite(Number(price)) && Number(price) >= 0);
 
 /** Everything about one player, saved with one button. */
 export function PlayerSheet({ player, onClose }: { player: PlayerWithImage | null; onClose: () => void }) {
@@ -66,39 +68,41 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const priceValue = Number(deal.price);
-  const priceValid =
-    deal.teamId === NO_TEAM || (deal.price.trim() !== '' && Number.isFinite(priceValue) && priceValue >= 0);
+  const priceValid = isPriced(deal);
 
-  // An amount is forgotten once its field is hidden, or it would still count as a change.
+  // Amounts whose field is hidden for now. Kept out of the edits, where they would count as a change.
+  const [hidden, setHidden] = useState({ price: '0', min: '' });
   function pickTeam(teamId: string) {
-    const back = deal.teamId === NO_TEAM && teamId === saved.deal.teamId;
-    set({ deal: back ? saved.deal : { teamId, price: teamId === NO_TEAM ? '0' : deal.price } });
+    if (teamId === NO_TEAM) setHidden({ ...hidden, price: deal.price });
+    const price = deal.teamId === NO_TEAM ? hidden.price : deal.price;
+    set({ deal: { teamId, price: teamId === NO_TEAM ? '0' : price } });
   }
   function setCaptain(on: boolean) {
-    set({ captain: on === saved.captain.on ? saved.captain : { on, min: '' } });
+    if (!on) setHidden({ ...hidden, min: captain.min });
+    set({ captain: { on, min: on ? hidden.min : '' } });
   }
 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form.name.trim() || !priceValid) return;
-    const edits = await resolve(confirm, {
-      name: ['Name', (v) => v],
-      role: ['Role', (v) => v.trim() || 'none'],
-      captain: ['Captain', (v) => (v.on ? `yes, opening at ${formatAmount(Number(v.min || defaultMin))}` : 'no')],
-      deal: [
-        'Team',
-        (v) =>
-          v.teamId === NO_TEAM
-            ? 'none'
-            : `${teams.find((t) => t._id === v.teamId)?.name ?? 'a removed team'} for ${formatAmount(Number(v.price))}`,
-      ],
-    });
-    if (!edits) return;
-    const { changed } = edits;
     setBusy(true);
-    const ok = await attempt(async () => {
+    await attempt(async () => {
       const imageStorageId = photo ? ((await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>) : undefined;
+      // After the upload, which is long enough for somebody else to save.
+      const edits = await resolve(confirm, {
+        name: ['Name', (v) => v],
+        role: ['Role', (v) => v.trim() || 'none'],
+        captain: ['Captain', (v) => (v.on ? `yes, opening at ${formatAmount(Number(v.min || defaultMin))}` : 'no')],
+        deal: [
+          'Team',
+          (v) =>
+            v.teamId === NO_TEAM
+              ? 'none'
+              : `${teams.find((t) => t._id === v.teamId)?.name ?? 'a removed team'} for ${formatAmount(Number(v.price))}`,
+        ],
+      });
+      if (!edits || !edits.form.name.trim() || !isPriced(edits.form.deal)) return;
+      const { changed } = edits;
       await update({
         playerId: player._id,
         name: changed.name?.trim(),
@@ -107,16 +111,15 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
         captainMinBid: changed.captain?.on && changed.captain.min ? Number(changed.captain.min) : undefined,
         imageStorageId,
       });
-      if (!changed.deal) return;
-      const { teamId, price } = changed.deal;
-      if (teamId !== NO_TEAM) {
-        await directAssign({ playerId: player._id, teamId: teamId as Id<'teams'>, price: Number(price) });
-      } else {
+      if (changed.deal?.teamId === NO_TEAM) {
         await unassign({ playerId: player._id });
+      } else if (changed.deal) {
+        const { teamId, price } = changed.deal;
+        await directAssign({ playerId: player._id, teamId: teamId as Id<'teams'>, price: Number(price) });
       }
+      onClose();
     }, 'Could not save the player');
     setBusy(false);
-    if (ok) onClose();
   }
 
   async function removePlayer() {
