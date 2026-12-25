@@ -72,8 +72,8 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
 
   // An amount is forgotten once its field is hidden, or it would still count as a change.
   function pickTeam(teamId: string) {
-    if (teamId === saved.deal.teamId) set({ deal: saved.deal });
-    else set({ deal: { teamId, price: teamId === NO_TEAM ? '0' : deal.price } });
+    const back = deal.teamId === NO_TEAM && teamId === saved.deal.teamId;
+    set({ deal: back ? saved.deal : { teamId, price: teamId === NO_TEAM ? '0' : deal.price } });
   }
   function setCaptain(on: boolean) {
     set({ captain: on === saved.captain.on ? saved.captain : { on, min: '' } });
