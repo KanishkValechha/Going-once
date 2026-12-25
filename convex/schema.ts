@@ -165,7 +165,8 @@ export default defineSchema({
     call: v.optional(v.union(v.literal(1), v.literal(2))),
   }).index('by_tournament', ['tournamentId']),
 
-  // Append-only bid history (a child table, never an array on a doc).
+  // Bids from each player's latest lot (a child table, never an array on a doc).
+  // Undo and reopen read them. They are cleared when the player comes up again.
   bids: defineTable({
     tournamentId: v.id('tournaments'),
     playerId: v.id('players'),
@@ -193,7 +194,8 @@ export default defineSchema({
     groupCount: v.optional(v.number()),
     advancePerGroup: v.optional(v.number()),
     // groups_knockout: flips true once the group stage finishes and the knockout
-    // round has been seeded from the group standings (so we only seed once).
+    // round has been filled from the group standings. Correcting a group result
+    // fills it again, until a knockout match starts.
     knockoutSeeded: v.optional(v.boolean()),
   }).index('by_tournament', ['tournamentId']),
 

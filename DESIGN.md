@@ -206,6 +206,7 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Closing call                      | `<CallTrack>`, `quiet` on the console |
 | Knockout                          | `<BracketTree>`, stacked on phones    |
 | Form row                          | `<Field>`                             |
+| Form others may save meanwhile    | `useEdits()` from `helpers/useEdits`  |
 | Group of fields with a heading    | `<FormSection>`                       |
 | Settings with a sensible default  | `<Preset>`                            |
 | Choose a sport and its rules      | `<SportPicker>`, `<RulesFields>`      |
