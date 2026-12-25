@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, useCallback, useState } from 'react';
+import { ComponentProps, ReactNode, useCallback, useState } from 'react';
 import { ConvexReactClient } from 'convex/react';
 import { ConvexProviderWithAuth } from 'convex/react';
 import { AuthKitProvider, useAuth, useAccessToken } from '@workos-inc/authkit-nextjs/components';
@@ -8,16 +8,19 @@ import { UserSync } from './UserSync';
 
 export function ConvexClientProvider({
   expectAuth,
+  initialAuth,
   children,
 }: {
   expectAuth: boolean;
+  /** The session the server read, without its access token. */
+  initialAuth: ComponentProps<typeof AuthKitProvider>['initialAuth'];
   children: ReactNode;
 }) {
   const [convex] = useState(() => {
     return new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL!, { expectAuth });
   });
   return (
-    <AuthKitProvider>
+    <AuthKitProvider initialAuth={initialAuth}>
       <ConvexProviderWithAuth client={convex} useAuth={useAuthFromAuthKit}>
         <UserSync />
         {children}
