@@ -51,6 +51,19 @@ the court of the sport they won, and
 the knockout moves above the groups. Names in `.display` never break inside a word: put them in an
 `@container` and cap the size with `nameFit()` from `helpers/fit.ts`. Bids use `figureFit()`.
 
+## Loading
+
+Don't let a page go blank or turn white while its data loads. Open it with the real header, the real band and the title if
+we know it, so the page keeps its shape when the data arrives. `components/shell/Frames.tsx` has a frame for the dashboard, for
+People, for every page of a tournament and for the auction console. A full load shows the same frame while it signs you
+in.
+
+- Use what the last screen already knows. A tournament opened from the dashboard shows its Home page straight away.
+- Put `<LoadingNote>` where the content will be. It is a line of text that only appears after half a second, because words
+  that come and go faster than you can read them look like a flash. Waits that follow each other count as one.
+- No grey shapes or shimmer. They move without anything having changed (rule 7).
+- Give links between these pages `prefetch`, so a tap doesn't wait for the server.
+
 ## Projector
 
 The live page has a third size, `tv:`, from 1700px wide. While a match is on or a champion is known, the
@@ -198,6 +211,7 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Player role, with suggestions     | `<RoleInput>`                         |
 | Start, score and finish a match   | `useScorePad()`                       |
 | Nothing here yet                  | `<EmptyState>`                        |
+| Still loading                     | `<LoadingNote>`, under a real band    |
 | Share a tournament                | `<ShareButton>`, `<ShareOptions>`     |
 | Dialog, or bottom sheet on phones | `<Dialog>`                            |
 
