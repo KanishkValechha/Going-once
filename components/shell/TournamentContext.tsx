@@ -78,7 +78,7 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
   );
 }
 
-/** Members can also be missing from the tournament, but we don't say so. It opens by itself once they are added. */
+/** We don't say which one it is. The tournament opens by itself once a member is added. */
 function WhyMissing() {
   const me = useQuery(api.users.currentUser);
   return me?.role === 'member'
