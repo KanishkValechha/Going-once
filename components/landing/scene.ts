@@ -40,7 +40,7 @@ type V3 = [number, number, number];
 /** `back` steps the camera away, for scenes too wide to fit. `tall` is a scene's height as a share of its width. */
 type View = { from: V3; look: V3; back?: number; tall: number };
 /** The part of a tall screen the scene has to itself: under the logo and above the words, in pixels. */
-export type Room = { top: number; bottom: number };
+type Room = { top: number; bottom: number };
 
 export function createScene(
   canvas: HTMLCanvasElement,

@@ -23,7 +23,7 @@ import { formatRupees } from '@/helpers/format';
 import { compressImage } from '@/helpers/image';
 import { buildUpiUri, qrPng } from '@/helpers/upi';
 
-export type RegistrationEntry = {
+type RegistrationEntry = {
   submissionId: string;
   name: string;
   phone: string;

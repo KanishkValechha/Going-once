@@ -58,13 +58,8 @@ export function RulesFields({
   onChange: (value: RulesDraft) => void;
 }) {
   const id = useId();
-  const number = (
-    key: 'setPoints' | 'lastSetPoints' | 'overs' | 'wickets',
-    label: string,
-    max: number,
-    hint?: string,
-  ) => (
-    <Field label={label} htmlFor={`${id}-${key}`} hint={hint}>
+  const number = (key: 'setPoints' | 'lastSetPoints' | 'overs' | 'wickets', label: string, max: number) => (
+    <Field label={label} htmlFor={`${id}-${key}`}>
       <Input
         id={`${id}-${key}`}
         type="number"

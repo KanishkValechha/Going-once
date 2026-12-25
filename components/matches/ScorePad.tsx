@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Lock, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { TeamBib } from '@/components/teams/TeamBib';
@@ -133,13 +133,13 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
   }
 
   const scoringNow = match.isLive && mode === 'main';
-  const header = (title: string, detail?: ReactNode) => (
+  const header = (title: string) => (
     <DialogHeader>
       <DialogTitle className="flex items-center gap-2.5">
         {title} {scoringNow && <LiveBadge />}
       </DialogTitle>
       <DialogDescription className={cn(scoringNow && 'short:sr-only')}>
-        {detail ?? matchLabel(match, data.matches)}
+        {matchLabel(match, data.matches)}
       </DialogDescription>
     </DialogHeader>
   );

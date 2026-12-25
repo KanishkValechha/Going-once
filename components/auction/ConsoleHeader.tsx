@@ -67,7 +67,7 @@ export function ConsoleHeader({ state, clear }: { state: ConsoleState; clear: bo
         <Button variant="court-ghost" onClick={() => setSquadsOpen(true)} className="max-sm:size-11 max-sm:px-0">
           <Shirt className="max-sm:size-5" /> <span className="max-sm:sr-only">Squads</span>
         </Button>
-        <LiveLinkButton onCourt />
+        <LiveLinkButton />
         <Button variant="court-ghost" size="icon" aria-label="More" onClick={() => setMoreOpen(true)}>
           <Ellipsis className="size-5" />
         </Button>

@@ -46,14 +46,12 @@ export function MatchCard({
   matches,
   onSelect,
   showLabel = true,
-  className,
 }: {
   match: Match;
   matches: Match[];
   onSelect?: SelectMatch;
   /** Off where the round is already named above the card. */
   showLabel?: boolean;
-  className?: string;
 }) {
   const decided = !!match.teamAId && !!match.teamBId;
   const done = match.status === 'done';
@@ -69,7 +67,6 @@ export function MatchCard({
         // From the top, so teams line up with the card beside it when only one has a longer note.
         'flex w-full items-start gap-2 rounded-xl border bg-surface px-3 py-2.5',
         selectable ? 'border-input transition-colors hover:border-court' : 'border-border',
-        className,
       )}
     >
       <span className="min-w-0 flex-1">

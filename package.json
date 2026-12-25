@@ -3,14 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "homepage": "https://github.com/workos/template-convex-nextjs-authkit/#readme",
   "convex-authkit-auto-provisioning": true,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/workos/template-convex-nextjs-authkit.git"
-  },
-  "bugs": {
-    "url": "https://github.com/workos/template-convex-nextjs-authkit/issues"
+    "url": "git+https://github.com/KanishkValechha/Going-once.git"
   },
   "scripts": {
     "dev": "convex dev --start \"next dev\"",
@@ -25,11 +21,7 @@
     "@radix-ui/react-dialog": "^1.1.17",
     "@radix-ui/react-label": "^2.1.10",
     "@radix-ui/react-select": "^2.3.1",
-    "@radix-ui/react-separator": "^1.1.10",
     "@radix-ui/react-slot": "^1.3.0",
-    "@radix-ui/react-switch": "^1.3.1",
-    "@radix-ui/react-tabs": "^1.1.15",
-    "@radix-ui/react-tooltip": "^1.2.10",
     "@workos-inc/authkit-nextjs": "^2.17.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

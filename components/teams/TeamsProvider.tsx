@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { bibFor, type BibColor } from '@/helpers/bibs';
 
 type TeamLike = { _id: string; name: string; logoUrl?: string | null };
-export type TeamIdentity = { id: string; name: string; logoUrl: string | null; bib: BibColor };
+type TeamIdentity = { id: string; name: string; logoUrl: string | null; bib: BibColor };
 
 type Lookup = { byId: Map<string, TeamIdentity>; byName: Map<string, TeamIdentity> };
 
