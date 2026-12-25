@@ -32,7 +32,11 @@ export default function TablePage() {
           <ChampionBanner {...champion} />
         </Band>
       ) : (
-        <TitleBand title="Table" detail={data && tableDetail(data)} aside={data && <Leaders data={data} />} />
+        <TitleBand
+          title="Table"
+          detail={data ? tableDetail(data) : 'No matches drawn yet.'}
+          aside={data && <Leaders data={data} />}
+        />
       )}
       <PageBody className="flex flex-col gap-8">
         {data ? (

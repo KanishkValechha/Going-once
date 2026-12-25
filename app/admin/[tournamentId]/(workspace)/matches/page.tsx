@@ -11,7 +11,7 @@ import { FixtureSheet } from '@/components/matches/FixtureSheet';
 import { MatchBand } from '@/components/matches/LiveScore';
 import { MatchList } from '@/components/matches/MatchList';
 import { useScorePad } from '@/components/matches/ScorePad';
-import { Band, PageBody } from '@/components/shell/Band';
+import { PageBody, TitleBand } from '@/components/shell/Band';
 import { TabFrame } from '@/components/shell/Frames';
 import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
@@ -30,9 +30,7 @@ export default function MatchesPage() {
 function NotDrawn() {
   return (
     <>
-      <Band>
-        <h1 className="display text-4xl sm:text-6xl">Matches</h1>
-      </Band>
+      <TitleBand title="Matches" detail="No matches drawn yet." />
       <PageBody>
         <DrawMatches />
       </PageBody>
