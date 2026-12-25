@@ -3,7 +3,7 @@ import { fetchQuery } from 'convex/nextjs';
 import { api } from '@/convex/_generated/api';
 import { LiveScreen } from '@/components/live/LiveScreen';
 
-type Props = { searchParams: Promise<{ token?: string | string[] }> };
+type Props = { searchParams: Promise<{ token?: string | string[]; view?: string | string[] }> };
 
 const tokenOf = async ({ searchParams }: Props) => {
   const { token } = await searchParams;
@@ -15,14 +15,19 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const info = await fetchQuery(api.live.phase, { token: await tokenOf(props) }).catch(() => null);
   const name = info && info.phase !== 'invalid' ? info.tournamentName : undefined;
   if (!name) return { title: 'Live' };
-  const description = 'Bids, scores and the table as they happen. No sign-in.';
+  const over = info?.status === 'completed' || !!info?.champion;
+  const description = over
+    ? 'Every result and the final table. No sign-in.'
+    : 'Bids, scores and the table as they happen. No sign-in.';
+  const headline = info?.champion ? `${info.champion} won ${name}` : over ? `${name}, results` : `${name}, live`;
   return {
     title: name,
     description,
-    openGraph: { title: `${name}, live`, description, images: '/opengraph-image.png' },
+    openGraph: { title: headline, description, images: '/opengraph-image.png' },
   };
 }
 
 export default async function LivePage(props: Props) {
-  return <LiveScreen token={await tokenOf(props)} />;
+  const { view } = await props.searchParams;
+  return <LiveScreen token={await tokenOf(props)} startOnTable={view === 'table'} />;
 }

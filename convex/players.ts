@@ -1,6 +1,8 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query } from './_generated/server';
 import { requireAccessForPlayer, requireTournamentAccess, requireUser } from './lib/auth';
+import { insertPlayer, refundTeam } from './lib/players';
+import { releaseRegistrationForPlayer } from './lib/registrationStore';
 
 /** Players in a tournament (ordered), with resolved image URLs (caller must have access). */
 export const listByTournament = query({
@@ -10,7 +12,7 @@ export const listByTournament = query({
     const players = await ctx.db
       .query('players')
       .withIndex('by_tournament_and_sortOrder', (q) => q.eq('tournamentId', args.tournamentId))
-      .take(500);
+      .take(1000);
     return await Promise.all(
       players.map(async (p) => ({
         ...p,
@@ -31,24 +33,12 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
-    // Place new players at the end of the queue.
-    const last = await ctx.db
-      .query('players')
-      .withIndex('by_tournament_and_sortOrder', (q) => q.eq('tournamentId', args.tournamentId))
-      .order('desc')
-      .first();
-    const sortOrder = (last?.sortOrder ?? 0) + 1;
-    const isCaptain = args.isCaptain ?? false;
-    return await ctx.db.insert('players', {
-      tournamentId: args.tournamentId,
+    return await insertPlayer(ctx, args.tournamentId, {
       name: args.name,
       role: args.role,
-      // A per-captain minimum bid only applies to captains.
-      captainMinBid: isCaptain ? args.captainMinBid : undefined,
+      captainMinBid: args.captainMinBid,
       imageStorageId: args.imageStorageId,
-      isCaptain,
-      status: 'available',
-      sortOrder,
+      isCaptain: args.isCaptain ?? false,
     });
   },
 });
@@ -103,20 +93,15 @@ export const remove = mutation({
     }
 
     // A sold player's team gets its money and squad place back.
-    if (player.status === 'sold' && player.soldToTeamId) {
-      const team = await ctx.db.get('teams', player.soldToTeamId);
-      if (team) {
-        await ctx.db.patch('teams', team._id, {
-          remainingBudget: team.remainingBudget + (player.soldPrice ?? 0),
-          playersWon: Math.max(0, team.playersWon - 1),
-        });
-      }
-    }
+    await refundTeam(ctx, player);
 
     // Drop this player's bid history so no orphan bids linger.
     for await (const b of ctx.db.query('bids').withIndex('by_player_and_seq', (q) => q.eq('playerId', args.playerId))) {
       await ctx.db.delete('bids', b._id);
     }
+
+    // If they came in through the registration form, free up their spot.
+    await releaseRegistrationForPlayer(ctx, args.playerId);
 
     await ctx.db.delete('players', args.playerId);
     return null;
@@ -145,15 +130,7 @@ export const directAssign = mutation({
 
     // Undo any prior assignment first, refunding the previous team. This also
     // makes re-assigning to the *same* team a no-op net change to its budget.
-    if (player.status === 'sold' && player.soldToTeamId) {
-      const prevTeam = await ctx.db.get('teams', player.soldToTeamId);
-      if (prevTeam) {
-        await ctx.db.patch('teams', prevTeam._id, {
-          remainingBudget: prevTeam.remainingBudget + (player.soldPrice ?? 0),
-          playersWon: Math.max(0, prevTeam.playersWon - 1),
-        });
-      }
-    }
+    await refundTeam(ctx, player);
 
     // Re-fetch the destination team after the refund (it may be the same team).
     const team = await ctx.db.get('teams', args.teamId);
@@ -185,15 +162,7 @@ export const unassign = mutation({
     if (!player) throw new ConvexError('Player not found');
     if (player.status !== 'sold') return null;
 
-    if (player.soldToTeamId) {
-      const team = await ctx.db.get('teams', player.soldToTeamId);
-      if (team) {
-        await ctx.db.patch('teams', team._id, {
-          remainingBudget: team.remainingBudget + (player.soldPrice ?? 0),
-          playersWon: Math.max(0, team.playersWon - 1),
-        });
-      }
-    }
+    await refundTeam(ctx, player);
 
     await ctx.db.patch('players', args.playerId, {
       status: 'available',

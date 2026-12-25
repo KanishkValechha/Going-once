@@ -22,12 +22,9 @@ export const auctionSummary = query({
     const players = await ctx.db
       .query('players')
       .withIndex('by_tournament_and_sortOrder', (q) => q.eq('tournamentId', args.tournamentId))
-      .take(500);
+      .take(1000);
 
-    const byTeam = new Map<
-      Id<'teams'>,
-      { name: string; role: string | null; price: number; isCaptain: boolean }[]
-    >();
+    const byTeam = new Map<Id<'teams'>, { name: string; role: string | null; price: number; isCaptain: boolean }[]>();
     for (const t of teams) byTeam.set(t._id, []);
     const unsold: { name: string; role: string | null }[] = [];
     for (const p of players) {

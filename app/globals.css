@@ -58,6 +58,10 @@
   --warning-tint: #fff0cf;
   --live: #e0261b;
 
+  /* Other apps' own colours, only for the buttons that open them. */
+  --whatsapp: #25d366;
+  --whatsapp-deep: #1fbd5a;
+
   /* How tall the header above a <Band> is. */
   --header: calc(4.5rem + env(safe-area-inset-top));
   --live-tint: #fde7e5;
@@ -101,6 +105,8 @@
   --color-warning-tint: var(--warning-tint);
   --color-live: var(--live);
   --color-live-tint: var(--live-tint);
+  --color-whatsapp: var(--whatsapp);
+  --color-whatsapp-deep: var(--whatsapp-deep);
 
   --font-sans: var(--font-body), system-ui, sans-serif;
   --font-display: var(--font-anybody), system-ui, sans-serif;
@@ -267,6 +273,10 @@
   font-stretch: 100%;
   letter-spacing: -0.015em;
   line-height: 1.12;
+}
+
+@utility bg-instagram {
+  background-image: linear-gradient(45deg, #f58529, #dd2a7b 50%, #8134af 80%, #515bd4);
 }
 
 /* The first blue panel on a page slides up behind a clear header, so its
