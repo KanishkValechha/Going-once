@@ -10,12 +10,14 @@ import { ChampionBanner } from '@/components/matches/ChampionBanner';
 import { SaveImageButton } from '@/components/matches/ExportSheet';
 import { useScorePad } from '@/components/matches/ScorePad';
 import { Place, Standings } from '@/components/matches/StandingsTable';
+import { ShareButton } from '@/components/share/ShareButton';
 import { Band, PageBody, TitleBand } from '@/components/shell/Band';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Spinner } from '@/components/ui/spinner';
 import { findChampion, matchTally, type BracketView } from '@/helpers/matches';
+import { shareTournament } from '@/helpers/share';
 
 export default function TablePage() {
   const { id, progress } = useTournament();
@@ -108,8 +110,21 @@ function Results({ data }: { data: BracketView }) {
 function Downloads({ data }: { data: BracketView | null }) {
   const { id, tournament, progress } = useTournament();
   const champion = data ? findChampion(data) : null;
+  // The message carries the live link, so there is nothing to send while that is closed.
+  const open = tournament.status !== 'draft';
   return (
     <section aria-label="Save and share" className="flex flex-wrap gap-2 border-t border-border pt-6">
+      {data && open && (
+        <ShareButton
+          share={shareTournament({
+            name: tournament.name,
+            token: tournament.viewerToken,
+            data,
+            view: 'table',
+            closed: tournament.status === 'completed',
+          })}
+        />
+      )}
       {data && (
         <SaveImageButton
           title={tournament.name}

@@ -5,7 +5,7 @@ import { useQuery } from 'convex/react';
 import { ArrowRight, Check, ChevronRight } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import { Band, PageBody } from '@/components/shell/Band';
-import { ShareLink } from '@/components/shell/LiveLink';
+import { ShareLiveLink } from '@/components/shell/LiveLink';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { FinishTournament } from '@/components/settings/FinishTournament';
 import { LiveBadge } from '@/components/ui/badge';
@@ -157,7 +157,7 @@ function LiveLinkCard() {
     <section>
       <h2 className="heading mb-4 text-2xl">Live link</h2>
       {open ? (
-        <ShareLink token={tournament.viewerToken} name={tournament.name} />
+        <ShareLiveLink />
       ) : (
         <p className="text-muted-foreground">
           Closed for now. Tap Off air at the top when you’re ready, and anyone with the link can follow without signing

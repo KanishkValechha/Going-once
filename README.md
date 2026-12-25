@@ -114,7 +114,7 @@ air, creating another or putting another on air asks you to finish one first. Th
 - `/admin/[tournamentId]/matches`: draw matches and keep the score
 - `/admin/[tournamentId]/table`: standings and downloads
 - `/admin/[tournamentId]/settings`: sport, rules, format, budgets, scorers and the live link
-- `/live?token=…`: the public live screen
+- `/live?token=…`: the public live screen. `&view=table` opens it on the table
 - `/internal`: people and roles, admins only
 - `/internal/design-system`: every design system component, admins only
 
