@@ -1,21 +1,27 @@
 'use client';
 
-import { useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import { BiddingConsole } from '@/components/auction/BiddingConsole';
 import { ConsoleHeader } from '@/components/auction/ConsoleHeader';
 import { PlayerPicker } from '@/components/auction/PlayerPicker';
 import { ResultConsole } from '@/components/auction/ResultConsole';
-import { FullScreenSpinner } from '@/components/shell/Gate';
-import { useTournament } from '@/components/shell/TournamentContext';
+import { AuctionFrame } from '@/components/shell/Frames';
+import { LoadingNote } from '@/components/shell/LoadingNote';
+import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { cn } from '@/lib/utils';
 
 /** The auctioneer's console. Everything here shows on the live screen straight away. */
 export default function AuctionConsolePage() {
   const { id } = useTournament();
-  const state = useQuery(api.auction.consoleState, { tournamentId: id });
+  const state = useTournamentQuery(api.auction.consoleState);
 
-  if (!state) return <FullScreenSpinner label="Opening the auction" />;
+  if (!state) {
+    return (
+      <AuctionFrame id={id}>
+        <LoadingNote label="Opening the auction" />
+      </AuctionFrame>
+    );
+  }
   const { phase, activePlayer } = state;
   const bidding = phase === 'bidding' && activePlayer;
 

@@ -2,16 +2,18 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useMutation, useQuery } from 'convex/react';
+import { useMutation } from 'convex/react';
 import { Search, Shuffle, Trophy } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import type { Id, PlayerWithImage } from '@/types';
 import { Band, PageBody } from '@/components/shell/Band';
+import { AuctionBlank } from '@/components/shell/Frames';
+import { LoadingNote } from '@/components/shell/LoadingNote';
+import { useTournamentQuery } from '@/components/shell/TournamentContext';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { Kbd } from './Kbd';
 import { ProgressText } from './ConsoleHeader';
 import type { ConsoleState } from './types';
@@ -20,7 +22,7 @@ import { useShortcuts } from './useShortcuts';
 
 /** Nobody is on the block: bring someone up at random, or choose from the pool. */
 export function PlayerPicker({ tournamentId, state }: { tournamentId: Id<'tournaments'>; state: ConsoleState }) {
-  const players = useQuery(api.players.listByTournament, { tournamentId });
+  const players = useTournamentQuery(api.players.listByTournament);
   const selectPlayer = useMutation(api.auction.selectPlayer);
   const revealNext = useMutation(api.auction.revealNextPlayer);
   const { busy, run } = useBusy();
@@ -42,7 +44,13 @@ export function PlayerPicker({ tournamentId, state }: { tournamentId: Id<'tourna
     return true;
   });
 
-  if (players === undefined) return <Spinner label="Loading players" />;
+  if (players === undefined) {
+    return (
+      <AuctionBlank>
+        <LoadingNote label="Loading players" />
+      </AuctionBlank>
+    );
+  }
 
   const base = `/admin/${tournamentId}`;
   const query = search.trim().toLowerCase();
@@ -76,13 +84,15 @@ export function PlayerPicker({ tournamentId, state }: { tournamentId: Id<'tourna
         </div>
         {players.length === 0 ? (
           <Button variant="ball" size="lg" asChild>
-            <Link href={`${base}/squads?view=players`}>Add players</Link>
+            <Link href={`${base}/squads?view=players`} prefetch>
+              Add players
+            </Link>
           </Button>
         ) : (
           <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:*:flex-1">
             {finished && (
               <Button variant="ball" size="xl" asChild>
-                <Link href={`${base}/matches`}>
+                <Link href={`${base}/matches`} prefetch>
                   <Trophy /> Draw matches
                 </Link>
               </Button>

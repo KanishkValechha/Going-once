@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { CentreGap } from '@/components/brand/CourtLines';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
@@ -71,11 +71,13 @@ export function MatchBand({
         <h1
           className={cn(
             'display',
-            on && stage
-              ? 'text-[min(1.625rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]'
-              : 'text-[min(2.125rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]',
+            !stage
+              ? 'text-4xl sm:text-6xl'
+              : on
+                ? 'text-[min(1.625rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]'
+                : 'text-[min(2.125rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]',
           )}
-          style={stage ? nameFit(title) : ({ '--name-fit': '100vw' } as CSSProperties)}
+          style={stage ? nameFit(title) : undefined}
         >
           {title}
         </h1>

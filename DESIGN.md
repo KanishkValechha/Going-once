@@ -59,10 +59,17 @@ People, for every page of a tournament and for the auction console. A full load 
 in.
 
 - Use what the last screen already knows. A tournament opened from the dashboard shows its Home page straight away.
+- A tab you have already seen opens at once. Load a tab's data with `useTournamentQuery()`, which keeps it up to date until
+  you leave the tournament. `TournamentProvider` also fetches what Matches, Table and Squads need before anyone taps them.
+  Don't add anything there that changes with every bid. The list under Sign-ups comes in pages, so it still loads again.
+- Until a tab's own data is in, show `<TabFrame>`, so the band and the title stay where they are. Every tab has one
+  line under its title, even when there is nothing to report yet.
 - Put `<LoadingNote>` where the content will be. It is a line of text that only appears after half a second, because words
   that come and go faster than you can read them look like a flash. Waits that follow each other count as one.
 - No grey shapes or shimmer. They move without anything having changed (rule 7).
 - Give links between these pages `prefetch`, so a tap doesn't wait for the server.
+- Views inside a page, like the ones in Squads, change the address with `window.history.replaceState`, which doesn't wait
+  for the server either.
 
 ## Projector
 

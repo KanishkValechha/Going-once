@@ -61,16 +61,7 @@ export function TournamentFrame({ id, tournament, live }: { id: string; tourname
   return (
     <SportProvider sport={tournament?.sport}>
       <WorkspaceShell id={id} name={tournament?.name} live={live}>
-        {title ? (
-          <>
-            <TitleBand title={title} detail={BLANK} art={art} />
-            <PageBody>
-              <LoadingNote label={label} />
-            </PageBody>
-          </>
-        ) : (
-          <HomeBand label={label} art={art} />
-        )}
+        {title ? <TabFrame title={title} label={label} art={art} /> : <HomeBand label={label} art={art} />}
       </WorkspaceShell>
     </SportProvider>
   );
@@ -78,6 +69,18 @@ export function TournamentFrame({ id, tournament, live }: { id: string; tourname
 
 /** Keeps the height of a line of text. */
 const BLANK = '\u00a0';
+
+/** What goes under the tabs while one of them loads: its title, and room for the line below it. */
+export function TabFrame({ title, label, art }: { title: string; label: string; art?: 'lines' | 'none' }) {
+  return (
+    <>
+      <TitleBand title={title} detail={BLANK} art={art} />
+      <PageBody>
+        <LoadingNote label={label} />
+      </PageBody>
+    </>
+  );
+}
 
 /** As tall as the band on Home, with a one-line title, a line under it and a button. The title there depends on the data. */
 function HomeBand({ label, art }: { label: string; art: 'lines' | 'none' }) {
@@ -108,11 +111,20 @@ export function AuctionFrame({ id, children }: { id: string; children: ReactNode
         </div>
       </header>
       <main>
-        <Band art="none" className="sm:pt-10 sm:pb-14">
-          <div aria-hidden className="h-36" />
-        </Band>
-        <PageBody>{children}</PageBody>
+        <AuctionBlank>{children}</AuctionBlank>
       </main>
     </div>
+  );
+}
+
+/** The console under its header, before we know who is up. */
+export function AuctionBlank({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <Band art="none" className="sm:pt-10 sm:pb-14">
+        <div aria-hidden className="h-36" />
+      </Band>
+      <PageBody>{children}</PageBody>
+    </>
   );
 }

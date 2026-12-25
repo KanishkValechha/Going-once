@@ -1,24 +1,24 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQuery } from 'convex/react';
+import { useMutation } from 'convex/react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/types';
-import { useTournament } from '@/components/shell/TournamentContext';
+import { LoadingNote } from '@/components/shell/LoadingNote';
+import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { attempt } from '@/helpers/errors';
 
 /** Everyone who can run this tournament and keep its scores. */
 export function Members() {
   const { id } = useTournament();
-  const members = useQuery(api.tournaments.listMembers, { tournamentId: id });
+  const members = useTournamentQuery(api.tournaments.listMembers);
   const addMember = useMutation(api.tournaments.addMember);
   const removeMember = useMutation(api.tournaments.removeMember);
   const confirm = useConfirm();
@@ -69,7 +69,7 @@ export function Members() {
         </Field>
       </form>
       {members === undefined ? (
-        <Spinner label="Loading people" />
+        <LoadingNote label="Loading people" />
       ) : (
         <ul className="divide-y divide-border">
           {members.map((m) => (
