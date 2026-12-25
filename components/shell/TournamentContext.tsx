@@ -62,7 +62,8 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
       />
     );
   }
-  // Home is where the dashboard leads, and it shows no teams, so it doesn't wait for them.
+  // Home is where the dashboard leads. It has no teams on it, only in the picture its share menu makes, so it doesn't
+  // wait for them.
   if (!tournament || !progress || (!teams && !onHome)) {
     return <TournamentFrame id={id} tournament={tournament} live={!!progress?.liveMatchCount} />;
   }

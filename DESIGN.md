@@ -53,7 +53,7 @@ the knockout moves above the groups. Names in `.display` never break inside a wo
 
 ## Loading
 
-A page never goes blank or turns white while its data loads. It opens with the real header, the real band and the title if
+Don't let a page go blank or turn white while its data loads. Open it with the real header, the real band and the title if
 we know it, so the page keeps its shape when the data arrives. `components/shell/Frames.tsx` has a frame for the dashboard, for
 People, for every page of a tournament and for the auction console. A full load shows the same frame while it signs you
 in.
