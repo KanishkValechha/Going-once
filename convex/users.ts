@@ -4,6 +4,9 @@ import { internal } from './_generated/api';
 import { Id } from './_generated/dataModel';
 import { getCurrentUser, requireSuperAdmin } from './lib/auth';
 
+/** Someone is waiting at the door for this answer, so a WorkOS that has gone quiet counts as a failure. */
+const WORKOS_PATIENCE_MS = 10_000;
+
 const roleValidator = v.union(v.literal('admin'), v.literal('member'));
 
 /**
@@ -26,6 +29,7 @@ export const syncUser = action({
 
     const res = await fetch(`https://api.workos.com/user_management/users/${identity.subject}`, {
       headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(WORKOS_PATIENCE_MS),
     });
     if (!res.ok) {
       throw new Error(`WorkOS user lookup failed (${res.status})`);

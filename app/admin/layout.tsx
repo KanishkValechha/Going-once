@@ -2,18 +2,15 @@
 
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { useQuery } from 'convex/react';
-import { useAuth } from '@workos-inc/authkit-nextjs/components';
-import { api } from '@/convex/_generated/api';
 import { DashboardFrame, TournamentFrame } from '@/components/shell/Frames';
-import { GateScreen, SignedIn } from '@/components/shell/Gate';
+import { SignedIn } from '@/components/shell/Gate';
+import { InvitedOnly } from '@/components/shell/InvitedOnly';
 import { LoadingNote } from '@/components/shell/LoadingNote';
-import { Button } from '@/components/ui/button';
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <SignedIn loading={<AdminLoading />}>
-      <InvitedOnly>{children}</InvitedOnly>
+      <InvitedOnly loading={<AdminLoading />}>{children}</InvitedOnly>
     </SignedIn>
   );
 }
@@ -27,29 +24,4 @@ function AdminLoading() {
       <LoadingNote label="Loading tournaments" />
     </DashboardFrame>
   );
-}
-
-function InvitedOnly({ children }: { children: ReactNode }) {
-  const me = useQuery(api.users.currentUser);
-  const { signOut, user } = useAuth();
-
-  if (me === undefined) return <AdminLoading />;
-  if (me === null) {
-    return (
-      <GateScreen
-        title="You’re not on the list yet"
-        body={
-          user?.email
-            ? `Ask an organizer to add ${user.email}, then come back here.`
-            : 'Ask an organizer to add your email, then come back here.'
-        }
-        action={
-          <Button variant="on-court" size="lg" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        }
-      />
-    );
-  }
-  return children;
 }

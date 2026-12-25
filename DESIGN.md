@@ -56,7 +56,8 @@ the knockout moves above the groups. Names in `.display` never break inside a wo
 Don't let a page go blank or turn white while its data loads. Open it with the real header, the real band and the title if
 we know it, so the page keeps its shape when the data arrives. `components/shell/Frames.tsx` has a frame for the dashboard, for
 People, for every page of a tournament and for the auction console. A full load shows the same frame while it signs you
-in.
+in and checks that you're invited. Never show "You're not on the list yet" before the server has said so. If the check
+fails, say that instead.
 
 - Use what the last screen already knows. A tournament opened from the dashboard shows its Home page straight away.
 - Put `<LoadingNote>` where the content will be. It is a line of text that only appears after half a second, because words

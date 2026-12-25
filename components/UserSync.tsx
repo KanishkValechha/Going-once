@@ -1,16 +1,34 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useAction, useConvexAuth } from 'convex/react';
 import { api } from '@/convex/_generated/api';
+import type { Id } from '@/convex/_generated/dataModel';
+
+let running: Promise<Id<'users'> | null> | undefined;
+
+/**
+ * Asks the server to link this account to its invite. Null means there is no
+ * invite. Anyone who asks while a check is running gets the answer to that one.
+ */
+export function useSyncUser() {
+  const syncUser = useAction(api.users.syncUser);
+  return useCallback(() => {
+    running ??= syncUser().finally(() => {
+      running = undefined;
+    });
+    return running;
+  }, [syncUser]);
+}
 
 /**
  * Syncs the authenticated WorkOS identity into the Convex `users` table once
  * per session. No-ops for unauthenticated visitors (e.g. the public /live screen).
+ * A failure is silent here: `InvitedOnly` checks again for anyone it keeps out.
  */
 export function UserSync() {
   const { isAuthenticated } = useConvexAuth();
-  const syncUser = useAction(api.users.syncUser);
+  const syncUser = useSyncUser();
   const synced = useRef(false);
 
   useEffect(() => {
