@@ -35,8 +35,8 @@ const snapshot = () =>
   ]);
 
 const refused = (amount: number) =>
-  `Lions lead the bidding for Asha Rao at ${amount}, and this change would leave them unable to pay. ` +
-  'Finish or undo that bid in Auction first.';
+  `Lions lead the bidding for Asha Rao at ${amount}. After this change they couldn’t pay that and still fill their ` +
+  'squad. Undo the bid in Auction, or mark the player sold or unsold, then try again.';
 
 // Squads of 4 at a minimum of 100. Lions have a free captain, so they need 200
 // for their last two places after this one, and can pay up to 800.
@@ -115,6 +115,18 @@ describe('leaves alone', () => {
     await act('markSold');
   });
 
+  // Undo can still go back to a team that can no longer pay. Sold says what to do.
+  test('an earlier bidder, who may then lead after an undo', async () => {
+    await bid(bears, 500);
+    await bid(lions, 700);
+    await team(bears, { remainingBudget: 0 });
+    await act('undoBid');
+    await expect(act('markSold')).rejects.toThrow(
+      'Bears can’t pay 500 and still fill their squad. Undo the bid or mark the player unsold.',
+    );
+    await act('markUnsold');
+  });
+
   test('removing the player who is up for bidding', async () => {
     await bid(lions, 700);
     await organizer().mutation(api.players.remove, { playerId });
@@ -135,7 +147,7 @@ describe('leaves alone', () => {
     await team(lions, { name: 'Lionesses' });
     await team(lions, { remainingBudget: 600 });
     await settings({ defaultBudget: 1100 });
-    await expect(act('markSold')).rejects.toThrow('cannot afford');
+    await expect(act('markSold')).rejects.toThrow('Lionesses can’t pay 700');
     await settings({ defaultBudget: 1300 });
     await act('markSold');
   });

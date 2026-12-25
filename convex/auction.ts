@@ -276,7 +276,10 @@ export const markSold = mutation({
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
     if (!team || !tournament) throw new ConvexError('Auction data missing');
     if (!canTeamAfford(team, tournament, state.currentBid)) {
-      throw new ConvexError('Winning team cannot afford this bid given its remaining roster slots');
+      throw new ConvexError(
+        `${team.name} can’t pay ${state.currentBid.toLocaleString('en-US')} and still fill their squad. ` +
+          'Undo the bid or mark the player unsold.',
+      );
     }
 
     await ctx.db.patch('players', player._id, {

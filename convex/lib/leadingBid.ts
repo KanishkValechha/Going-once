@@ -33,8 +33,9 @@ export async function guardLeadingBid(ctx: MutationCtx, tournamentId: Id<'tourna
     const after = await leadingBid(ctx, tournamentId);
     if (!after || after.payable) return;
     throw new ConvexError(
-      `${before.team.name} lead the bidding for ${before.player.name} at ${before.amount.toLocaleString('en-US')}, ` +
-        'and this change would leave them unable to pay. Finish or undo that bid in Auction first.',
+      `${before.team.name} lead the bidding for ${before.player.name} at ${before.amount.toLocaleString('en-US')}. ` +
+        'After this change they couldn’t pay that and still fill their squad. ' +
+        'Undo the bid in Auction, or mark the player sold or unsold, then try again.',
     );
   };
 }
