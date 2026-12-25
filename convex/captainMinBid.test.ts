@@ -50,6 +50,7 @@ describe('a captain’s own minimum bid', () => {
     await update({ isCaptain: true, captainMinBid: 0 });
     await bringUp();
     expect(await opensAt()).toBe(0);
+    expect(await bid()).toBe(0);
   });
 
   test('is gone after they stop being a captain', async () => {
