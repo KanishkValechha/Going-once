@@ -8,7 +8,7 @@ function Spinner({
 }: {
   className?: string;
   label?: string;
-  /** For work that needs no connection. */
+  /** For work that doesn't wait for live data. */
   offline?: boolean;
 }) {
   return (

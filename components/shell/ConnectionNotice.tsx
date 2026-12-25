@@ -41,7 +41,7 @@ function markEnd(notice: HTMLElement | null) {
   if (!notice) return;
   const { style } = document.documentElement;
   const size = new ResizeObserver(() =>
-    style.setProperty('--below-notice', `${notice.getBoundingClientRect().bottom + 8}px`),
+    style.setProperty('--below-notice', `calc(env(safe-area-inset-top) + 0.875rem + ${notice.offsetHeight}px)`),
   );
   size.observe(notice);
   return () => {

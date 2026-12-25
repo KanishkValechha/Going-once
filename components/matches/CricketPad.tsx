@@ -282,13 +282,17 @@ function CorrectScore({
     wickets: String(innings.wickets),
     overs: formatOvers(innings.balls),
   });
+  const [isSaving, setIsSaving] = useState(false);
   const next = readInnings(text, cricket);
   return (
     <form
       className="flex flex-col gap-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (next) void onSave(next);
+        if (!next || isSaving) return;
+        setIsSaving(true);
+        await onSave(next);
+        setIsSaving(false);
       }}
     >
       <p className="heading text-lg">Correct the score for {name}</p>
@@ -299,11 +303,11 @@ function CorrectScore({
           : `Up to ${cricket.wickets} wickets and ${cricket.overs} overs.`}
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" size="lg" onClick={onBack}>
+        <Button variant="secondary" size="lg" disabled={isSaving} onClick={onBack}>
           Back
         </Button>
-        <Button type="submit" size="lg" disabled={!next}>
-          Save score
+        <Button type="submit" size="lg" disabled={!next || isSaving}>
+          {isSaving ? 'Saving…' : 'Save score'}
         </Button>
       </div>
     </form>

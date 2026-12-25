@@ -111,7 +111,7 @@ landing page goes without, since nothing on it is live. Don't add another one to
 - It sits over the page header, above dialogs, and never over a bid or a score button. Toasts move below it. Anything else
   that sticks to the top uses `var(--below-notice, …)`, which follows the height of the notice.
 - It replaces the words of anything that is loading, so the two never disagree: `cut-off:invisible` hides them. Work that
-  needs no connection keeps its words, with `<Spinner offline>`.
+  doesn't wait for live data keeps its words, with `<Spinner offline>`.
 - It says what the drop means for whoever is looking. Nobody can tell whether a change arrived, so it says "not confirmed
   yet", never "saved" or "not saved".
 - Convex keeps changes made without a connection and sends them in order, once each, when it is back. Scoring relies on
