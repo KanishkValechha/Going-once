@@ -36,7 +36,7 @@ const snapshot = () =>
 
 const refused = (amount: number) =>
   `Lions lead the bidding for Asha Rao at ${amount}. After this change they couldn’t pay that and still fill their ` +
-  'squad. Undo the bid in Auction, or mark the player sold or unsold, then try again.';
+  'squad. First undo the bid in Auction, or mark the player sold or unsold.';
 
 // Squads of 4 at a minimum of 100. Lions have a free captain, so they need 200
 // for their last two places after this one, and can pay up to 800.
@@ -76,6 +76,18 @@ describe.each(['live', 'draft'] as const)('while a team leads the bidding (%s)',
     await bid(lions, 700);
     const before = await snapshot();
     await expect(change()).rejects.toThrow(refused(700));
+    expect(await snapshot()).toEqual(before);
+    await act('markSold');
+  });
+
+  // They have plenty of points, so the message mustn't blame those.
+  test('refuses a change that fills their squad without the player', async () => {
+    await settings({ rosterSize: 2 });
+    await bid(lions, 100);
+    const before = await snapshot();
+    const full = 'Lions lead the bidding for Asha Rao at 100. This change would leave no place for the player in their';
+    await expect(assign(other, lions, 0)).rejects.toThrow(full);
+    await expect(settings({ rosterSize: 1 })).rejects.toThrow(full);
     expect(await snapshot()).toEqual(before);
     await act('markSold');
   });
@@ -125,6 +137,17 @@ describe('leaves alone', () => {
       'Bears can’t pay 500 and still fill their squad. Undo the bid or mark the player unsold.',
     );
     await act('markUnsold');
+  });
+
+  test('filling the squad of an earlier bidder', async () => {
+    await settings({ rosterSize: 2 });
+    await bid(lions, 100);
+    await bid(bears, 200);
+    await assign(other, lions, 0);
+    await act('undoBid');
+    await expect(act('markSold')).rejects.toThrow(
+      'Lions have no place left in their squad. Undo the bid or mark the player unsold.',
+    );
   });
 
   test('removing the player who is up for bidding', async () => {

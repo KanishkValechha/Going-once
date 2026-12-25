@@ -2,7 +2,7 @@ import { ConvexError, v } from 'convex/values';
 import { mutation, query, QueryCtx, MutationCtx } from './_generated/server';
 import { Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
-import { budgetStatus, canTeamAfford, maxAffordableBid, playerMinBid } from './lib/budget';
+import { budgetStatus, canTeamAfford, isSquadFull, maxAffordableBid, playerMinBid } from './lib/budget';
 import { nextBid } from './lib/increment';
 import { refundTeam } from './lib/players';
 import { resolveViewer } from './lib/viewer';
@@ -277,7 +277,9 @@ export const markSold = mutation({
     if (!team || !tournament) throw new ConvexError('Auction data missing');
     if (!canTeamAfford(team, tournament, state.currentBid)) {
       throw new ConvexError(
-        `${team.name} can’t pay ${state.currentBid.toLocaleString('en-US')} and still fill their squad. ` +
+        (isSquadFull(team, tournament)
+          ? `${team.name} have no place left in their squad. `
+          : `${team.name} can’t pay ${state.currentBid.toLocaleString('en-US')} and still fill their squad. `) +
           'Undo the bid or mark the player unsold.',
       );
     }
