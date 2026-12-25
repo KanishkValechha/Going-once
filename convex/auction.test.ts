@@ -275,18 +275,19 @@ describe('paying teams back', () => {
     await assign(b, 700);
     await firstLotBids();
     await act('markSold');
-    // Older versions could leave a squad count too high, or a team on a player who went unsold.
+    // Older versions could leave a squad count too high, or a team on a player nobody bought.
     await t.run(async (ctx) => {
       await ctx.db.patch('teams', c, { playersWon: 1 });
-      const unsold = { name: 'Unsold', isCaptain: false, status: 'unsold', sortOrder: 9 } as const;
-      await ctx.db.insert('players', { tournamentId, ...unsold, soldToTeamId: c, soldPrice: 400 });
+      const leftover = { name: 'Leftover', isCaptain: false, sortOrder: 9, soldToTeamId: c, soldPrice: 400 };
+      await ctx.db.insert('players', { tournamentId, ...leftover, status: 'unsold' });
+      await ctx.db.insert('players', { tournamentId, ...leftover, status: 'available' });
     });
     expect(await money()).toEqual({ A: [9200, 3], B: [7300, 1], C: [10000, 1] });
 
     await act('resetAuction');
     expect(await money()).toEqual({ A: [10000, 0], B: [8000, 0], C: [10000, 0] });
     const players = await t.run((ctx) => ctx.db.query('players').collect());
-    expect(players).toHaveLength(5);
+    expect(players).toHaveLength(6);
     for (const player of players) {
       expect(player.status).toBe('available');
       expect(player).not.toHaveProperty('soldToTeamId');

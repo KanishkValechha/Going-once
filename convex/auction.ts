@@ -411,7 +411,7 @@ export const undoSold = mutation({
     }
     await returnToPool(ctx, player);
 
-    // Their sale may still be on screen, where they would now read as unsold.
+    // If their sale is still on screen, go back to choosing who is next.
     const lot = await lotOf(ctx, player);
     if (lot) await clearLot(ctx, lot);
     return null;
