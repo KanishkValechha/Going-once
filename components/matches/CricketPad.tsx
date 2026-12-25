@@ -299,11 +299,11 @@ function CorrectScore({
       wickets: ['Wickets', (v) => v],
       overs: ['Overs', (v) => v],
     });
-    if (!edits) return;
+    const score = edits && readInnings(edits.form, cricket);
+    if (!score) return;
     // Saving clears the balls so far, so don't when there is nothing to correct.
-    if (Object.keys(edits.changed).length === 0) return onBack();
-    const score = readInnings(edits.form, cricket);
-    if (score) await onSave(score);
+    if (JSON.stringify(score) === JSON.stringify(readInnings(edits.saved, cricket))) return onBack();
+    await onSave(score);
   }
 
   return (

@@ -55,7 +55,7 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
   const saved = {
     name: player.name,
     role: player.role ?? '',
-    captain: { on: player.isCaptain, min: player.captainMinBid != null ? String(player.captainMinBid) : '' },
+    captain: { on: player.isCaptain, min: player.isCaptain ? String(player.captainMinBid ?? '') : '' },
     deal: {
       teamId: ((sold && player.soldToTeamId) || NO_TEAM) as string,
       price: sold ? String(player.soldPrice ?? 0) : '0',
@@ -70,12 +70,13 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
   const priceValid =
     deal.teamId === NO_TEAM || (deal.price.trim() !== '' && Number.isFinite(priceValue) && priceValue >= 0);
 
-  // Going back to the start also forgets the amount typed in the field that is now hidden.
+  // An amount is forgotten once its field is hidden, or it would still count as a change.
   function pickTeam(teamId: string) {
-    set({ deal: teamId === NO_TEAM && !sold ? saved.deal : { ...deal, teamId } });
+    if (teamId === saved.deal.teamId) set({ deal: saved.deal });
+    else set({ deal: { teamId, price: teamId === NO_TEAM ? '0' : deal.price } });
   }
   function setCaptain(on: boolean) {
-    set({ captain: !on && !saved.captain.on ? saved.captain : { ...captain, on } });
+    set({ captain: on === saved.captain.on ? saved.captain : { on, min: '' } });
   }
 
   async function save(e: FormEvent) {

@@ -69,6 +69,11 @@ describe('typing while a save is on its way', () => {
   const sent = { name: 'Royals XI', budget: '12000' };
   const sending = addEdits(opened, {}, sent);
 
+  test('only the fields being sent are kept when they match', () => {
+    const edits = addEdits(opened, {}, { name: 'Royals', budget: '10000' });
+    expect(Object.keys(dropMatching(opened, edits, { name: 'Royals XI' }))).toEqual(['name']);
+  });
+
   test('only what was typed meanwhile is left, and our own save is not a clash', () => {
     const left = dropSent(addEdits(opened, sending, { name: 'Royals XII' }), sent);
     expect(changedFields(sent, left)).toEqual({ name: 'Royals XII' });
@@ -127,7 +132,25 @@ describe('asking before a save', () => {
     const edits = addEdits(opened, {}, { name: 'Royals XI' });
     const { result, questions } = await answer(renamed, edits, [{ ...renamed, budget: '9500' }]);
     expect(questions).toHaveLength(1);
-    expect(result).toEqual({ form: { name: 'Royals XI', budget: '9500' }, changed: { name: 'Royals XI' } });
+    expect(result?.form).toEqual({ name: 'Royals XI', budget: '9500' });
+    expect(result?.changed).toEqual({ name: 'Royals XI' });
+  });
+
+  test('a different value that reads the same is asked about again', async () => {
+    const vague = { ...words, name: ['Team name', () => 'Kings'] } as FieldWords<Team>;
+    const named = (name: string) => ({ saved: { ...opened, name }, edits: both });
+    let live = named('team-1');
+    let questions = 0;
+    await resolveClashes(
+      () => live,
+      async () => {
+        questions++;
+        live = named('team-2');
+        return true;
+      },
+      vague,
+    );
+    expect(questions).toBe(2);
   });
 
   test('nothing is saved if the form is gone or the answer is no', async () => {

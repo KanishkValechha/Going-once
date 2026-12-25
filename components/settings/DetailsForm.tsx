@@ -24,6 +24,46 @@ const isPositive = (s: string) => Number.isFinite(Number(s)) && Number(s) > 0;
 const toNumber = (s: string | undefined) => (s === undefined ? undefined : Number(s));
 const showAmount = (s: string) => formatAmount(Number(s));
 
+/** What is wrong with the values as typed, if anything. */
+function check(form: {
+  name: string;
+  game: { rules: RulesDraft };
+  winPoints: string;
+  purse: string;
+  squad: string;
+  minBid: string;
+  step: string;
+}) {
+  const winPoints = Number(form.winPoints);
+  const rulesError = rulesProblem(readDraft(form.game.rules));
+  const winError =
+    Number.isInteger(winPoints) && winPoints >= 1 && winPoints <= 10
+      ? null
+      : 'Points for a win must be a whole number from 1 to 10';
+  const auctionError =
+    [
+      { id: 'set-purse', ok: isPositive(form.purse), text: 'Purse per team must be above zero' },
+      {
+        id: 'set-squad',
+        ok: isPositive(form.squad) && Number.isInteger(Number(form.squad)),
+        text: 'Squad size must be a whole number above zero',
+      },
+      { id: 'set-min', ok: isPositive(form.minBid), text: 'Minimum bid must be above zero' },
+      { id: 'set-step', ok: isPositive(form.step), text: 'Bid step must be above zero' },
+    ].find((f) => !f.ok) ?? null;
+  const cheapestSquad = Number(form.squad) * Number(form.minBid);
+  const tooSmall = !auctionError && Number(form.purse) < cheapestSquad;
+  /** The first thing stopping a save, and the field that fixes it. The rules have no fixed field. */
+  const blocker: { text: string; id?: string } | null = !form.name.trim()
+    ? { id: 'set-name', text: 'The tournament needs a name' }
+    : rulesError
+      ? { text: rulesError }
+      : winError
+        ? { id: 'set-win', text: winError }
+        : (auctionError ?? (tooSmall ? { id: 'set-purse', text: 'The purse is too small for the squad' } : null));
+  return { rulesError, winError, auctionError, cheapestSquad, tooSmall, blocker };
+}
+
 /** Name, format and the auction numbers, saved together. */
 export function DetailsForm() {
   const { id, tournament } = useTournament();
@@ -41,7 +81,7 @@ export function DetailsForm() {
     winPoints: String(rulesOf(tournament).winPoints),
   };
   const [busy, setBusy] = useState(false);
-  const { form, set, changed, resolve, markSaved } = useEdits(saved, busy);
+  const { form, set, changed, resolve, send } = useEdits(saved);
   const { sport, rules } = form.game;
 
   function pickSport(next: Sport) {
@@ -62,34 +102,8 @@ export function DetailsForm() {
     (key: 'name' | 'purse' | 'squad' | 'step' | 'minBid' | 'winPoints') => (e: { target: { value: string } }) =>
       set({ [key]: e.target.value });
 
-  const winPoints = Number(form.winPoints);
-  const rulesError = rulesProblem(readDraft(rules));
-  const winError =
-    Number.isInteger(winPoints) && winPoints >= 1 && winPoints <= 10
-      ? null
-      : 'Points for a win must be a whole number from 1 to 10';
-  const auctionError =
-    [
-      { id: 'set-purse', ok: isPositive(form.purse), text: 'Purse per team must be above zero' },
-      {
-        id: 'set-squad',
-        ok: isPositive(form.squad) && Number.isInteger(Number(form.squad)),
-        text: 'Squad size must be a whole number above zero',
-      },
-      { id: 'set-min', ok: isPositive(form.minBid), text: 'Minimum bid must be above zero' },
-      { id: 'set-step', ok: isPositive(form.step), text: 'Bid step must be above zero' },
-    ].find((f) => !f.ok) ?? null;
-  const cheapestSquad = Number(form.squad) * Number(form.minBid);
-  const tooSmall = !auctionError && Number(form.purse) < cheapestSquad;
+  const { rulesError, winError, auctionError, cheapestSquad, tooSmall, blocker } = check(form);
   const dirty = Object.keys(changed).length > 0;
-  /** The first thing stopping a save, and the field that fixes it. The rules have no fixed field. */
-  const blocker: { text: string; id?: string } | null = !form.name.trim()
-    ? { id: 'set-name', text: 'The tournament needs a name' }
-    : rulesError
-      ? { text: rulesError }
-      : winError
-        ? { id: 'set-win', text: winError }
-        : (auctionError ?? (tooSmall ? { id: 'set-purse', text: 'The purse is too small for the squad' } : null));
   const rulesRef = useRef<HTMLDivElement>(null);
 
   /** Puts the cursor in the field that needs changing, opening its section first. */
@@ -117,29 +131,30 @@ export function DetailsForm() {
       minBid: ['Minimum bid', showAmount],
       step: ['Bid step', showAmount],
     });
-    if (!edits) return;
-    const send = edits.changed;
+    // Somebody else's change can make these values impossible. The bar then says why.
+    if (!edits || check(edits.form).blocker) return;
+    const sent = edits.changed;
     setBusy(true);
-    const ok = await attempt(
-      () =>
-        update({
-          tournamentId: id,
-          name: send.name?.trim(),
-          sport: send.game?.sport ?? undefined,
-          rules: send.game && readDraft(send.game.rules),
-          winPoints: toNumber(send.winPoints),
-          format: send.format,
-          defaultBudget: toNumber(send.purse),
-          rosterSize: toNumber(send.squad),
-          minBidIncrement: toNumber(send.step),
-          minBid: toNumber(send.minBid),
-        }),
-      'Could not save the settings',
+    const ok = await send(sent, () =>
+      attempt(
+        () =>
+          update({
+            tournamentId: id,
+            name: sent.name?.trim(),
+            sport: sent.game?.sport ?? undefined,
+            rules: sent.game && readDraft(sent.game.rules),
+            winPoints: toNumber(sent.winPoints),
+            format: sent.format,
+            defaultBudget: toNumber(sent.purse),
+            rosterSize: toNumber(sent.squad),
+            minBidIncrement: toNumber(sent.step),
+            minBid: toNumber(sent.minBid),
+          }),
+        'Could not save the settings',
+      ),
     );
     setBusy(false);
-    if (!ok) return;
-    markSaved(send);
-    toast.success('Settings saved');
+    if (ok) toast.success('Settings saved');
   }
 
   return (
