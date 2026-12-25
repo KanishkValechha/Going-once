@@ -102,6 +102,9 @@ function toConfig(draft: FormDraft): FormConfig {
   });
 }
 
+/** Tournaments whose form has a save on its way. It goes on when the editor closes, so a reopened one has to know. */
+const sending = new Set<string>();
+
 /** Lets organizers choose what the registration form asks and how the entry fee is paid. */
 export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
   const { tournament } = useTournament();
@@ -126,13 +129,13 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
 
   function change(patch: Partial<FormDraft>) {
     const next = { ...draft, ...patch };
-    // While a save is on its way, going back to the old value is a change too. Edits from before this editor opened may
-    // have one on its way that we can't see here.
-    const differs = saving || unsaved !== null || !same(next, toDraft(form));
+    // While a save is on its way, going back to the old value is a change too.
+    const differs = sending.has(form.tournamentId) || !same(next, toDraft(form));
     setDraft(next);
-    storeUnsavedEdits(form.tournamentId, differs ? { draft: next, base } : null);
     setIsDirty(differs);
     setError(null);
+    // Last, because it throws when the browser's storage is full. The form can still be saved then.
+    storeUnsavedEdits(form.tournamentId, differs ? { draft: next, base } : null);
   }
   function changeQuestion(id: string, patch: Partial<QuestionDraft>) {
     change({ questions: draft.questions.map((q) => (q.id === id ? { ...q, ...patch } : q)) });
@@ -160,6 +163,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
       if (!ok) return;
     }
     setSaving(true);
+    sending.add(form.tournamentId);
     // Cleared up front so an edit made while saving still counts as unsaved.
     setIsDirty(false);
     setError(null);
@@ -181,6 +185,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
       setError(errorMessage(e, 'Could not save the form. Check your connection and try again.'));
     } finally {
       setSaving(false);
+      sending.delete(form.tournamentId);
     }
   }
 
