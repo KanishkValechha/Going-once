@@ -278,6 +278,14 @@ describe('changing the points for a win after the groups', () => {
     expect(await stored()).toEqual(before);
   });
 
+  test('notices new points that only come with the sport', async () => {
+    // Tournaments made before sports existed have neither, and count 2 for a win.
+    await save({ winPoints: 2 });
+    await t.run((ctx) => ctx.db.patch('tournaments', tournamentId, { sport: undefined, winPoints: undefined }));
+    expect(await save({ sport: 'football' })).toEqual({ through: [winner], out: [drawer] });
+    expect(await inKnockout()).toEqual(await promised());
+  });
+
   test('does nothing to the knockout while a group match is still to play', async () => {
     await organizer().mutation(api.bracket.generate, { tournamentId, format: 'groups_knockout' });
     const before = await stored();

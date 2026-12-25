@@ -71,7 +71,7 @@ type Mode = 'main' | 'enter' | 'confirm';
 
 type PadProps = { match: Match; data: BracketView; onClose: () => void };
 
-/** The pad for one match. Starts over if a correction swaps its teams, so a score never goes to the wrong ones. */
+/** The pad for one match. Starts over if its teams are swapped, so a score never goes to the wrong ones. */
 function ScorePad(props: PadProps) {
   const teams = `${props.match.teamAId}-${props.match.teamBId}`;
   const [opened] = useState(teams);
