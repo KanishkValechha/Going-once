@@ -27,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
 import { uploadFile } from '@/helpers/upload';
+import { useEdits } from '@/helpers/useEdits';
 
 const NO_TEAM = 'none';
 
@@ -49,44 +50,92 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
   const confirm = useConfirm();
 
   const sold = player.status === 'sold';
-  const startTeam = (sold && player.soldToTeamId) || NO_TEAM;
-  const startPrice = sold ? String(player.soldPrice ?? 0) : '0';
   const defaultMin = tournament.minBid ?? 100;
 
-  const [name, setName] = useState(player.name);
-  const [role, setRole] = useState(player.role ?? '');
-  const [isCaptain, setIsCaptain] = useState(player.isCaptain);
-  const [captainMin, setCaptainMin] = useState(player.captainMinBid != null ? String(player.captainMinBid) : '');
-  const [teamId, setTeamId] = useState<string>(startTeam);
-  const [price, setPrice] = useState(startPrice);
+  const saved = {
+    name: player.name,
+    role: player.role ?? '',
+    captain: { on: player.isCaptain, min: player.isCaptain ? String(player.captainMinBid ?? '') : '' },
+    deal: {
+      teamId: ((sold && player.soldToTeamId) || NO_TEAM) as string,
+      price: sold ? String(player.soldPrice ?? 0) : '0',
+    },
+  };
+  const { form, set, resolve, send } = useEdits(saved, {
+    name: ['Name', (v) => v],
+    role: ['Role', (v) => v.trim() || 'none'],
+    captain: ['Captain', (v) => (v.on ? `yes, opening at ${formatAmount(Number(v.min || defaultMin))}` : 'no')],
+    deal: [
+      'Team',
+      (v) =>
+        v.teamId === NO_TEAM
+          ? 'none'
+          : `${teams.find((t) => t._id === v.teamId)?.name ?? 'another team'} for ${formatAmount(Number(v.price))}`,
+    ],
+  });
+  const { captain, deal } = form;
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const priceValue = Number(price);
-  const priceValid = teamId === NO_TEAM || (price.trim() !== '' && Number.isFinite(priceValue) && priceValue >= 0);
+  const priceValue = Number(deal.price);
+  const priceValid =
+    deal.teamId === NO_TEAM || (deal.price.trim() !== '' && Number.isFinite(priceValue) && priceValue >= 0);
+
+  // Amounts whose field is hidden for now. Kept out of the edits, where they would count as a change.
+  const [hidden, setHidden] = useState({ price: '0', min: '' });
+  function pickTeam(teamId: string) {
+    if (teamId === NO_TEAM) setHidden({ ...hidden, price: deal.price });
+    const price = deal.teamId === NO_TEAM ? hidden.price : deal.price;
+    set({ deal: { teamId, price: teamId === NO_TEAM ? '0' : price } });
+  }
+  function setCaptain(on: boolean) {
+    if (!on) setHidden({ ...hidden, min: captain.min });
+    set({ captain: { on, min: on ? hidden.min : '' } });
+  }
+
+  function saveDeal({ teamId, price }: typeof deal) {
+    if (teamId === NO_TEAM) return unassign({ playerId: player._id });
+    return directAssign({ playerId: player._id, teamId: teamId as Id<'teams'>, price: Number(price) });
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !priceValid) return;
+    const sheet = e.currentTarget;
+    if (!form.name.trim() || !priceValid) return;
+    const edits = await resolve(confirm);
+    if (!edits) return;
+    const { changed } = edits;
     setBusy(true);
-    const ok = await attempt(async () => {
-      const imageStorageId = photo ? ((await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>) : undefined;
-      await update({
-        playerId: player._id,
-        name: name.trim(),
-        role: role.trim() !== (player.role ?? '') ? role.trim() : undefined,
-        isCaptain,
-        captainMinBid: isCaptain && captainMin ? Number(captainMin) : undefined,
-        imageStorageId,
-      });
-      if (teamId === NO_TEAM) {
-        if (sold) await unassign({ playerId: player._id });
-      } else if (teamId !== startTeam || price !== startPrice) {
-        await directAssign({ playerId: player._id, teamId: teamId as Id<'teams'>, price: priceValue });
+    let ok = await send(changed, () =>
+      attempt(
+        () =>
+          // Sent together, so a sale can't come in between and be undone.
+          Promise.all([
+            update({
+              playerId: player._id,
+              name: changed.name?.trim(),
+              role: changed.role?.trim(),
+              isCaptain: changed.captain?.on,
+              captainMinBid: changed.captain?.on && changed.captain.min ? Number(changed.captain.min) : undefined,
+            }),
+            changed.deal && saveDeal(changed.deal),
+          ]),
+        'Could not save the player',
+      ),
+    );
+    // Last, because somebody else may save while it uploads.
+    if (ok && photo) {
+      try {
+        const imageStorageId = (await uploadFile(await uploadUrl(), photo.file)) as Id<'_storage'>;
+        await update({ playerId: player._id, imageStorageId });
+      } catch {
+        ok = false;
+        toast.error('The photo didn’t save. Everything else did.');
       }
-    }, 'Could not save the player');
+    }
     setBusy(false);
-    if (ok) onClose();
+    // Closed early, there may be another sheet open by now.
+    if (ok && sheet.isConnected) onClose();
   }
 
   async function removePlayer() {
@@ -119,84 +168,91 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
         </DialogDescription>
       </DialogHeader>
 
-      <PhotoField
-        noun="photo"
-        currentUrl={player.imageUrl}
-        picked={photo}
-        onPick={setPhoto}
-        fallback={<AvatarImage name={player.name} className="size-14 text-xl" />}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" htmlFor="edit-player-name">
-          <Input id="edit-player-name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label="Role" htmlFor="edit-player-role">
-          <RoleInput
-            id="edit-player-role"
-            placeholder="Optional"
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-          />
-        </Field>
-      </div>
-
-      <div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
-          <Checkbox checked={isCaptain} onCheckedChange={(c) => setIsCaptain(c === true)} />
-          Captain
-        </label>
-        {isCaptain && (
-          <Field
-            label="Captain’s minimum bid"
-            htmlFor="edit-captain-min"
-            hint={`Leave empty to use the usual ${formatAmount(defaultMin)}.`}
-            className="mt-2"
-          >
+      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
+        <PhotoField
+          noun="photo"
+          currentUrl={player.imageUrl}
+          picked={photo}
+          onPick={setPhoto}
+          fallback={<AvatarImage name={player.name} className="size-14 text-xl" />}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Name" htmlFor="edit-player-name">
             <Input
-              id="edit-captain-min"
-              type="number"
-              min={0}
-              placeholder={String(defaultMin)}
-              value={captainMin}
-              onChange={(e) => setCaptainMin(e.target.value)}
+              id="edit-player-name"
+              autoComplete="off"
+              value={form.name}
+              onChange={(e) => set({ name: e.target.value })}
             />
           </Field>
-        )}
-      </div>
+          <Field label="Role" htmlFor="edit-player-role">
+            <RoleInput
+              id="edit-player-role"
+              placeholder="Optional"
+              value={form.role}
+              onChange={(e) => set({ role: e.target.value })}
+            />
+          </Field>
+        </div>
 
-      <div className="grid grid-cols-[1fr_7rem] gap-3">
-        <Field label="Team" htmlFor="edit-player-team">
-          <Select value={teamId} onValueChange={setTeamId}>
-            <SelectTrigger id="edit-player-team">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_TEAM}>
-                {player.status === 'unsold' ? 'None (unsold)' : 'None (in the pool)'}
-              </SelectItem>
-              {teams.map((t) => (
-                <SelectItem key={t._id} value={t._id}>
-                  {t.name}
+        <div>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
+            <Checkbox checked={captain.on} onCheckedChange={(c) => setCaptain(c === true)} />
+            Captain
+          </label>
+          {captain.on && (
+            <Field
+              label="Captain’s minimum bid"
+              htmlFor="edit-captain-min"
+              hint={`Leave empty to use the usual ${formatAmount(defaultMin)}.`}
+              className="mt-2"
+            >
+              <Input
+                id="edit-captain-min"
+                type="number"
+                min={0}
+                placeholder={String(defaultMin)}
+                value={captain.min}
+                onChange={(e) => set({ captain: { ...captain, min: e.target.value } })}
+              />
+            </Field>
+          )}
+        </div>
+
+        <div className="grid grid-cols-[1fr_7rem] gap-3">
+          <Field label="Team" htmlFor="edit-player-team">
+            <Select value={deal.teamId} onValueChange={pickTeam}>
+              <SelectTrigger id="edit-player-team">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_TEAM}>
+                  {player.status === 'unsold' ? 'None (unsold)' : 'None (in the pool)'}
                 </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label="Price" htmlFor="edit-player-price">
-          <Input
-            id="edit-player-price"
-            type="number"
-            min={0}
-            disabled={teamId === NO_TEAM}
-            aria-invalid={!priceValid}
-            value={teamId === NO_TEAM ? '' : price}
-            onChange={(e) => setPrice(e.target.value)}
-          />
-        </Field>
-        <p className="col-span-2 -mt-1 text-[0.9375rem] text-muted-foreground">
-          Pick a team to skip the auction for this player. The price comes off the team’s budget; use 0 for free.
-        </p>
-      </div>
+                {teams.map((t) => (
+                  <SelectItem key={t._id} value={t._id}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Price" htmlFor="edit-player-price">
+            <Input
+              id="edit-player-price"
+              type="number"
+              min={0}
+              disabled={deal.teamId === NO_TEAM}
+              aria-invalid={!priceValid}
+              value={deal.teamId === NO_TEAM ? '' : deal.price}
+              onChange={(e) => set({ deal: { ...deal, price: e.target.value } })}
+            />
+          </Field>
+          <p className="col-span-2 -mt-1 text-[0.9375rem] text-muted-foreground">
+            Pick a team to skip the auction for this player. The price comes off the team’s budget; use 0 for free.
+          </p>
+        </div>
+      </fieldset>
 
       <Button
         variant="destructive-quiet"
@@ -210,7 +266,7 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
         <Button variant="secondary" onClick={onClose} disabled={busy}>
           Cancel
         </Button>
-        <Button type="submit" disabled={busy || !name.trim() || !priceValid}>
+        <Button type="submit" disabled={busy || !form.name.trim() || !priceValid}>
           {busy ? 'Saving…' : 'Save player'}
         </Button>
       </DialogFooter>
