@@ -1,3 +1,7 @@
+@AGENTS.md
+
+<!-- The rules live in AGENTS.md. The block below is a copy that `npx convex ai-files install` writes to both files. -->
+
 <!-- convex-ai-start -->
 
 This project uses [Convex](https://convex.dev) as its backend.
