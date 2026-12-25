@@ -486,7 +486,16 @@ async function fillKnockout(ctx: MutationCtx, bracket: Doc<'brackets'>): Promise
   const round0 = all.filter((m) => m.stage === 'knockout' && m.round === 0).sort((a, b) => a.slot - b.slot);
   const size = nextPow2(groupCount * advancePerGroup);
   const before = round0.flatMap((m) => [m.teamAId, m.teamBId]);
-  if (bracket.knockoutSeeded && seedSlots(size).every((seed, i) => ordered[seed - 1] === before[i])) return null;
+  const slots = seedSlots(size);
+  // Two teams from one group can meet first. If they only swapped places in it,
+  // that is still the same match, so it keeps its sides.
+  for (let i = 0; i < size; i += 2) {
+    const [a, b] = [slots[i] - 1, slots[i + 1] - 1];
+    if (before[i] && ordered[a] === before[i + 1] && ordered[b] === before[i]) {
+      [ordered[a], ordered[b]] = [ordered[b], ordered[a]];
+    }
+  }
+  if (bracket.knockoutSeeded && slots.every((seed, i) => ordered[seed - 1] === before[i])) return null;
 
   // Nothing has been played and the byes stay in the same places, so this
   // replaces every team the last filling put in, including those a bye moved on.

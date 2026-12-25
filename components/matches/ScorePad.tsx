@@ -25,7 +25,6 @@ import {
   type Side,
 } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
-import type { Id } from '@/types';
 import { CricketPad } from './CricketPad';
 import { Decider, EnterResult, isLevel } from './EnterResult';
 import { PointsPad } from './PointsPad';
@@ -38,13 +37,14 @@ const SIDES = ['A', 'B'] as const;
  * `const { openMatch, pad } = useScorePad(data)`.
  */
 export function useScorePad(data: BracketView | null | undefined) {
-  const [matchId, setMatchId] = useState<Id<'matches'> | null>(null);
+  const [opened, setOpened] = useState<Match | null>(null);
   const [open, setOpen] = useState(false);
-  const match = data?.matches.find((m) => m._id === matchId);
+  const match = data?.matches.find((m) => m._id === opened?._id);
+  const newTeams = !!match && (match.teamAId !== opened?.teamAId || match.teamBId !== opened?.teamBId);
 
   return {
     openMatch: (m: Match) => {
-      setMatchId(m._id);
+      setOpened(m);
       setOpen(true);
     },
     pad: (
@@ -56,6 +56,7 @@ export function useScorePad(data: BracketView | null | undefined) {
               key={`${match._id}-${match.teamAId}-${match.teamBId}`}
               match={match}
               data={data}
+              newTeams={newTeams}
               onClose={() => setOpen(false)}
             />
           </DialogContent>
@@ -68,7 +69,18 @@ export function useScorePad(data: BracketView | null | undefined) {
 type Mode = 'main' | 'enter' | 'confirm';
 
 /** One match from start to result. The pad in the middle depends on the sport. */
-function ScorePad({ match, data, onClose }: { match: Match; data: BracketView; onClose: () => void }) {
+function ScorePad({
+  match,
+  data,
+  newTeams,
+  onClose,
+}: {
+  match: Match;
+  data: BracketView;
+  /** The teams were swapped while the pad was open. */
+  newTeams: boolean;
+  onClose: () => void;
+}) {
   const [mode, setMode] = useState<Mode>('main');
   const scoring = useScoring();
   const confirm = useConfirm();
@@ -172,6 +184,11 @@ function ScorePad({ match, data, onClose }: { match: Match; data: BracketView; o
     return (
       <>
         {header(cricket ? 'Who bats first?' : 'Ready to play')}
+        {newTeams && (
+          <p role="status" className="text-warning">
+            An earlier result was corrected, so this match has new teams.
+          </p>
+        )}
         <div className="flex flex-col gap-3">
           {SIDES.map((side) => {
             const id = side === 'A' ? match.teamAId : match.teamBId;

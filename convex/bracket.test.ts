@@ -121,17 +121,40 @@ describe('correcting the last group result', () => {
   test('leaves the knockout alone when nobody new goes through', async () => {
     const last = await playGroups(9, 3, 2);
     await record(last, 3, 1);
-    // Anything an organizer might have set on a match has to survive as well.
-    await t.run(async (ctx) => {
-      const [m] = (await ctx.db.query('matches').collect()).filter((x) => x.stage === 'knockout');
-      await ctx.db.patch('matches', m._id, { label: 'Centre court' });
-    });
     const before = await stored();
     expect(await record(last, 4, 1)).toBeNull();
     expect(await stored()).toEqual(before);
-    // Nor does new pairings touch it.
-    await record(last, 1, 4);
-    expect((await stored()).filter((m) => m.label === 'Centre court')).toHaveLength(1);
+  });
+
+  test('keeps anything else set on a match that gets a new team', async () => {
+    const last = await playGroups(6, 2, 2);
+    await record(last, 3, 1);
+    const semi = (await knockout(0)).find((m) => [m.teamAId, m.teamBId].includes(last.teamAId))!;
+    await t.run((ctx) => ctx.db.patch('matches', semi._id, { label: 'Centre court' }));
+    await record(last, 1, 3);
+    const now = (await knockout(0)).find((m) => m._id === semi._id)!;
+    expect([now.teamAId, now.teamBId]).toContain(last.teamBId);
+    expect(now.label).toBe('Centre court');
+  });
+
+  test('a match between two teams of one group stays as it is when they swap places', async () => {
+    // Three groups with two going through: first and second in Group C meet straight away.
+    const last = await playGroups(9, 3, 2);
+    await record(last, 3, 1);
+    const seed = await seeds();
+    const [first, second] = [seed(2, 1), seed(2, 2)];
+    const before = await stored();
+    expect(before.some((m) => m.teamAId === first && m.teamBId === second)).toBe(true);
+
+    const between = (await view()).matches.find(
+      (m) => m.stage === 'group' && [m.teamAId, m.teamBId].every((id) => id === first || id === second),
+    )!;
+    const secondIsA = between.teamAId === second;
+    const change = await record(between, secondIsA ? 9 : 0, secondIsA ? 0 : 9);
+
+    expect((await seeds())(2, 1)).toBe(second);
+    expect(change).toBeNull();
+    expect(await stored()).toEqual(before);
   });
 
   test('says so when the same teams meet different opponents', async () => {
