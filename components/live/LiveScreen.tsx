@@ -226,7 +226,7 @@ function MatchPhase({
           <Scores data={data} tab={tab} onSelect={onSelect} over={!!champion} />
         )}
       </main>
-      {canScore && pad}
+      {pad}
       <nav
         aria-label="Sections"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
