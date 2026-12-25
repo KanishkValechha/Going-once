@@ -4,6 +4,7 @@ import { Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { budgetStatus, canTeamAfford, maxAffordableBid, playerMinBid } from './lib/budget';
 import { nextBid } from './lib/increment';
+import { refundTeam } from './lib/players';
 import { resolveViewer } from './lib/viewer';
 
 async function getState(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tournaments'>) {
@@ -268,6 +269,9 @@ export const markSold = mutation({
       throw new ConvexError('No bids placed — mark unsold instead');
     }
 
+    // This sale replaces any team they already had, so only one team ever pays.
+    // Refund before reading the winner, which may be that same team.
+    await refundTeam(ctx, player);
     const team = await ctx.db.get('teams', state.leadingTeamId);
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
     if (!team || !tournament) throw new ConvexError('Auction data missing');
@@ -305,7 +309,9 @@ export const markUnsold = mutation({
     const state = await requireState(ctx, args.tournamentId);
     const player = await activeLot(ctx, state);
     if (!player) throw new ConvexError('No active lot');
-    await ctx.db.patch('players', player._id, { status: 'unsold' });
+    // As in `markSold`: nobody pays for a player who went unsold.
+    await refundTeam(ctx, player);
+    await ctx.db.patch('players', player._id, { status: 'unsold', soldToTeamId: undefined, soldPrice: undefined });
     await ctx.db.patch('auctionState', state._id, {
       currentBid: undefined,
       leadingTeamId: undefined,
