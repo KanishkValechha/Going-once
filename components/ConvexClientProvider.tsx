@@ -4,6 +4,7 @@ import { ComponentProps, ReactNode, useCallback, useState } from 'react';
 import { ConvexReactClient } from 'convex/react';
 import { ConvexProviderWithAuth } from 'convex/react';
 import { AuthKitProvider, useAuth, useAccessToken } from '@workos-inc/authkit-nextjs/components';
+import { askForToken } from '@/helpers/accessToken';
 import { UserSync } from './UserSync';
 
 export function ConvexClientProvider({
@@ -19,8 +20,10 @@ export function ConvexClientProvider({
   const [convex] = useState(() => {
     return new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL!, { expectAuth });
   });
+  // By default AuthKit reloads the page when you come back to the tab and its check can't get through. A reload drops the
+  // pictures picked on the sign-up form. A session that has ended is noticed below, when Convex needs a new token.
   return (
-    <AuthKitProvider initialAuth={initialAuth}>
+    <AuthKitProvider initialAuth={initialAuth} onSessionExpired={false}>
       <ConvexProviderWithAuth client={convex} useAuth={useAuthFromAuthKit}>
         <UserSync />
         {children}
@@ -42,11 +45,7 @@ function useAuthFromAuthKit() {
       }
 
       try {
-        if (forceRefreshToken) {
-          return (await refresh()) ?? null;
-        }
-
-        return (await getAccessToken()) ?? null;
+        return await askForToken(forceRefreshToken ? refresh : getAccessToken);
       } catch (error) {
         console.error('Failed to get access token:', error);
         return null;
