@@ -4,7 +4,7 @@ import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { budgetStatus, canTeamAfford, isSquadFull, maxAffordableBid, playerMinBid } from './lib/budget';
 import { nextBid } from './lib/increment';
-import { refundTeam } from './lib/players';
+import { clearLot, lotOf, refundTeam, returnToPool } from './lib/players';
 import { resolveViewer } from './lib/viewer';
 
 /**
@@ -81,16 +81,33 @@ async function displayedLot(ctx: QueryCtx | MutationCtx, state: AuctionState) {
 // ---------------------------------------------------------------------------
 
 /**
- * Forget a player's bids from an earlier lot. Called whenever they come up, so
- * undo and reopen only ever see bids from the current lot. This happens at the
- * start of a lot, not the end, because `reopenLot` still needs the bids of one
- * that was just resolved. Bids are entered by hand, so there are only ever a
- * few per player.
+ * Put a player up for bidding, with no bids yet. Their bids from an earlier lot
+ * go now, not when that lot ended, because `reopenLot` needed them until now.
+ * Bids are entered by hand, so there are only ever a few per player.
  */
-async function clearOldBids(ctx: MutationCtx, playerId: Id<'players'>) {
-  for await (const b of ctx.db.query('bids').withIndex('by_player_and_seq', (q) => q.eq('playerId', playerId))) {
-    await ctx.db.delete('bids', b._id);
+async function startLot(ctx: MutationCtx, state: AuctionState, playerId: Id<'players'>) {
+  for await (const bid of ctx.db.query('bids').withIndex('by_player_and_seq', (q) => q.eq('playerId', playerId))) {
+    await ctx.db.delete('bids', bid._id);
   }
+  await ctx.db.patch('auctionState', state._id, {
+    activePlayerId: playerId,
+    currentBid: undefined,
+    leadingTeamId: undefined,
+    bidCount: 0,
+    call: undefined,
+    phase: 'bidding',
+  });
+}
+
+/** End the bidding, and keep the player on screen with their result until the auctioneer moves on. */
+async function showResult(ctx: MutationCtx, state: AuctionState) {
+  await ctx.db.patch('auctionState', state._id, {
+    currentBid: undefined,
+    leadingTeamId: undefined,
+    bidCount: 0,
+    call: undefined,
+    phase: 'result',
+  });
 }
 
 /** Put a player into active bidding. Rejected if a lot is already live. */
@@ -104,15 +121,7 @@ export const selectPlayer = mutation({
     if (!player || player.tournamentId !== args.tournamentId) throw new ConvexError('Player not found');
     if (player.status === 'sold') throw new ConvexError('Player already sold');
 
-    await clearOldBids(ctx, player._id);
-    await ctx.db.patch('auctionState', state._id, {
-      activePlayerId: args.playerId,
-      currentBid: undefined,
-      leadingTeamId: undefined,
-      bidCount: 0,
-      call: undefined,
-      phase: 'bidding',
-    });
+    await startLot(ctx, state, player._id);
     return null;
   },
 });
@@ -150,28 +159,12 @@ export const revealNextPlayer = mutation({
     }
 
     if (pool.length === 0) {
-      // Nothing left to auction — fall back to an idle slate.
-      await ctx.db.patch('auctionState', state._id, {
-        activePlayerId: undefined,
-        currentBid: undefined,
-        leadingTeamId: undefined,
-        bidCount: 0,
-        call: undefined,
-        phase: 'idle',
-      });
+      await clearLot(ctx, state);
       return { revealed: false as const };
     }
 
     const pick = pool[Math.floor(Math.random() * pool.length)];
-    await clearOldBids(ctx, pick._id);
-    await ctx.db.patch('auctionState', state._id, {
-      activePlayerId: pick._id,
-      currentBid: undefined,
-      leadingTeamId: undefined,
-      bidCount: 0,
-      call: undefined,
-      phase: 'bidding',
-    });
+    await startLot(ctx, state, pick._id);
     return { revealed: true as const };
   },
 });
@@ -332,15 +325,7 @@ export const markSold = mutation({
       remainingBudget: team.remainingBudget - state.currentBid,
       playersWon: team.playersWon + 1,
     });
-    // Hold the resolved player on screen (sale info lives on the player doc)
-    // until the auctioneer advances with `nextLot`.
-    await ctx.db.patch('auctionState', state._id, {
-      currentBid: undefined,
-      leadingTeamId: undefined,
-      bidCount: 0,
-      call: undefined,
-      phase: 'result',
-    });
+    await showResult(ctx, state);
     return null;
   },
 });
@@ -356,35 +341,19 @@ export const markUnsold = mutation({
     // As in `markSold`: nobody pays for a player who went unsold.
     await refundTeam(ctx, player);
     await ctx.db.patch('players', player._id, { status: 'unsold', soldToTeamId: undefined, soldPrice: undefined });
-    await ctx.db.patch('auctionState', state._id, {
-      currentBid: undefined,
-      leadingTeamId: undefined,
-      bidCount: 0,
-      call: undefined,
-      phase: 'result',
-    });
+    await showResult(ctx, state);
     return null;
   },
 });
 
-/**
- * Clear a resolved lot and return to the picker (idle). Called by the console's
- * "Next player" flow when the auctioneer wants to choose the next lot manually.
- */
+/** Take the result off the screen without bringing up another player, to choose one by hand or to finish. */
 export const nextLot = mutation({
   args: { tournamentId: v.id('tournaments') },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
     if (state.phase !== 'result') return null;
-    await ctx.db.patch('auctionState', state._id, {
-      activePlayerId: undefined,
-      currentBid: undefined,
-      leadingTeamId: undefined,
-      bidCount: 0,
-      call: undefined,
-      phase: 'idle',
-    });
+    await clearLot(ctx, state);
     return null;
   },
 });
@@ -407,21 +376,7 @@ export const reopenLot = mutation({
     const player = await ctx.db.get('players', state.activePlayerId);
     if (!player) throw new ConvexError('Player not found');
 
-    // Reverse a completed sale: refund the buyer and free the roster slot.
-    if (player.status === 'sold' && player.soldToTeamId && player.soldPrice !== undefined) {
-      const team = await ctx.db.get('teams', player.soldToTeamId);
-      if (team) {
-        await ctx.db.patch('teams', team._id, {
-          remainingBudget: team.remainingBudget + player.soldPrice,
-          playersWon: Math.max(0, team.playersWon - 1),
-        });
-      }
-    }
-    await ctx.db.patch('players', player._id, {
-      status: 'available',
-      soldToTeamId: undefined,
-      soldPrice: undefined,
-    });
+    await returnToPool(ctx, player);
 
     // Rebuild the bidding state from the bid history. The counter resumes from
     // the newest bid of all, even one that no longer counts, so it never repeats.
@@ -434,7 +389,6 @@ export const reopenLot = mutation({
     const [standing] = await latestBids(ctx, player._id, bidCount, 1);
 
     await ctx.db.patch('auctionState', state._id, {
-      activePlayerId: player._id,
       currentBid: standing?.amount,
       leadingTeamId: standing?.teamId,
       bidCount,
@@ -455,33 +409,11 @@ export const undoSold = mutation({
     if (player.status !== 'sold' || !player.soldToTeamId || player.soldPrice === undefined) {
       throw new ConvexError('Player is not sold');
     }
-    const team = await ctx.db.get('teams', player.soldToTeamId);
-    if (team) {
-      await ctx.db.patch('teams', team._id, {
-        remainingBudget: team.remainingBudget + player.soldPrice,
-        playersWon: Math.max(0, team.playersWon - 1),
-      });
-    }
-    await ctx.db.patch('players', player._id, {
-      status: 'available',
-      soldToTeamId: undefined,
-      soldPrice: undefined,
-    });
+    await returnToPool(ctx, player);
 
-    // If this player is the one currently held on screen (just sold, awaiting
-    // "Next"), drop back to the picker so the console doesn't show a stale
-    // result for a player that's now back in the pool.
-    const state = await getState(ctx, args.tournamentId);
-    if (state && state.activePlayerId === args.playerId) {
-      await ctx.db.patch('auctionState', state._id, {
-        activePlayerId: undefined,
-        currentBid: undefined,
-        leadingTeamId: undefined,
-        bidCount: 0,
-        call: undefined,
-        phase: 'idle',
-      });
-    }
+    // Their sale may still be on screen, where they would now read as unsold.
+    const lot = await lotOf(ctx, player);
+    if (lot) await clearLot(ctx, lot);
     return null;
   },
 });
@@ -497,59 +429,33 @@ export const resetAuction = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
 
-    // Return every player to the pool, tallying what each team had spent so we
-    // can refund it — this restores custom per-team budgets, not just defaults.
     const players = await ctx.db
       .query('players')
       .withIndex('by_tournament_and_sortOrder', (q) => q.eq('tournamentId', args.tournamentId))
       .take(2000);
-    const refundByTeam = new Map<Id<'teams'>, number>();
-    for (const p of players) {
-      if (p.status === 'sold' && p.soldToTeamId && p.soldPrice !== undefined) {
-        refundByTeam.set(p.soldToTeamId, (refundByTeam.get(p.soldToTeamId) ?? 0) + p.soldPrice);
-      }
-      if (p.status !== 'available' || p.soldToTeamId || p.soldPrice !== undefined) {
-        await ctx.db.patch('players', p._id, {
-          status: 'available',
-          soldToTeamId: undefined,
-          soldPrice: undefined,
-        });
-      }
+    for (const player of players) {
+      // A player from an older tournament can be back in the pool with a team still on them.
+      if (player.status !== 'available' || player.soldToTeamId) await returnToPool(ctx, player);
     }
 
-    // Refund each team's spend and clear its roster count.
+    // Older tournaments can also have a squad count that is too high, so paying back doesn't always bring it to 0.
     const teams = await ctx.db
       .query('teams')
       .withIndex('by_tournament', (q) => q.eq('tournamentId', args.tournamentId))
       .take(200);
-    for (const t of teams) {
-      const refund = refundByTeam.get(t._id) ?? 0;
-      if (refund !== 0 || t.playersWon !== 0) {
-        await ctx.db.patch('teams', t._id, {
-          remainingBudget: t.remainingBudget + refund,
-          playersWon: 0,
-        });
-      }
+    for (const team of teams) {
+      if (team.playersWon !== 0) await ctx.db.patch('teams', team._id, { playersWon: 0 });
     }
 
-    // Wipe bid history for a clean slate.
     for await (const b of ctx.db
       .query('bids')
       .withIndex('by_tournament', (q) => q.eq('tournamentId', args.tournamentId))) {
       await ctx.db.delete('bids', b._id);
     }
 
-    // Idle the live auction state.
     const state = await getState(ctx, args.tournamentId);
     if (state) {
-      await ctx.db.patch('auctionState', state._id, {
-        activePlayerId: undefined,
-        currentBid: undefined,
-        leadingTeamId: undefined,
-        bidCount: 0,
-        call: undefined,
-        phase: 'idle',
-      });
+      await clearLot(ctx, state);
     } else {
       await ctx.db.insert('auctionState', {
         tournamentId: args.tournamentId,

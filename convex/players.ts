@@ -3,7 +3,7 @@ import { mutation, query } from './_generated/server';
 import { requireAccessForPlayer, requireTournamentAccess, requireUser } from './lib/auth';
 import { isSquadFull } from './lib/budget';
 import { guardLeadingBid } from './lib/leadingBid';
-import { clearLot, insertPlayer, lotOf, refundTeam } from './lib/players';
+import { clearLot, insertPlayer, lotOf, refundTeam, returnToPool } from './lib/players';
 import { releaseRegistrationForPlayer } from './lib/registrationStore';
 
 /** Players in a tournament (ordered), with resolved image URLs (caller must have access). */
@@ -174,13 +174,7 @@ export const unassign = mutation({
     if (player.status !== 'sold') return null;
     const checkLeadingBid = await guardLeadingBid(ctx, player.tournamentId);
 
-    await refundTeam(ctx, player);
-
-    await ctx.db.patch('players', args.playerId, {
-      status: 'available',
-      soldToTeamId: undefined,
-      soldPrice: undefined,
-    });
+    await returnToPool(ctx, player);
 
     // Their sale may still be on screen, where they would now read as unsold.
     const lot = await lotOf(ctx, player);
