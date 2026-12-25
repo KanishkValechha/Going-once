@@ -1,4 +1,4 @@
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import { mutation, query } from './_generated/server';
 import { requireAccessForPlayer, requireTournamentAccess, requireUser } from './lib/auth';
 
@@ -97,14 +97,24 @@ export const remove = mutation({
         currentBid: undefined,
         leadingTeamId: undefined,
         bidCount: 0,
+        call: undefined,
         phase: 'idle',
       });
     }
 
+    // A sold player's team gets its money and squad place back.
+    if (player.status === 'sold' && player.soldToTeamId) {
+      const team = await ctx.db.get('teams', player.soldToTeamId);
+      if (team) {
+        await ctx.db.patch('teams', team._id, {
+          remainingBudget: team.remainingBudget + (player.soldPrice ?? 0),
+          playersWon: Math.max(0, team.playersWon - 1),
+        });
+      }
+    }
+
     // Drop this player's bid history so no orphan bids linger.
-    for await (const b of ctx.db
-      .query('bids')
-      .withIndex('by_player_and_seq', (q) => q.eq('playerId', args.playerId))) {
+    for await (const b of ctx.db.query('bids').withIndex('by_player_and_seq', (q) => q.eq('playerId', args.playerId))) {
       await ctx.db.delete('bids', b._id);
     }
 
@@ -131,7 +141,7 @@ export const directAssign = mutation({
   handler: async (ctx, args) => {
     await requireAccessForPlayer(ctx, args.playerId);
     const player = await ctx.db.get('players', args.playerId);
-    if (!player) throw new Error('Player not found');
+    if (!player) throw new ConvexError('Player not found');
 
     // Undo any prior assignment first, refunding the previous team. This also
     // makes re-assigning to the *same* team a no-op net change to its budget.
@@ -147,8 +157,8 @@ export const directAssign = mutation({
 
     // Re-fetch the destination team after the refund (it may be the same team).
     const team = await ctx.db.get('teams', args.teamId);
-    if (!team) throw new Error('Team not found');
-    if (args.price > team.remainingBudget) throw new Error('Team cannot afford this assignment');
+    if (!team) throw new ConvexError('Team not found');
+    if (args.price > team.remainingBudget) throw new ConvexError('Team cannot afford this assignment');
 
     await ctx.db.patch('players', args.playerId, {
       status: 'sold',
@@ -172,7 +182,7 @@ export const unassign = mutation({
   handler: async (ctx, args) => {
     await requireAccessForPlayer(ctx, args.playerId);
     const player = await ctx.db.get('players', args.playerId);
-    if (!player) throw new Error('Player not found');
+    if (!player) throw new ConvexError('Player not found');
     if (player.status !== 'sold') return null;
 
     if (player.soldToTeamId) {
