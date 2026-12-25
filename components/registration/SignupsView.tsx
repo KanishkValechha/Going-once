@@ -19,6 +19,7 @@ import {
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Doc } from '@/convex/_generated/dataModel';
+import { isFull, LIMITS } from '@/convex/lib/registration';
 import { FormEditor, hasUnsavedEdits } from '@/components/registration/FormEditor';
 import { ShareLink } from '@/components/shell/LiveLink';
 import { useTournament } from '@/components/shell/TournamentContext';
@@ -119,9 +120,11 @@ function FormStatus({ form, editing, onEdit }: { form: Form; editing: boolean; o
       ? 'Check the form, then open it to start taking players.'
       : form.closesAt !== undefined && form.closesAt < now
         ? 'The closing time has passed. Change it in the form to take more players.'
-        : form.maxPlayers !== undefined && signedUp >= form.maxPlayers
-          ? 'All spots are taken. Raise the player limit in the form to take more.'
-          : null;
+        : form.pendingCount >= LIMITS.pending
+          ? 'Too many sign-ups are waiting. Review some to take more players.'
+          : isFull(form)
+            ? 'All spots are taken. Raise the player limit in the form to take more.'
+            : null;
 
   async function toggle() {
     // Opening uses the saved settings, so a fee that isn't saved yet would let players in for free.

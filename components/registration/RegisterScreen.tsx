@@ -5,7 +5,7 @@ import { useAction, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { api } from '@/convex/_generated/api';
 import { Logo } from '@/components/brand/Logo';
-import { RegistrationForm } from '@/components/registration/RegistrationForm';
+import { isUnconfirmed, RegistrationForm } from '@/components/registration/RegistrationForm';
 import { Band, PageBody } from '@/components/shell/Band';
 import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
 import { SportProvider } from '@/components/sport/SportProvider';
@@ -27,7 +27,8 @@ export function RegisterScreen({ token, initialForm }: { token: string; initialF
   const submit = useAction(api.registrations.submit);
   const now = useNow();
   const [registeredName, setRegisteredName] = useState<string | null>(null);
-  const [hasStarted, setHasStarted] = useState(false);
+  const draftKey = `registration-draft:${token}`;
+  const [hasStarted, setHasStarted] = useState(() => isUnconfirmed(draftKey));
 
   if (form === undefined) {
     if (!initialForm?.isOpen || initialForm.isFull) return <FullScreenSpinner label="Opening the form" />;
@@ -63,7 +64,7 @@ export function RegisterScreen({ token, initialForm }: { token: string; initialF
   const closedReason =
     !form.isOpen || isExpired ? 'Registration is closed.' : form.isFull ? 'All spots are taken.' : null;
 
-  // Don't pull the form away from someone who may have just paid.
+  // Don't pull the form away from someone who may have just paid, or whose sign-up may have gone through.
   if (closedReason && !hasStarted) {
     return (
       <GateScreen
@@ -85,7 +86,7 @@ export function RegisterScreen({ token, initialForm }: { token: string; initialF
     >
       <RegistrationForm
         form={form}
-        draftKey={`registration-draft:${token}`}
+        draftKey={draftKey}
         closedReason={closedReason}
         onStart={() => setHasStarted(true)}
         onSubmit={async (entry) => {

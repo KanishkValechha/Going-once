@@ -2,7 +2,7 @@ import { v } from 'convex/values';
 import { mutation, query, MutationCtx } from './_generated/server';
 import { Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
-import { cleanConfig, DEFAULT_CONFIG, fail, formConfigValidator } from './lib/registration';
+import { cleanConfig, DEFAULT_CONFIG, fail, formConfigValidator, isFull } from './lib/registration';
 import { getFormByTournament } from './lib/registrationStore';
 
 function newFormToken(): string {
@@ -90,7 +90,7 @@ export const publicForm = query({
       tournamentName: tournament.name,
       sport: tournament.sport,
       isOpen: form.isOpen && tournament.status !== 'completed',
-      isFull: form.maxPlayers !== undefined && form.pendingCount + form.approvedCount >= form.maxPlayers,
+      isFull: isFull(form),
       closesAt: form.closesAt,
       description: form.description,
       feeAmount: form.feeAmount,

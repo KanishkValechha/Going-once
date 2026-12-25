@@ -45,6 +45,8 @@ type Draft = {
   // Images are too big to save, so remember they were there and ask for them again.
   hadPhoto: boolean;
   hadScreenshot: boolean;
+  // Sent, but no answer came back, so it may have gone through.
+  unconfirmed: boolean;
 };
 const newDraft = (): Draft => ({
   submissionId: crypto.randomUUID(),
@@ -55,6 +57,7 @@ const newDraft = (): Draft => ({
   answers: {},
   hadPhoto: false,
   hadScreenshot: false,
+  unconfirmed: false,
 });
 
 /**
@@ -69,6 +72,9 @@ function loadDraft(key: string | undefined): Draft {
     return newDraft();
   }
 }
+
+/** Whether a sent form never got its answer. It must stay open for another try, even after a reload or once full. */
+export const isUnconfirmed = (draftKey: string) => loadDraft(draftKey).unconfirmed;
 
 /** Answers belong to a question and its type, so one that turns into a tick box doesn't start out ticked. */
 const answerKey = (field: CustomField) => `${field.id}:${field.type}`;
@@ -106,8 +112,6 @@ export function RegistrationForm({
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [screenshot, setScreenshot] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // The last try may have gone through without us hearing back.
-  const [unconfirmed, setUnconfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [imagesLoading, setImagesLoading] = useState(0);
 
@@ -143,9 +147,16 @@ export function RegistrationForm({
       utr: draft.utr || undefined,
       answers: form.customFields.map((field) => ({ fieldId: field.id, values: answerTo(field) })),
     };
-    setBusy(true);
     try {
       cleanSubmission(form, { ...fields, hasPhoto: !!photo, hasScreenshot: !!screenshot });
+    } catch (e) {
+      setError(e instanceof ConvexError ? String(e.data) : 'Check your answers and try again.');
+      return;
+    }
+    setBusy(true);
+    // Set before sending, since the page may reload before the answer arrives.
+    change({ unconfirmed: true });
+    try {
       await onSubmit({
         ...fields,
         photo: asked.photo ? await photo?.arrayBuffer() : undefined,
@@ -153,13 +164,10 @@ export function RegistrationForm({
       });
       storeDraft(draftKey, null);
     } catch (e) {
-      const refused = e instanceof ConvexError;
-      setUnconfirmed(!refused);
-      setError(
-        refused
-          ? String(e.data)
-          : 'We couldn’t confirm your registration. Check your connection and send it again. You won’t be registered twice.',
-      );
+      if (e instanceof ConvexError) {
+        change({ unconfirmed: false });
+        setError(String(e.data));
+      }
     } finally {
       setBusy(false);
     }
@@ -168,18 +176,23 @@ export function RegistrationForm({
   const { feeAmount, upiId } = form;
   const asked = imagesAsked(form);
   // Their own lost try may have taken the last spot, so let them send it again and find out.
-  const canSend = !closedReason || unconfirmed;
+  const canSend = !closedReason || draft.unconfirmed;
+  const notice = draft.unconfirmed
+    ? !busy &&
+      'We couldn’t confirm your registration. Check your connection and send it again. You won’t be registered twice.'
+    : closedReason &&
+      `${closedReason}${feeAmount !== undefined ? ' If you have already paid, contact the organizer.' : ''}`;
   const { mode: roleMode, options: roleOptions } = form.roleField;
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col">
-      {closedReason && !unconfirmed && (
-        // Stays in view, so nobody scrolls past it and pays.
+      {notice && (
+        // Stays in view, so nobody scrolls past it and pays, or misses that they need to send again.
         <p
           role="alert"
           className="sticky top-3 z-10 mb-6 rounded-lg bg-warning-tint p-3 font-semibold text-warning shadow-float"
         >
-          {closedReason} {feeAmount !== undefined && 'If you have already paid, contact the organizer.'}
+          {notice}
         </p>
       )}
       {form.description && <p className="max-w-2xl wrap-break-word whitespace-pre-line">{form.description}</p>}

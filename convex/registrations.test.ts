@@ -321,6 +321,20 @@ describe('public access', () => {
     await expect(submit(entry())).rejects.toThrow('no longer valid');
   });
 
+  test('the page says it is full when too many sign-ups wait for review', async () => {
+    const setPending = (pendingCount: number) =>
+      t.run(async (ctx) => {
+        const row = await ctx.db.query('registrationForms').first();
+        await ctx.db.patch('registrationForms', row!._id, { pendingCount });
+      });
+    await setPending(1000);
+    expect(await t.query(api.registrationForms.publicForm, { token })).toMatchObject({ isFull: true });
+    await expect(submit(entry())).rejects.toThrow('All spots are taken');
+    await setPending(999);
+    expect(await t.query(api.registrationForms.publicForm, { token })).toMatchObject({ isFull: false });
+    await submit(entry());
+  });
+
   test('blocks repeats of one person but allows siblings on one phone', async () => {
     await submit(entry());
     await expect(submit(entry({ name: ' asha  RAO ', phone: '+91 9876543210' }))).rejects.toThrow('already registered');

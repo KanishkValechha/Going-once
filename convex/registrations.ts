@@ -5,12 +5,11 @@ import { internal } from './_generated/api';
 import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { insertPlayer } from './lib/players';
-import { answerInputValidator, cleanSubmission, fail, imagesAsked, LIMITS } from './lib/registration';
+import { answerInputValidator, cleanSubmission, fail, imagesAsked, isFull, LIMITS } from './lib/registration';
 import { moveCount } from './lib/registrationStore';
 
-// The form is public, so cap how fast and how far a script could fill it.
+// The form is public, so cap how fast a script could fill it.
 const MAX_PER_MINUTE = 30;
-const MAX_PENDING = 1000;
 
 const submissionFields = {
   token: v.string(),
@@ -85,10 +84,7 @@ async function checkSubmission(ctx: QueryCtx | MutationCtx, args: typeof checked
     const tournament = await ctx.db.get('tournaments', form.tournamentId);
     if (!form.isOpen || !tournament || tournament.status === 'completed') fail(`Registration is closed.${paidHint}`);
     if (form.closesAt !== undefined && Date.now() > form.closesAt) fail(`Registration has closed.${paidHint}`);
-    if (form.maxPlayers !== undefined && form.pendingCount + form.approvedCount >= form.maxPlayers) {
-      fail(`All spots are taken.${paidHint}`);
-    }
-    if (form.pendingCount >= MAX_PENDING) fail(`This form can't take more registrations right now.${paidHint}`);
+    if (isFull(form)) fail(`All spots are taken.${paidHint}`);
   }
 
   const clean = cleanSubmission(form, args);

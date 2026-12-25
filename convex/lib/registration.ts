@@ -77,6 +77,8 @@ export const LIMITS = {
   // What UPI allows in a single everyday payment.
   fee: 100_000,
   maxPlayers: 1000,
+  // Sign-ups waiting for review. The form is public, so cap how far a script could fill it.
+  pending: 1000,
   // Convex caps a bytes value at 1MB. The browser shrinks images to fit.
   imageBytes: 900_000,
 } as const;
@@ -233,6 +235,12 @@ function cleanAnswer(field: CustomField, input: string[]): string | null {
     case 'checkbox':
       return 'Yes';
   }
+}
+
+/** Whether the form has no room for another sign-up. The page and the server both go by this, so nobody pays for a spot they can't get. */
+export function isFull(form: { maxPlayers?: number; pendingCount: number; approvedCount: number }): boolean {
+  if (form.pendingCount >= LIMITS.pending) return true;
+  return form.maxPlayers !== undefined && form.pendingCount + form.approvedCount >= form.maxPlayers;
 }
 
 /** Which images the form asks for. A payment screenshot only makes sense when there is a fee. */
