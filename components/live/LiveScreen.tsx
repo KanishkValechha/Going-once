@@ -2,11 +2,12 @@
 
 import { useState, type ReactNode } from 'react';
 import { useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { ListOrdered, Network, Shirt, Swords } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import { Logo } from '@/components/brand/Logo';
 import { LiveAuction } from '@/components/live/LiveAuction';
-import { LiveSquads } from '@/components/live/LiveSquads';
+import { LiveSquads, type Board } from '@/components/live/LiveSquads';
 import { BracketTree } from '@/components/matches/BracketTree';
 import { ChampionBanner } from '@/components/matches/ChampionBanner';
 import { MatchBand } from '@/components/matches/LiveScore';
@@ -14,22 +15,40 @@ import { MatchList, UpNextStrip } from '@/components/matches/MatchList';
 import { useScorePad } from '@/components/matches/ScorePad';
 import { isWideTable, Standings } from '@/components/matches/StandingsTable';
 import { ShareButton } from '@/components/share/ShareButton';
-import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
+import { GateScreen } from '@/components/shell/Gate';
 import { SportProvider } from '@/components/sport/SportProvider';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
 import { LiveBadge } from '@/components/ui/badge';
 import { Segmented } from '@/components/ui/segmented';
-import { Spinner } from '@/components/ui/spinner';
 import { findChampion, matchTally, playedLine, type BracketView } from '@/helpers/matches';
 import { shareTournament, type Shareable } from '@/helpers/share';
 import { cn } from '@/lib/utils';
 
-/** What everyone with the link sees: the auction, then the matches, then who won. */
-export function LiveScreen({ token, startOnTable }: { token: string; startOnTable: boolean }) {
-  const info = useQuery(api.live.phase, { token });
-  const board = useQuery(api.auction.liveBoard, { token });
+/** What the server already looked up. Anything missing is loaded here instead. */
+type First = {
+  info?: FunctionReturnType<typeof api.live.phase>;
+  board?: FunctionReturnType<typeof api.auction.liveBoard>;
+  ticker?: FunctionReturnType<typeof api.auction.liveTicker>;
+  bracket?: FunctionReturnType<typeof api.live.bracket>;
+  scorer?: FunctionReturnType<typeof api.live.scorerAccess>;
+};
 
-  if (info === undefined || board === undefined) return <FullScreenSpinner label="Connecting" />;
+/**
+ * What everyone with the link sees: the auction, then the matches, then who won.
+ *
+ * It follows every stage the whole time, not only the one on screen. Convex sends the changes from one moment
+ * together, so the next stage arrives complete and the projector never waits in between.
+ */
+export function LiveScreen({ token, startOnTable, first }: { token: string; startOnTable: boolean; first: First }) {
+  const info = useQuery(api.live.phase, { token }) ?? first.info;
+  const board = useQuery(api.auction.liveBoard, { token }) ?? first.board;
+  const ticker = useQuery(api.auction.liveTicker, { token }) ?? first.ticker;
+  const bracket = useQuery(api.live.bracket, { token }) ?? first.bracket;
+  const scorer = useQuery(api.live.scorerAccess, { token });
+  // Null is an answer here: this person may not score.
+  const canScore = !!(scorer === undefined ? first.scorer : scorer);
+
+  if (!info || !board || !ticker || !bracket) return <LiveFrame />;
   if (info.phase === 'invalid' || !board.valid) {
     return (
       <GateScreen
@@ -39,13 +58,15 @@ export function LiveScreen({ token, startOnTable }: { token: string; startOnTabl
     );
   }
 
+  // The server asks for each part separately, so a draw in that very moment can leave the matches out.
+  const matches = info.phase !== 'auction' && bracket.valid && bracket.bracket ? bracket : null;
   const name = info.tournamentName ?? 'Tournament';
   const closed = info.status === 'completed';
   return (
     <SportProvider sport={info.sport}>
       <TeamsProvider teams={board.teams}>
         <div className="flex min-h-dvh flex-col [--header:calc(4.5rem+env(safe-area-inset-top))] lg:[--header:6rem]">
-          {info.phase === 'auction' ? (
+          {!matches ? (
             <>
               {/* Clear on a wide screen, where the stage and its lines carry on behind it. */}
               <LiveHeader name={name} share={shareTournament({ name, token, closed })} className="lg:bg-transparent">
@@ -54,12 +75,15 @@ export function LiveScreen({ token, startOnTable }: { token: string; startOnTabl
                   <LiveBadge onCourt /> {name}
                 </h1>
               </LiveHeader>
-              <LiveAuction token={token} />
+              <LiveAuction ticker={ticker} board={board} />
             </>
           ) : (
             <MatchPhase
               token={token}
               name={name}
+              data={matches}
+              board={board}
+              canScore={canScore}
               final={info.phase === 'completed'}
               closed={closed}
               startOnTable={startOnTable}
@@ -68,6 +92,18 @@ export function LiveScreen({ token, startOnTable }: { token: string; startOnTabl
         </div>
       </TeamsProvider>
     </SportProvider>
+  );
+}
+
+/** The top of the page and nothing else, for when the page is here before its data. */
+export function LiveFrame() {
+  return (
+    <div className="court min-h-dvh">
+      <LiveHeader />
+      <p role="status" className="animate-late px-4 text-lg sm:px-6 lg:px-10 lg:text-2xl">
+        Connecting…
+      </p>
+    </div>
   );
 }
 
@@ -80,8 +116,8 @@ function LiveHeader({
   actions,
   children,
 }: {
-  name: string;
-  share: Shareable;
+  /** Left out, with `share`, until the tournament is known. */ name?: string;
+  share?: Shareable;
   nameClassName?: string;
   className?: string;
   actions?: ReactNode;
@@ -91,12 +127,14 @@ function LiveHeader({
     <header className={cn('page-header relative z-10 pt-[env(safe-area-inset-top)]', className)}>
       <div className="flex h-18 items-center gap-6 px-4 sm:px-6 lg:h-24 lg:px-10">
         <Logo className="h-10 sm:h-12" />
-        <h1 className={cn('hidden min-w-0 truncate text-2xl font-semibold lg:block tv:text-3xl', nameClassName)}>
-          {name}
-        </h1>
+        {name && (
+          <h1 className={cn('hidden min-w-0 truncate text-2xl font-semibold lg:block tv:text-3xl', nameClassName)}>
+            {name}
+          </h1>
+        )}
         <div className="ml-auto flex items-center gap-4">
           {actions}
-          <ShareButton share={share} label="Share" variant="on-court" />
+          {share && <ShareButton share={share} label="Share" variant="on-court" />}
         </div>
       </div>
       {children}
@@ -109,26 +147,26 @@ type LiveTab = 'matches' | 'table' | 'squads';
 function MatchPhase({
   token,
   name,
+  data,
+  board,
+  canScore,
   final,
   closed,
   startOnTable,
 }: {
   token: string;
   name: string;
+  data: BracketView;
+  board: Board;
+  canScore: boolean;
   final: boolean;
   closed: boolean;
   startOnTable: boolean;
 }) {
-  const result = useQuery(api.live.bracket, { token });
-  const canScore = !!useQuery(api.live.scorerAccess, { token });
-  const data = result?.valid && result.bracket ? result : null;
   const { openMatch, pad } = useScorePad(data);
   // Until someone picks a tab, show the scores, then the result once it's over.
   const [picked, setPicked] = useState<LiveTab | null>(startOnTable ? 'table' : null);
   const tab = picked ?? (final ? 'table' : 'matches');
-
-  if (result === undefined) return <Spinner label="Loading matches" className="flex-1" />;
-  if (!data) return null;
 
   const onSelect = canScore ? openMatch : undefined;
   const champion = findChampion(data);
@@ -175,7 +213,7 @@ function MatchPhase({
       {/* On a projector everything below the score is a third bigger. */}
       <main className="w-full flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12 tv:[zoom:1.3] tv:px-[1.9rem] tv:pt-7">
         {tab === 'squads' ? (
-          <LiveSquads token={token} />
+          <LiveSquads board={board} />
         ) : (
           <Scores data={data} tab={tab} onSelect={onSelect} over={!!champion} />
         )}

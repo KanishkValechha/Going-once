@@ -1,25 +1,22 @@
 'use client';
 
 import { useState, type CSSProperties } from 'react';
-import { useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { ChevronRight } from 'lucide-react';
-import { api } from '@/convex/_generated/api';
+import type { api } from '@/convex/_generated/api';
 import { RosterSheet } from '@/components/auction/RosterSheet';
 import { TeamBib } from '@/components/teams/TeamBib';
-import { Spinner } from '@/components/ui/spinner';
 import { formatAmount } from '@/helpers/format';
 import { cn } from '@/lib/utils';
+
+export type Board = Extract<FunctionReturnType<typeof api.auction.liveBoard>, { valid: true }>;
 
 /**
  * Every squad with its size and points left. Tap one to see who it signed.
  * `stage` scales it up on very large screens, next to the auction stage.
  */
-export function LiveSquads({ token, stage = false }: { token: string; stage?: boolean }) {
-  const board = useQuery(api.auction.liveBoard, { token });
+export function LiveSquads({ board, stage = false }: { board: Board; stage?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
-
-  if (board === undefined) return <Spinner label="Loading squads" />;
-  if (!board.valid) return null;
 
   // Seven squads or more get tighter rows, so a projector still shows every one of them.
   const roomy = stage && board.teams.length <= 6;
