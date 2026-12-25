@@ -3,12 +3,11 @@
 import type { ComponentProps } from 'react';
 import { useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
-import { AppHeader } from '@/components/shell/AppHeader';
-import { Band, PageBody } from '@/components/shell/Band';
+import { DashboardFrame } from '@/components/shell/Frames';
+import { LoadingNote } from '@/components/shell/LoadingNote';
 import { CreateTournament } from '@/components/tournaments/CreateTournament';
 import { TournamentCard, TournamentRow } from '@/components/tournaments/TournamentCard';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Spinner } from '@/components/ui/spinner';
 import { MAX_ON_AIR } from '@/convex/lib/limits';
 import { isFinished } from '@/helpers/tournament';
 
@@ -24,36 +23,30 @@ export default function Dashboard() {
   const finished = tournaments?.filter((t) => isFinished(t)) ?? [];
 
   return (
-    <>
-      <AppHeader />
-      <Band art="mark" className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <h1 className="display text-4xl sm:text-6xl">Your tournaments</h1>
-        {!!tournaments?.length && <CreateTournament />}
-      </Band>
-      <PageBody className="pb-16">
-        {tournaments === undefined ? (
-          <Spinner label="Loading tournaments" />
-        ) : tournaments.length === 0 ? (
-          <EmptyState
-            title="No tournaments yet"
-            body="Give it a name and a format. You’ll add teams and players next."
-            action={<CreateTournament />}
-            className="py-16"
+    // An empty dashboard has its button in the middle of the page instead.
+    <DashboardFrame action={tournaments && (tournaments.length > 0 ? <CreateTournament /> : null)}>
+      {tournaments === undefined ? (
+        <LoadingNote label="Loading tournaments" />
+      ) : tournaments.length === 0 ? (
+        <EmptyState
+          title="No tournaments yet"
+          body="Give it a name and a format. You’ll add teams and players next."
+          action={<CreateTournament />}
+          className="py-16"
+        />
+      ) : (
+        <div className="flex flex-col gap-10">
+          <Group
+            title="On air"
+            detail={places && `${places.mine.length + places.othersCount} of ${MAX_ON_AIR} places used`}
+            tournaments={onAir}
+            onAir
           />
-        ) : (
-          <div className="flex flex-col gap-10">
-            <Group
-              title="On air"
-              detail={places && `${places.mine.length + places.othersCount} of ${MAX_ON_AIR} places used`}
-              tournaments={onAir}
-              onAir
-            />
-            <Group title="Off air" tournaments={offAir} />
-            <Group title="Finished" tournaments={finished} />
-          </div>
-        )}
-      </PageBody>
-    </>
+          <Group title="Off air" tournaments={offAir} />
+          <Group title="Finished" tournaments={finished} />
+        </div>
+      )}
+    </DashboardFrame>
   );
 }
 

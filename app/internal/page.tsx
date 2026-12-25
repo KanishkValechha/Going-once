@@ -7,14 +7,15 @@ import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { UserRole } from '@/types';
-import { Band, PageBody } from '@/components/shell/Band';
+import { PageBody } from '@/components/shell/Band';
+import { PeopleBand } from '@/components/shell/Frames';
+import { LoadingNote } from '@/components/shell/LoadingNote';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Spinner } from '@/components/ui/spinner';
 import { attempt } from '@/helpers/errors';
 
 export default function PeoplePage() {
@@ -23,16 +24,11 @@ export default function PeoplePage() {
 
   return (
     <>
-      <Band art="mark">
-        <h1 className="display text-4xl sm:text-6xl">People</h1>
-        <p className="mt-3 max-w-lg text-lg text-white/90">
-          Members see the tournaments they’re added to. Admins see every tournament and this page.
-        </p>
-      </Band>
+      <PeopleBand />
       <PageBody className="flex flex-col gap-8">
         <InvitePerson />
         {users === undefined ? (
-          <Spinner label="Loading people" />
+          <LoadingNote label="Loading people" />
         ) : (
           <div className="ruled max-w-4xl">
             {users.map((u) => (
