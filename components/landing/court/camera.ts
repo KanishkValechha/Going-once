@@ -22,7 +22,7 @@ function matchesView(u: number, size: Size): View {
 
   let back = 1.1;
   if (isSmall(size)) back = size.w < 466 ? 1.5 : 1.3;
-  // Close to square there is more width than height, so the camera stays lower.
+  // Close to square there is width to spare but little height, so the camera stays lower.
   const square = size.w <= size.h && size.w > size.h * 0.8;
   // The cricket oval is taller on screen than the other courts, and so is the visitor's own, seen from higher up.
   let tall = index === 0 ? 0.66 : 0.6;

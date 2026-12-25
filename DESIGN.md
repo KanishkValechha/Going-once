@@ -117,8 +117,8 @@ in step across the stops, and only show what the app can do.
 
 - Three sports play one at a time and are tagged "Built in". The fourth place shows other games with their own rules, then
   takes any name the visitor types, so the page never looks like a closed list. To add a sport, add it to `GAMES` and
-  `SCORES` in `story.ts`, give it a court and a ball path in `court/matches.ts` and a place for the camera in `SIDE` in
-  `court/camera.ts`, and add its words to `BUILT_IN` in `MatchesStop.tsx`.
+  `SCORES` in `story.ts`, give it a court and a ball path in `court/matches.ts` and its camera in
+  `matchesView` in `court/camera.ts`, and add its words to `BUILT_IN` in `MatchesStop.tsx`.
 - The four chapter links jump straight there and the ball flies over, so nothing in between flashes past. The words
   wait for the ball to land. A jump over several stops follows a dashed line instead of showing them. The links sit beside the logo on a wide screen and along the bottom of a tall one, and never
   move when Sign in appears.
