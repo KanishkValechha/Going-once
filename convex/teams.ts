@@ -1,6 +1,9 @@
 import { ConvexError, v } from 'convex/values';
+import { guardLeadingBid } from './lib/leadingBid';
 import { mutation, query } from './_generated/server';
+import { getState } from './auction';
 import { requireAccessForTeam, requireTournamentAccess, requireUser } from './lib/auth';
+import { clearLot } from './lib/players';
 
 /** Teams in a tournament, with resolved logo URLs (caller must have access). */
 export const listByTournament = query({
@@ -50,9 +53,13 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     await requireAccessForTeam(ctx, args.teamId);
+    const team = await ctx.db.get('teams', args.teamId);
+    if (!team) throw new ConvexError('Team not found');
     const { teamId, ...patch } = args;
     const fields = Object.fromEntries(Object.entries(patch).filter(([, val]) => val !== undefined));
+    const checkLeadingBid = await guardLeadingBid(ctx, team.tournamentId);
     await ctx.db.patch('teams', teamId, fields);
+    await checkLeadingBid();
     return null;
   },
 });
@@ -65,10 +72,7 @@ export const remove = mutation({
     if (!team) return null;
 
     // A team that is winning the current lot can't vanish from under it.
-    const state = await ctx.db
-      .query('auctionState')
-      .withIndex('by_tournament', (q) => q.eq('tournamentId', team.tournamentId))
-      .unique();
+    const state = await getState(ctx, team.tournamentId);
     if (state?.leadingTeamId === args.teamId) {
       throw new ConvexError('This team is leading the current bid. Finish that player first.');
     }
@@ -85,6 +89,8 @@ export const remove = mutation({
         soldToTeamId: undefined,
         soldPrice: undefined,
       });
+      // Their sale may still be on screen, where they would now read as unsold.
+      if (state?.phase === 'result' && state.activePlayerId === p._id) await clearLot(ctx, state);
     }
 
     await ctx.db.delete('teams', args.teamId);

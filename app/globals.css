@@ -127,6 +127,7 @@
   --animate-bid-pop: bid-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   --animate-rise: rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-stamp: stamp 0.45s cubic-bezier(0.2, 1.3, 0.5, 1) both;
+  --animate-late: late 0.01s 0.5s backwards;
   --animate-blink: blink 1.4s ease-in-out infinite;
 }
 
@@ -320,6 +321,14 @@
   100% {
     transform: scale(1) rotate(-4deg);
     opacity: 1;
+  }
+}
+
+/* A note that stays out of sight unless the wait is long enough to read it. */
+@keyframes late {
+  from,
+  to {
+    visibility: hidden;
   }
 }
 

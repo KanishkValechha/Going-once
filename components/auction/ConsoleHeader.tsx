@@ -56,7 +56,7 @@ export function ConsoleHeader({ state, clear }: { state: ConsoleState; clear: bo
     >
       <div className="flex h-14 items-center gap-1 px-2 lg:h-16 lg:px-6">
         <Button variant="court-ghost" size="icon" asChild className="lg:-ml-3">
-          <Link href={`/admin/${id}`} aria-label={`Back to ${tournament.name}`}>
+          <Link href={`/admin/${id}`} prefetch aria-label={`Back to ${tournament.name}`}>
             <ArrowLeft className="size-5" />
           </Link>
         </Button>

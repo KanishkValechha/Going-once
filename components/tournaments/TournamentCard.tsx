@@ -28,6 +28,7 @@ export function TournamentCard({ tournament: t }: { tournament: Item }) {
   return (
     <Link
       href={`/admin/${t._id}`}
+      prefetch
       className="flex items-start gap-3.5 rounded-xl border border-input bg-card p-4 transition-colors hover:border-court hover:bg-court-tint"
     >
       <Mark sport={t.sport} onAir />
@@ -48,6 +49,7 @@ export function TournamentRow({ tournament: t }: { tournament: Item }) {
   return (
     <Link
       href={`/admin/${t._id}`}
+      prefetch
       className="ruled-row flex min-h-18 items-center gap-3.5 py-3 transition-colors -outline-offset-3 hover:bg-court-tint"
     >
       <Mark sport={t.sport} />
