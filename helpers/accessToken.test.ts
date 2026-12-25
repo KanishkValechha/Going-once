@@ -20,10 +20,10 @@ describe('askForToken', () => {
 
   it('asks again while there is no connection', async () => {
     vi.stubGlobal('fetch', vi.fn(noNetwork));
-    const ask = vi.fn<() => Promise<string>>(noNetwork).mockName('ask');
+    const ask = vi.fn<() => Promise<string>>(noNetwork);
     const token = askForToken(ask);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(ask.mock.calls.length).toBeGreaterThan(3);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ask.mock.calls.length).toBeGreaterThan(20);
     ask.mockResolvedValue('token');
     await vi.advanceTimersByTimeAsync(2000);
     expect(await token).toBe('token');
@@ -37,10 +37,22 @@ describe('askForToken', () => {
   });
 
   it('gives up when the session has ended', async () => {
-    vi.stubGlobal('fetch', async () => ({ type: 'opaqueredirect' }));
+    // Without `redirect: 'manual'` the browser follows the redirect and fails, just like no connection.
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) =>
+      init.redirect === 'manual' ? { type: 'opaqueredirect' } : noNetwork(),
+    );
     const ask = vi.fn(noNetwork);
     await expect(askForToken(ask)).rejects.toThrow('Failed to fetch');
     expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up in the end when only this request never gets through', async () => {
+    vi.stubGlobal('fetch', async () => ({ type: 'basic' }));
+    const ask = vi.fn(noNetwork);
+    const token = expect(askForToken(ask)).rejects.toThrow('Failed to fetch');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await token;
+    expect(ask).toHaveBeenCalledTimes(5);
   });
 
   it('gives up when the server refuses', async () => {
