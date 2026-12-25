@@ -91,6 +91,9 @@ const answerKey = (field: CustomField) => `${field.id}:${field.type}`;
 const controlId = (field: FieldKey) => `r-${field}`;
 const FORM_ERROR = 'r-form-error';
 
+/** The answers that can put a question right. The server knows people by name and phone together. */
+const dependsOn = (field: FieldKey): FieldKey[] => (field === 'phone' ? ['name', 'phone'] : [field]);
+
 /**
  * Take someone to a question they have to fix, or to the message by the send
  * button if it isn't about a question. Jumps instead of scrolling, so it lands
@@ -109,7 +112,10 @@ function goTo(field: FieldKey | undefined, notice: HTMLElement | null) {
   // The keyboard takes up to half the screen.
   if (box.top < top || box.bottom > window.innerHeight / 2)
     window.scrollBy({ top: box.top - top, behavior: 'instant' });
-  control.focus({ preventScroll: true });
+  // Someone who pressed Enter is already in it. Without leaving first, a screen reader wouldn't read the message.
+  if (document.activeElement === control) control.blur();
+  // The browser may still scroll here, to keep the last question on the form above the keyboard.
+  control.focus();
 }
 
 /** Drop saved picks the organizer has since removed. They'd be rejected, with no visible way to undo them. */
@@ -148,6 +154,8 @@ export function RegistrationForm({
   const [marked, setMarked] = useState<FieldKey[]>([]);
   // What only the server could find, such as a phone number that has already signed up.
   const [refused, setRefused] = useState<Problem | null>(null);
+  // Questions answered again while the last try was still on its way.
+  const changedSince = useRef(new Set<FieldKey>());
   const noticeBox = useRef<HTMLParagraphElement>(null);
   const [busy, setBusy] = useState(false);
   const [imagesLoading, setImagesLoading] = useState(0);
@@ -174,24 +182,15 @@ export function RegistrationForm({
   const problems = marked.length > 0 ? check().filter(({ field }) => field && marked.includes(field)) : [];
   if (refused) problems.push(refused);
   const errorFor = (field: FieldKey) => problems.find((problem) => problem.field === field)?.message;
-  const questions: (FieldKey | false)[] = [
-    'name',
-    'phone',
-    roleMode !== 'off' && 'role',
-    asked.photo && 'photo',
-    ...form.customFields.map((field) => answerField(field.id)),
-    feeAmount !== undefined && form.utrMode !== 'off' && 'utr',
-    asked.screenshot && 'screenshot',
-  ];
-  // Also catches a question the organizer has only just added, which isn't on this page yet.
-  const formError = problems.find(({ field }) => !field || !questions.includes(field))?.message;
+  const formError = problems.find(({ field }) => !field)?.message;
 
   function change(patch: Partial<Draft>, field?: FieldKey) {
     // Images finish loading later, so build on the newest draft, not the one from this render.
     setDraft((current) => ({ ...current, ...patch }));
-    // The server knows people by name and phone together, so changing either may have fixed it.
-    const answered: (FieldKey | undefined)[] = field === 'name' ? ['name', 'phone'] : [field];
-    setRefused((current) => (current?.field && answered.includes(current.field) ? null : current));
+    if (field) {
+      changedSince.current.add(field);
+      setRefused((current) => (current?.field && dependsOn(current.field).includes(field) ? null : current));
+    }
     onStart?.();
   }
   function changePhoto(image: Blob | null) {
@@ -217,6 +216,7 @@ export function RegistrationForm({
       return;
     }
     setBusy(true);
+    changedSince.current.clear();
     // Set before sending, since the page may reload before the answer arrives.
     change({ unconfirmed: true });
     try {
@@ -228,12 +228,16 @@ export function RegistrationForm({
       storeDraft(draftKey, null);
     } catch (e) {
       if (e instanceof ConvexError) {
-        const problem = problemIn(e);
+        const { message, field } = problemIn(e);
+        // It may be about an answer that has changed since, or a question the organizer has only just added.
+        const hasChanged = !!field && dependsOn(field).some((key) => changedSince.current.has(key));
+        const isHere = !!field && !hasChanged && !!document.getElementById(controlId(field));
         flushSync(() => {
           change({ unconfirmed: false });
-          setRefused(problem);
+          setRefused({ message, field: isHere ? field : undefined });
         });
-        goTo(problem.field, noticeBox.current);
+        // Don't pull anyone away from what they are typing.
+        if (!hasChanged) goTo(field, noticeBox.current);
       }
     } finally {
       setBusy(false);
@@ -632,7 +636,7 @@ function ImagePicker({
           variant="secondary"
           disabled={busy}
           onClick={() => input.current?.click()}
-          aria-describedby={problem ? `${id}-error` : undefined}
+          {...invalidProps(id, problem)}
           className={problem ? 'border-destructive' : undefined}
         >
           <ImagePlus /> {busy ? 'Preparing image…' : image ? `Change ${noun}` : `Add ${noun}`}
