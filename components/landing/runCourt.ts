@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 import { clamp, ease, lerp, span } from '@/components/landing/kit';
 import { BEATS, FINAL_BEATS, OWN, beatAt, gameAt, hasScored, pose, type Spot } from '@/components/landing/story';
+import type { Room } from '@/components/landing/court/frame';
 import { followScroll, type Asked, type Court } from '@/components/landing/followScroll';
 import { LEAVE, arriveAt, coveredBy, fromLine, keep, stopsOf, topOf } from '@/components/landing/scroll';
 
@@ -108,7 +109,7 @@ export function runCourt(
   }
 
   /** Moves the edges of the plain blue behind the words. Returns the part of a tall screen left for the court. */
-  function moveBlue({ spot, due, clear, others, instant, dt, step }: Moment) {
+  function moveBlue({ spot, due, clear, others, instant, dt, step }: Moment): Room {
     // Between stops the court takes the whole screen, once the words are out of its way.
     const floor = !clear ? tops[due] : others > 0.4 ? edge : below;
     edge = instant ? floor : lerp(edge, floor, 1 - Math.exp(-dt * 11));
@@ -124,15 +125,17 @@ export function runCourt(
     const reach = lerp(least, 3, span(spot.leg, far1, far2) * (1 - span(spot.leg, near1, near2)));
     // With no words up there is nothing to protect, so the court runs the full width.
     veil = clamp(veil + (!clear || others > 0.3 ? step : -step));
+
     root.style.setProperty('--edge', `${edge.toFixed(1)}px`);
     root.style.setProperty('--soft', `${soft.toFixed(0)}px`);
     root.style.setProperty('--reach', `${reach.toFixed(2)}vw`);
     root.style.setProperty('--veil', ease(veil).toFixed(3));
+
     // An open keyboard pushes the page up, so the court moves into what is still on screen.
     return { top: Math.max(ceiling, (window.visualViewport?.offsetTop ?? 0) + 8), bottom: edge - gap };
   }
 
-  function drawCourt(spot: Spot, place: number, time: number, dt: number, room: { top: number; bottom: number }) {
+  function drawCourt(spot: Spot, place: number, time: number, dt: number, room: Room) {
     const shot = [place, room.top.toFixed(1), room.bottom.toFixed(1), resized, sport.current].join();
     // With nothing moving there is nothing to draw, which spares a phone's battery.
     same = shot === drawn ? same + dt : 0;
