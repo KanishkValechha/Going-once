@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Id, PlayerWithImage, TeamWithLogo } from '@/types';
 import { PhotoField, type PickedPhoto } from '@/components/squads/PhotoField';
-import { useTournament } from '@/components/shell/TournamentContext';
+import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
@@ -22,6 +22,7 @@ import {
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { whyTeamStays } from '@/convex/lib/teams';
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
 import { uploadFile } from '@/helpers/upload';
@@ -146,6 +147,7 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
   const uploadUrl = useMutation(api.teams.generateUploadUrl);
   const confirm = useConfirm();
   const { tournament } = useTournament();
+  const stays = whyTeamStays(team, useTournamentQuery(api.bracket.view)?.matches ?? []);
   const saved = { name: team.name, budget: String(team.remainingBudget) };
   const { form, set, resolve, send } = useEdits(saved, {
     name: ['Team name', (v) => v],
@@ -198,8 +200,8 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
     const ok = await confirm({
       title: `Remove ${team.name}?`,
       body: squad.length
-        ? `Its ${squad.length === 1 ? 'player goes' : `${squad.length} players go`} back to the pool. Matches already drawn will be missing this team.`
-        : 'If matches are already drawn, they will be missing this team.',
+        ? `Its ${squad.length === 1 ? 'player goes' : `${squad.length} players go`} back to the pool.`
+        : undefined,
       action: 'Remove team',
       destructive: true,
     });
@@ -267,14 +269,18 @@ function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: Player
           />
         </Field>
       </fieldset>
-      <Button
-        variant="destructive-quiet"
-        disabled={busy}
-        onClick={() => void removeTeam()}
-        className="-ml-4 self-start"
-      >
-        <Trash2 /> Remove team
-      </Button>
+      {stays ? (
+        <p className="text-muted-foreground">{stays}.</p>
+      ) : (
+        <Button
+          variant="destructive-quiet"
+          disabled={busy}
+          onClick={() => void removeTeam()}
+          className="-ml-4 self-start"
+        >
+          <Trash2 /> Remove team
+        </Button>
+      )}
       <DialogFooter>
         <Button variant="secondary" onClick={onClose} disabled={busy}>
           Cancel

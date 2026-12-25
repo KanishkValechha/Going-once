@@ -4,6 +4,7 @@ import { mutation, query } from './_generated/server';
 import { getState } from './auction';
 import { requireAccessForTeam, requireTournamentAccess, requireUser } from './lib/auth';
 import { clearLot } from './lib/players';
+import { whyTeamStays } from './lib/teams';
 
 /** Teams in a tournament, with resolved logo URLs (caller must have access). */
 export const listByTournament = query({
@@ -76,6 +77,14 @@ export const remove = mutation({
     if (state?.leadingTeamId === args.teamId) {
       throw new ConvexError('This team is leading the current bid. Finish that player first.');
     }
+
+    // Its matches would be left with nobody on one side.
+    const matches = await ctx.db
+      .query('matches')
+      .withIndex('by_tournament', (q) => q.eq('tournamentId', team.tournamentId))
+      .take(2000);
+    const reason = whyTeamStays(team, matches);
+    if (reason) throw new ConvexError(reason);
 
     // Everyone it bought goes back to the pool.
     const sold = await ctx.db

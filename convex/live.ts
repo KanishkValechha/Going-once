@@ -5,6 +5,7 @@ import { resolveViewer } from './lib/viewer';
 import { getCurrentUser } from './lib/auth';
 import { buildBracketView, computeStandings } from './bracket';
 import { rulesOf } from './lib/sports';
+import { REMOVED_TEAM } from './lib/teams';
 
 /**
  * Public, token-gated lifecycle for the live client. Derives which stage a
@@ -22,7 +23,7 @@ function computeChampion(
   teamById: Map<Id<'teams'>, Doc<'teams'>>,
   winPoints: number,
 ): string | null {
-  const nameOf = (id?: Id<'teams'>) => (id ? (teamById.get(id)?.name ?? null) : null);
+  const nameOf = (id?: Id<'teams'>) => (id ? (teamById.get(id)?.name ?? REMOVED_TEAM) : null);
   if (format === 'round_robin' || format === 'double_round_robin') {
     const group = matches.filter((m) => m.stage === 'group');
     const teamIds = [...new Set(group.flatMap((m) => [m.teamAId, m.teamBId].filter(Boolean) as Id<'teams'>[]))];
