@@ -1,17 +1,46 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query, QueryCtx, MutationCtx } from './_generated/server';
-import { Id } from './_generated/dataModel';
+import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { budgetStatus, canTeamAfford, isSquadFull, maxAffordableBid, playerMinBid } from './lib/budget';
 import { nextBid } from './lib/increment';
 import { refundTeam } from './lib/players';
 import { resolveViewer } from './lib/viewer';
 
-async function getState(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tournaments'>) {
-  return await ctx.db
+/**
+ * The bids that still count on a player's current lot, newest first. Undone bids
+ * don't, and neither do bids from a team that has since been removed.
+ *
+ * A player who was up before may still have bids from that lot. The current one
+ * has exactly one bid for each number up to `bidCount`, and it is the newest.
+ */
+async function latestBids(ctx: QueryCtx | MutationCtx, playerId: Id<'players'>, bidCount: number, limit: number) {
+  const bids: Doc<'bids'>[] = [];
+  let seq: number | null = null;
+  for await (const b of ctx.db
+    .query('bids')
+    .withIndex('by_player_and_seq', (q) => q.eq('playerId', playerId).lte('seq', bidCount))
+    .order('desc')) {
+    if (b.seq === seq) continue;
+    seq = b.seq;
+    if (b.undone || !(await ctx.db.get('teams', b.teamId))) continue;
+    bids.push(b);
+    if (bids.length === limit) break;
+  }
+  return bids;
+}
+
+/** The auction state, with the standing bid moved off a team that no longer exists. */
+export async function getState(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tournaments'>) {
+  const state = await ctx.db
     .query('auctionState')
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
     .unique();
+  if (!state?.leadingTeamId || (await ctx.db.get('teams', state.leadingTeamId))) return state;
+  // A removed team can't lead. `teams.remove` refuses to remove the leader, but
+  // undo used to be able to bring one back.
+  const [standing] = state.activePlayerId ? await latestBids(ctx, state.activePlayerId, state.bidCount, 1) : [];
+  return { ...state, currentBid: standing?.amount, leadingTeamId: standing?.teamId, call: undefined };
 }
 
 async function requireState(ctx: MutationCtx, tournamentId: Id<'tournaments'>) {
@@ -38,11 +67,13 @@ async function activeLot(ctx: QueryCtx | MutationCtx, state: AuctionState) {
 /**
  * The player currently shown on screen — either being bid on (`bidding`) or
  * just resolved and awaiting the auctioneer's "Next" (`result`). Returns null
- * (idle) if the active player dangles, mirroring `activeLot`'s safety.
+ * (idle) if the active player dangles, mirroring `activeLot`'s safety, or if
+ * their sale was reversed and they are back in the pool.
  */
 async function displayedLot(ctx: QueryCtx | MutationCtx, state: AuctionState) {
   if ((state.phase !== 'bidding' && state.phase !== 'result') || !state.activePlayerId) return null;
-  return await ctx.db.get('players', state.activePlayerId);
+  const player = await ctx.db.get('players', state.activePlayerId);
+  return state.phase === 'result' && player?.status === 'available' ? null : player;
 }
 
 // ---------------------------------------------------------------------------
@@ -212,7 +243,7 @@ export const placeBid = mutation({
   },
 });
 
-/** Undo the most recent (non-undone) bid on the active lot. */
+/** Undo the most recent bid that still counts on the active lot. */
 export const undoBid = mutation({
   args: { tournamentId: v.id('tournaments') },
   handler: async (ctx, args) => {
@@ -221,29 +252,13 @@ export const undoBid = mutation({
     const player = await activeLot(ctx, state);
     if (!player) return null;
 
-    const playerId = player._id;
-    let toUndo: Id<'bids'> | null = null;
-    let newLeaderAmount: number | undefined = undefined;
-    let newLeaderTeam: Id<'teams'> | undefined = undefined;
-    for await (const b of ctx.db
-      .query('bids')
-      .withIndex('by_player_and_seq', (q) => q.eq('playerId', playerId))
-      .order('desc')) {
-      if (b.undone) continue;
-      if (toUndo === null) {
-        toUndo = b._id;
-        continue;
-      }
-      newLeaderAmount = b.amount;
-      newLeaderTeam = b.teamId;
-      break;
-    }
-    if (toUndo === null) return null;
+    const [last, previous] = await latestBids(ctx, player._id, state.bidCount, 2);
+    if (!last) return null;
 
-    await ctx.db.patch('bids', toUndo, { undone: true });
+    await ctx.db.patch('bids', last._id, { undone: true });
     await ctx.db.patch('auctionState', state._id, {
-      currentBid: newLeaderAmount,
-      leadingTeamId: newLeaderTeam,
+      currentBid: previous?.amount,
+      leadingTeamId: previous?.teamId,
       call: undefined,
     });
     return null;
@@ -267,7 +282,12 @@ export const setCall = mutation({
     if (!(await activeLot(ctx, state))) throw new ConvexError('No active lot');
     if (args.expectedBidCount !== state.bidCount) return null;
     if (args.call !== null && !state.leadingTeamId) throw new ConvexError('No bids placed yet');
-    await ctx.db.patch('auctionState', state._id, { call: args.call ?? undefined });
+    // Save the leader being called too: `getState` may have just replaced a removed one.
+    await ctx.db.patch('auctionState', state._id, {
+      currentBid: state.currentBid,
+      leadingTeamId: state.leadingTeamId,
+      call: args.call ?? undefined,
+    });
     return null;
   },
 });
@@ -399,27 +419,20 @@ export const reopenLot = mutation({
       soldPrice: undefined,
     });
 
-    // Rebuild the bidding state from the bid history: the highest seq drives the
-    // idempotency counter; the latest non-undone bid is the standing leader.
-    let bidCount = 0;
-    let currentBid: number | undefined = undefined;
-    let leadingTeamId: Id<'teams'> | undefined = undefined;
-    for await (const b of ctx.db
+    // Rebuild the bidding state from the bid history. The counter resumes from
+    // the newest bid of all, even one that no longer counts, so it never repeats.
+    const newest = await ctx.db
       .query('bids')
       .withIndex('by_player_and_seq', (q) => q.eq('playerId', player._id))
-      .order('desc')) {
-      if (bidCount === 0) bidCount = b.seq; // first row in desc order = max seq
-      if (!b.undone) {
-        currentBid = b.amount;
-        leadingTeamId = b.teamId;
-        break;
-      }
-    }
+      .order('desc')
+      .first();
+    const bidCount = newest?.seq ?? 0;
+    const [standing] = await latestBids(ctx, player._id, bidCount, 1);
 
     await ctx.db.patch('auctionState', state._id, {
       activePlayerId: player._id,
-      currentBid,
-      leadingTeamId,
+      currentBid: standing?.amount,
+      leadingTeamId: standing?.teamId,
       bidCount,
       call: undefined,
       phase: 'bidding',
