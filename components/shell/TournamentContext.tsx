@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useConvex, useQuery } from 'convex/react';
+import { useConvex, useQuery, useQuery_experimental } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import type { Id, TeamWithLogo, Tournament } from '@/types';
 import type { Progress } from '@/helpers/tournament';
@@ -44,24 +44,17 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
   const known = useFromDashboard(id);
   const loaded = useQuery(api.tournaments.get, { tournamentId: id });
   const tournament = loaded === undefined ? known : loaded;
-  const progress = useQuery(api.tournaments.progress, { tournamentId: id }) ?? known;
-  const teams = useQuery(api.teams.listByTournament, { tournamentId: id });
+  // With a wrong link these two fail. That is only a real error if the tournament itself is there.
+  const counts = useQuery_experimental({ query: api.tournaments.progress, args: { tournamentId: id } });
+  const squads = useQuery_experimental({ query: api.teams.listByTournament, args: { tournamentId: id } });
+  if (loaded && counts.status === 'error') throw counts.error;
+  if (loaded && squads.status === 'error') throw squads.error;
+  const progress = counts.status === 'success' ? counts.data : known;
+  const teams = squads.status === 'success' ? squads.data : undefined;
 
   const onHome = usePathname() === `/admin/${id}`;
 
-  if (tournament === null) {
-    return (
-      <GateScreen
-        title="We can’t find that tournament"
-        body="It may have been removed, or the link is wrong."
-        action={
-          <Button variant="ball" size="lg" asChild>
-            <Link href="/admin">Your tournaments</Link>
-          </Button>
-        }
-      />
-    );
-  }
+  if (tournament === null) return <NoTournament />;
   // Home is where the dashboard leads. It has no teams on it, only in the picture its share menu makes, so it doesn't
   // wait for them.
   if (!tournament || !progress || (!teams && !onHome)) {
@@ -74,6 +67,26 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
         <TeamsProvider teams={teams}>{children}</TeamsProvider>
       </SportProvider>
     </TournamentContext.Provider>
+  );
+}
+
+/** A wrong link, or someone who hasn't been added. We don't say which. Opens by itself once they are added. */
+function NoTournament() {
+  const me = useQuery(api.users.currentUser);
+  return (
+    <GateScreen
+      title="We can’t find that tournament"
+      body={
+        me?.role === 'member'
+          ? `The link may be wrong, or you haven’t been added yet. If so, ask the organizer to add ${me.email}.`
+          : 'It may have been removed, or the link is wrong.'
+      }
+      action={
+        <Button variant="ball" size="lg" asChild>
+          <Link href="/admin">Your tournaments</Link>
+        </Button>
+      }
+    />
   );
 }
 
