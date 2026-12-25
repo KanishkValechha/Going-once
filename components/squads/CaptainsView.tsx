@@ -33,62 +33,79 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
   const captains = players.filter((p) => p.isCaptain);
   const waiting = captains.filter((p) => p.status !== 'sold');
   const assigned = captains.filter((p) => p.status === 'sold');
+  const chooseButton = players.length > 0 && (
+    <DialogTrigger asChild>
+      <Button variant="secondary" className="sm:self-start">
+        <Crown /> Choose captains
+      </Button>
+    </DialogTrigger>
+  );
 
+  // The first tick moves the button from the empty message to the top, so the
+  // window can't live beside it: it would close. Focus goes back to whichever
+  // button is there when it closes.
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-xl text-muted-foreground">
-          Give a captain to a team for a set price now, or leave them in the pool to be auctioned like everyone else.
-        </p>
-        {players.length > 0 && captains.length > 0 && <ChooseCaptains players={players} />}
-      </div>
-
-      {captains.length === 0 && (
-        <EmptyState
-          icon={Crown}
-          title="No captains yet"
-          body={
-            players.length === 0 ? 'Add players first, then choose who leads each team.' : 'Choose who leads each team.'
-          }
-          action={players.length > 0 && <ChooseCaptains players={players} />}
-        />
-      )}
-
-      {waiting.length > 0 && (
-        <div className="ruled">
-          {waiting.map((p) => (
-            <AssignRow key={p._id} player={p} />
-          ))}
+    <Dialog>
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-xl text-muted-foreground">
+            Give a captain to a team for a set price now, or leave them in the pool to be auctioned like everyone else.
+          </p>
+          {captains.length > 0 && chooseButton}
         </div>
-      )}
 
-      {assigned.length > 0 && (
-        <div className="ruled">
-          {assigned.map((p) => {
-            const team = teams.find((t) => t._id === p.soldToTeamId);
-            return (
-              <button
-                key={p._id}
-                type="button"
-                onClick={() => setOpenId(p._id)}
-                className="flex min-h-16 w-full items-center gap-3 ruled-row py-2.5 text-left transition-colors -outline-offset-3 hover:bg-court-tint"
-              >
-                <TeamBib id={p.soldToTeamId} name={team?.name} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{p.name}</span>
-                  <span className="block truncate text-[0.9375rem] text-muted-foreground">
-                    {team?.name ?? 'Team removed'}
+        {captains.length === 0 && (
+          <EmptyState
+            icon={Crown}
+            title="No captains yet"
+            body={
+              players.length === 0
+                ? 'Add players first, then choose who leads each team.'
+                : 'Choose who leads each team.'
+            }
+            action={chooseButton}
+          />
+        )}
+
+        {waiting.length > 0 && (
+          <div className="ruled">
+            {waiting.map((p) => (
+              <AssignRow key={p._id} player={p} />
+            ))}
+          </div>
+        )}
+
+        {assigned.length > 0 && (
+          <div className="ruled">
+            {assigned.map((p) => {
+              const team = teams.find((t) => t._id === p.soldToTeamId);
+              return (
+                <button
+                  key={p._id}
+                  type="button"
+                  onClick={() => setOpenId(p._id)}
+                  className="flex min-h-16 w-full items-center gap-3 ruled-row py-2.5 text-left transition-colors -outline-offset-3 hover:bg-court-tint"
+                >
+                  <TeamBib id={p.soldToTeamId} name={team?.name} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{p.name}</span>
+                    <span className="block truncate text-[0.9375rem] text-muted-foreground">
+                      {team?.name ?? 'Team removed'}
+                    </span>
                   </span>
-                </span>
-                <span className="figure text-lg">{p.soldPrice ? formatAmount(p.soldPrice) : 'Free'}</span>
-                <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <PlayerSheet player={players.find((p) => p._id === openId) ?? null} onClose={() => setOpenId(null)} />
-    </div>
+                  <span className="figure text-lg">{p.soldPrice ? formatAmount(p.soldPrice) : 'Free'}</span>
+                  <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <PlayerSheet player={players.find((p) => p._id === openId) ?? null} onClose={() => setOpenId(null)} />
+      </div>
+      <DialogContent>
+        <ChooseCaptains players={players} />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -165,54 +182,47 @@ function ChooseCaptains({ players }: { players: PlayerWithImage[] }) {
   const chosen = players.filter((p) => p.isCaptain).length;
 
   return (
-    <Dialog onOpenChange={() => setSearch('')}>
-      <DialogTrigger asChild>
-        <Button variant="secondary" className="sm:self-start">
-          <Crown /> Choose captains
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Choose captains</DialogTitle>
-          <DialogDescription>{chosen === 1 ? '1 captain so far' : `${chosen} captains so far`}</DialogDescription>
-        </DialogHeader>
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            aria-label="Search players"
-            placeholder="Search players"
-            className="pl-10"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <ul className="-my-2 divide-y divide-border sm:max-h-[45vh] sm:overflow-y-auto">
-          {visible.map((p) => (
-            <li key={p._id}>
-              <label className="flex min-h-13 cursor-pointer items-center gap-3 px-1 py-1.5">
-                <Checkbox
-                  checked={p.isCaptain}
-                  onCheckedChange={(c) =>
-                    void attempt(() => update({ playerId: p._id, isCaptain: c === true }), `Could not update ${p.name}`)
-                  }
-                />
-                <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
-                <span className="text-[0.9375rem] text-muted-foreground">{p.role}</span>
-              </label>
-            </li>
-          ))}
-          {visible.length === 0 && <li className="py-6 text-center text-muted-foreground">Nobody matches.</li>}
-        </ul>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button>Done</Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      <DialogHeader>
+        <DialogTitle>Choose captains</DialogTitle>
+        <DialogDescription>{chosen === 1 ? '1 captain so far' : `${chosen} captains so far`}</DialogDescription>
+      </DialogHeader>
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        <Input
+          type="search"
+          aria-label="Search players"
+          placeholder="Search players"
+          className="pl-10"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      <ul className="-my-2 divide-y divide-border sm:max-h-[45vh] sm:overflow-y-auto">
+        {visible.map((p) => (
+          <li key={p._id}>
+            <label className="flex min-h-13 cursor-pointer items-center gap-3 px-1 py-1.5">
+              <Checkbox
+                checked={p.isCaptain}
+                onCheckedChange={(c) =>
+                  void attempt(() => update({ playerId: p._id, isCaptain: c === true }), `Could not update ${p.name}`)
+                }
+              />
+              <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
+              <span className="text-[0.9375rem] text-muted-foreground">{p.role}</span>
+            </label>
+          </li>
+        ))}
+        {visible.length === 0 && <li className="py-6 text-center text-muted-foreground">Nobody matches.</li>}
+      </ul>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button>Done</Button>
+        </DialogClose>
+      </DialogFooter>
+    </>
   );
 }
