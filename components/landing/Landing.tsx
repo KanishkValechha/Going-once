@@ -248,11 +248,14 @@ export function Landing() {
       const style = getComputedStyle(node!);
       const family = style.getPropertyValue('--font-anybody').trim() || 'sans-serif';
       const body = style.getPropertyValue('--font-body').trim() || 'sans-serif';
+      // Each list ends with a stand-in Next makes from Arial. Most phones running Android have no Arial, and loading
+      // a face that isn't there fails, so only wait for the real font, which comes first.
+      const load = (font: string, list: string) => document.fonts.load(`${font} 40px ${list.split(',')[0]}`);
       const [{ createScene }] = await Promise.all([
         import('@/components/landing/scene'),
-        document.fonts.load(`900 40px ${family}`),
-        document.fonts.load(`900 condensed 40px ${family}`),
-        ...[500, 800, 900].map((weight) => document.fonts.load(`${weight} 40px ${body}`)),
+        load('900', family),
+        load('900 condensed', family),
+        ...[500, 800, 900].map((weight) => load(`${weight}`, body)),
       ]);
       if (stopped) return;
       const court = createScene(target, { display: family, body }, siteCode());
