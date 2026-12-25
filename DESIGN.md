@@ -63,8 +63,8 @@ view, and seven squads or more get tighter rows. More than ten go down to one li
 phone with little height, such as a small one with the browser's bars showing. The scoring sheets use it to keep every
 button in reach without scrolling.
 
-The live page never goes blank. The server sends it with the tournament already in it, and if that is slow the top of the
-page goes ahead on blue. While it is open it follows the auction and the matches at the same time, so the auction stays up
+The live page never goes blank. The server sends it with the tournament already in it, and if that takes too long the
+top of the page goes out alone, on blue. While it is open it follows the auction and the matches at the same time, so the auction stays up
 until the matches can replace it in one step. When you add something to it, load it in `app/live/page.tsx` and in `LiveScreen` instead
 of further down, or the room gets a spinner.
 

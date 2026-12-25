@@ -43,7 +43,8 @@ export function LiveScreen({ token, startOnTable, first }: { token: string; star
   const info = useQuery(api.live.phase, { token }) ?? first.info;
   const board = useQuery(api.auction.liveBoard, { token }) ?? first.board;
   const ticker = useQuery(api.auction.liveTicker, { token }) ?? first.ticker;
-  const bracket = useQuery(api.live.bracket, { token }) ?? first.bracket;
+  const liveBracket = useQuery(api.live.bracket, { token });
+  const bracket = liveBracket ?? first.bracket;
   const scorer = useQuery(api.live.scorerAccess, { token });
   // Null is an answer here: this person may not score.
   const canScore = !!(scorer === undefined ? first.scorer : scorer);
@@ -84,6 +85,7 @@ export function LiveScreen({ token, startOnTable, first }: { token: string; star
               data={matches}
               board={board}
               canScore={canScore}
+              connected={liveBracket !== undefined}
               final={info.phase === 'completed'}
               closed={closed}
               startOnTable={startOnTable}
@@ -96,7 +98,7 @@ export function LiveScreen({ token, startOnTable, first }: { token: string; star
 }
 
 /** The top of the page and nothing else, for when the page is here before its data. */
-export function LiveFrame() {
+function LiveFrame() {
   return (
     <div className="court min-h-dvh">
       <LiveHeader />
@@ -150,6 +152,7 @@ function MatchPhase({
   data,
   board,
   canScore,
+  connected,
   final,
   closed,
   startOnTable,
@@ -159,11 +162,14 @@ function MatchPhase({
   data: BracketView;
   board: Board;
   canScore: boolean;
+  /** The matches come from the live connection, not from the server's first answer. */
+  connected: boolean;
   final: boolean;
   closed: boolean;
   startOnTable: boolean;
 }) {
-  const { openMatch, pad } = useScorePad(data);
+  // Points only show up as they are tapped once we are connected, so a pad opened sooner waits for that.
+  const { openMatch, pad } = useScorePad(connected ? data : null);
   // Until someone picks a tab, show the scores, then the result once it's over.
   const [picked, setPicked] = useState<LiveTab | null>(startOnTable ? 'table' : null);
   const tab = picked ?? (final ? 'table' : 'matches');
