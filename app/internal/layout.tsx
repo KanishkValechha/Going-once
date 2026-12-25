@@ -9,13 +9,16 @@ import { AppHeader } from '@/components/shell/AppHeader';
 import { Band, PageBody } from '@/components/shell/Band';
 import { PeopleBand } from '@/components/shell/Frames';
 import { GateScreen, SignedIn } from '@/components/shell/Gate';
+import { InvitedOnly } from '@/components/shell/InvitedOnly';
 import { LoadingNote } from '@/components/shell/LoadingNote';
 import { Button } from '@/components/ui/button';
 
 export default function InternalLayout({ children }: { children: ReactNode }) {
   return (
     <SignedIn loading={<InternalLoading />}>
-      <AdminsOnly>{children}</AdminsOnly>
+      <InvitedOnly loading={<InternalLoading />}>
+        <AdminsOnly>{children}</AdminsOnly>
+      </InvitedOnly>
     </SignedIn>
   );
 }
