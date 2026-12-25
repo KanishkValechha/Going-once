@@ -19,6 +19,7 @@ import {
 } from '@/convex/lib/scoring';
 import { attempt } from '@/helpers/errors';
 import { chaseLine, resultLine, sideScore, type Match, type Side } from '@/helpers/matches';
+import { useEdits } from '@/helpers/useEdits';
 import { cn } from '@/lib/utils';
 import { InningsFields, readInnings, type InningsText } from './EnterResult';
 import type { Scoring } from './useScoring';
@@ -76,6 +77,8 @@ export function CricketPad({
   if (correcting) {
     return (
       <CorrectScore
+        // The other side coming in to bat is a different score to correct.
+        key={side}
         cricket={c}
         innings={inn}
         name={names[side]}
@@ -272,35 +275,60 @@ function CorrectScore({
   onSave: (next: { runs: number; wickets: number; balls: number }) => Promise<void>;
   onBack: () => void;
 }) {
-  const [text, setText] = useState<InningsText>({
+  const confirm = useConfirm();
+  const saved: InningsText = {
     runs: String(innings.runs),
     wickets: String(innings.wickets),
     overs: formatOvers(innings.balls),
+  };
+  const {
+    form: text,
+    set,
+    resolve,
+  } = useEdits(saved, {
+    runs: ['Runs', (v) => v],
+    wickets: ['Wickets', (v) => v],
+    overs: ['Overs', (v) => v],
   });
   const next = readInnings(text, cricket);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    if (!next) return;
+    const edits = await resolve(confirm);
+    const score = edits && readInnings(edits.form, cricket);
+    if (!score) return;
+    // Saving clears the balls so far, so don't when there is nothing to correct.
+    if (JSON.stringify(score) === JSON.stringify(readInnings(edits.saved, cricket))) return onBack();
+    setBusy(true);
+    await onSave(score);
+    setBusy(false);
+  }
+
   return (
     <form
-      className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (next) void onSave(next);
+        void save();
       }}
     >
-      <p className="heading text-lg">Correct the score for {name}</p>
-      <InningsFields value={text} onChange={setText} name={name} />
-      <p className="text-muted-foreground">
-        {parseOvers(text.overs) === null
-          ? 'Write overs like 9.2, for nine overs and two balls.'
-          : `Up to ${cricket.wickets} wickets and ${cricket.overs} overs.`}
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" size="lg" onClick={onBack}>
-          Back
-        </Button>
-        <Button type="submit" size="lg" disabled={!next}>
-          Save score
-        </Button>
-      </div>
+      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
+        <p className="heading text-lg">Correct the score for {name}</p>
+        <InningsFields value={text} onChange={set} name={name} />
+        <p className="text-muted-foreground">
+          {parseOvers(text.overs) === null
+            ? 'Write overs like 9.2, for nine overs and two balls.'
+            : `Up to ${cricket.wickets} wickets and ${cricket.overs} overs.`}
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" size="lg" onClick={onBack}>
+            Back
+          </Button>
+          <Button type="submit" size="lg" disabled={!next}>
+            Save score
+          </Button>
+        </div>
+      </fieldset>
     </form>
   );
 }
