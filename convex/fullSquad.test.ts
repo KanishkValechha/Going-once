@@ -48,7 +48,7 @@ beforeEach(async () => {
 describe('bidding when it opens at 0', () => {
   test.each([undefined, 0, 100])('a full team cannot bid (%s)', async (amount) => {
     await assign(dev, lions);
-    await expect(bid(lions, amount)).rejects.toThrow(full);
+    await expect(bid(lions, amount)).rejects.toThrow(`${full} Take a bid from another team.`);
     expect(await lot()).toEqual({ currentBid: null, leadingTeamId: null });
   });
 

@@ -223,7 +223,7 @@ export const placeBid = mutation({
     if (!canTeamAfford(team, tournament, amount)) {
       throw new ConvexError(
         isSquadFull(team, tournament)
-          ? `${team.name} have no place left in their squad.`
+          ? `${team.name} have no place left in their squad. Take a bid from another team.`
           : 'Team cannot afford this bid given its remaining roster slots',
       );
     }
