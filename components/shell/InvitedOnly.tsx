@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from 'convex/react';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
-import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import { GateScreen } from '@/components/shell/Gate';
 import { Button } from '@/components/ui/button';
@@ -26,6 +25,7 @@ function CheckInvite({ loading }: { loading: ReactNode }) {
   const { signOut, user } = useAuth();
   const [answer, setAnswer] = useState<'no' | 'failed'>();
   const [checking, setChecking] = useState(true);
+  const [sameAgain, setSameAgain] = useState(false);
 
   const ask = useCallback(
     () =>
@@ -51,12 +51,10 @@ function CheckInvite({ loading }: { loading: ReactNode }) {
   const failed = answer === 'failed';
   const again = async () => {
     setChecking(true);
+    setSameAgain(false);
     const result = await ask();
     show(result);
-    // The screen looks the same as before, so say that it did check.
-    if (result !== answer) return;
-    if (failed) toast.error('Still couldn’t check. Try again in a moment.');
-    else toast('You’re still not on the list.');
+    setSameAgain(result === answer);
   };
 
   return (
@@ -68,14 +66,21 @@ function CheckInvite({ loading }: { loading: ReactNode }) {
           : `Ask an organizer to add ${user?.email ?? 'your email'}, then check again.`
       }
       action={
-        <div className="flex flex-wrap gap-3">
-          <Button variant="ball" size="lg" disabled={checking} onClick={() => void again()}>
-            {checking ? 'Checking…' : failed ? 'Try again' : 'Check again'}
-          </Button>
-          <Button variant="on-court" size="lg" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        </div>
+        <>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="ball" size="lg" disabled={checking} onClick={() => void again()}>
+              {checking ? 'Checking…' : failed ? 'Try again' : 'Check again'}
+            </Button>
+            <Button variant="on-court" size="lg" onClick={() => void signOut()}>
+              Sign out
+            </Button>
+          </div>
+          {/* Nothing else on the screen changes, so say that it did check. */}
+          <p role="status" className="min-h-6">
+            {sameAgain &&
+              (failed ? 'Still couldn’t check. Try again in a moment.' : 'Checked just now. Still not on the list.')}
+          </p>
+        </>
       }
     />
   );
