@@ -16,7 +16,7 @@ const authkit = (mustSignIn: boolean) =>
 const organizers = authkit(true);
 const everyone = authkit(false);
 
-/** Pages for organizers go to sign-in first. Anything else is open, so a mistyped public link says it is wrong. */
+/** These go to sign-in first, so add any new private section here. Anything else is open, and a mistyped link says so. */
 const PRIVATE = /^\/(admin|internal)(\/|$)/;
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {

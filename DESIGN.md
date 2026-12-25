@@ -66,7 +66,7 @@ in.
 
 ## Wrong links and errors
 
-Both use `<GateScreen>`: what happened in plain words, then the one action that helps.
+Both use `<GateScreen>`: what happened in plain words, then what to do about it.
 
 - A tournament that doesn't exist and one you haven't been added to look the same, so a link never gives away that a
   tournament exists.
