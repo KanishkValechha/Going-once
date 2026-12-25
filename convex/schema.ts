@@ -165,7 +165,8 @@ export default defineSchema({
     call: v.optional(v.union(v.literal(1), v.literal(2))),
   }).index('by_tournament', ['tournamentId']),
 
-  // Append-only bid history (a child table, never an array on a doc).
+  // Bids from each player's latest lot (a child table, never an array on a doc).
+  // Undo and reopen read them. They are cleared when the player comes up again.
   bids: defineTable({
     tournamentId: v.id('tournaments'),
     playerId: v.id('players'),
