@@ -60,31 +60,6 @@ async function ensureAuctionState(ctx: MutationCtx, tournamentId: Id<'tournament
 }
 
 /**
- * Reset a tournament's auction to a clean idle slate (creating the row if it's
- * missing). Called when going live so a lot left mid-bid in a prior session
- * never carries over — sold players and team budgets, which live on their own
- * rows, are untouched.
- */
-async function resetAuctionState(ctx: MutationCtx, tournamentId: Id<'tournaments'>) {
-  const existing = await ctx.db
-    .query('auctionState')
-    .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
-    .unique();
-  if (existing) {
-    await ctx.db.patch('auctionState', existing._id, {
-      activePlayerId: undefined,
-      currentBid: undefined,
-      leadingTeamId: undefined,
-      bidCount: 0,
-      call: undefined,
-      phase: 'idle',
-    });
-  } else {
-    await ctx.db.insert('auctionState', { tournamentId, bidCount: 0, phase: 'idle' });
-  }
-}
-
-/**
  * List the tournaments the caller can manage: super-admins see all, members see
  * only the ones they belong to.
  */
@@ -380,26 +355,18 @@ export const setLive = mutation({
     }
     await requirePlaceOnAir(ctx, args.tournamentId);
     await ctx.db.patch('tournaments', args.tournamentId, { status: 'live' });
-    // Resuming from a pause keeps the auction exactly as it was; only a genuine
-    // first go-live (nothing sold yet) clears out any stale mid-bid lot.
-    const anySold = await ctx.db
-      .query('players')
-      .withIndex('by_tournament_and_status', (q) => q.eq('tournamentId', args.tournamentId).eq('status', 'sold'))
-      .first();
-    if (anySold) {
-      await ensureAuctionState(ctx, args.tournamentId);
-    } else {
-      await resetAuctionState(ctx, args.tournamentId);
-    }
+    // The auction carries on as the console shows it, including a player who is
+    // up with bids taken. If that player was removed, `activeLot` reads it as idle.
+    await ensureAuctionState(ctx, args.tournamentId);
     return null;
   },
 });
 
 /**
  * Take a live tournament off air without ending it. Status drops back to
- * `draft` so the public live screen stops showing it, but every sold player,
- * team budget and match result stays put — pressing "Go live" again resumes
- * exactly where things left off.
+ * `draft` so the public live screen stops showing it, but the current player,
+ * their bids, every sold player, team budget and match result stay put —
+ * pressing "Go on air" again resumes exactly where things left off.
  */
 export const pause = mutation({
   args: { tournamentId: v.id('tournaments') },
