@@ -355,8 +355,8 @@ export const setLive = mutation({
     }
     await requirePlaceOnAir(ctx, args.tournamentId);
     await ctx.db.patch('tournaments', args.tournamentId, { status: 'live' });
-    // The auction carries on as the console shows it, including a player who is
-    // up with bids taken. If that player was removed, `activeLot` reads it as idle.
+    // Never reset it here: the auction carries on as the console shows it, even
+    // when a player is already up with bids taken.
     await ensureAuctionState(ctx, args.tournamentId);
     return null;
   },
