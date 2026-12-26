@@ -24,6 +24,7 @@ import { isFull, LIMITS } from '@/convex/lib/registration';
 import { FormEditor, hasUnsavedEdits } from '@/components/registration/FormEditor';
 import { ShareMessage } from '@/components/share/ShareButton';
 import { ShareOptions } from '@/components/share/ShareOptions';
+import { LoadingNote } from '@/components/shell/LoadingNote';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Badge } from '@/components/ui/badge';
@@ -40,7 +41,6 @@ import {
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Segmented } from '@/components/ui/segmented';
-import { Spinner } from '@/components/ui/spinner';
 import { attempt } from '@/helpers/errors';
 import { formatDateTime, formatRupees } from '@/helpers/format';
 import { shareRegistration } from '@/helpers/share';
@@ -63,7 +63,7 @@ export function SignupsView({ form }: { form: Form | null | undefined }) {
   const [status, setStatus] = useState<Status>('pending');
   const [editing, setEditing] = useState(false);
 
-  if (form === undefined) return <Spinner label="Loading sign-ups" />;
+  if (form === undefined) return <LoadingNote label="Loading sign-ups" />;
   if (form === null) {
     return (
       <EmptyState
@@ -236,7 +236,7 @@ function SignupList({ status }: { status: Status }) {
     loadMore,
   } = usePaginatedQuery(api.registrations.list, { tournamentId: id, status }, { initialNumItems: 30 });
 
-  if (loading === 'LoadingFirstPage') return <Spinner label="Loading sign-ups" />;
+  if (loading === 'LoadingFirstPage') return <LoadingNote label="Loading sign-ups" />;
   if (results.length === 0 && loading === 'Exhausted') {
     return <p className="py-8 text-center text-muted-foreground">{EMPTY[status]}</p>;
   }
@@ -287,7 +287,12 @@ function SignupCard({ registration: r }: { registration: Registration }) {
   }
 
   async function copyUtr() {
-    if (await attempt(() => navigator.clipboard.writeText(r.utr ?? ''), 'Could not copy the UTR')) {
+    if (
+      await attempt(
+        () => navigator.clipboard.writeText(r.utr ?? ''),
+        'Could not copy. Select the UTR and copy it instead.',
+      )
+    ) {
       toast.success('UTR copied');
     }
   }

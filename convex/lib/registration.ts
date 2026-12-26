@@ -91,12 +91,25 @@ export const DEFAULT_CONFIG: FormConfig = {
   customFields: [],
 };
 
+/** One question on the player's form: a fixed one, or one the organizer added. */
+export type FieldKey = 'name' | 'phone' | 'role' | 'photo' | 'utr' | 'screenshot' | `answer:${string}`;
+export const answerField = (id: string): FieldKey => `answer:${id}`;
+
+/** Something to put right, and the question it is about if there is one. */
+export type Problem = { message: string; field?: FieldKey };
+
 /**
  * A problem to show the person using the form. Convex hides plain `Error`
- * messages in production, but passes `ConvexError` data through.
+ * messages in production, but passes `ConvexError` data through. Only name a
+ * `field` for the player's form, because every other screen expects plain text.
  */
-export function fail(message: string): never {
-  throw new ConvexError(message);
+export function fail(message: string, field?: FieldKey): never {
+  throw new ConvexError(field ? { message, field } : message);
+}
+
+/** Read back what `fail` threw. */
+export function problemIn(error: ConvexError<string | Problem>): Problem {
+  return typeof error.data === 'string' ? { message: error.data } : error.data;
 }
 
 /** Collapse whitespace so " A.  Sharma " and "A. Sharma" are the same name. */
@@ -204,8 +217,11 @@ export function cleanConfig(config: FormConfig): FormConfig {
 function cleanAnswer(field: CustomField, input: string[]): string | null {
   const values = input.map((value) => value.trim()).filter(Boolean);
   if (values.length === 0) {
-    if (field.required)
-      fail(field.type === 'checkbox' ? `Please tick "${field.label}".` : `Please fill in "${field.label}".`);
+    if (field.required) {
+      const isChoice = field.type === 'select' || field.type === 'multiselect';
+      const act = field.type === 'checkbox' ? 'tick' : isChoice ? 'pick an option for' : 'fill in';
+      fail(`Please ${act} "${field.label}".`);
+    }
     return null;
   }
   if (field.type === 'multiselect') {
@@ -262,39 +278,74 @@ export type SubmissionInput = {
   hasScreenshot: boolean;
 };
 
-/** Validate a player's submission against the form and return exactly what should be stored. */
-export function cleanSubmission(form: FormConfig, input: SubmissionInput) {
-  const name = cleanText(input.name);
-  if (!name) fail('Please enter your name.');
-  checkLength(name, LIMITS.name, 'Your name');
-
-  const phone = normalizePhone(input.phone);
-  if (!phone) fail('Please enter a valid 10-digit mobile number.');
-
-  const { mode, options } = form.roleField;
-  const role = mode === 'off' ? undefined : cleanText(input.role ?? '') || undefined;
-  if (mode === 'required' && !role) fail('Please enter your role.');
-  if (role) {
-    checkLength(role, LIMITS.role, 'Your role');
-    if (options.length > 0 && !options.includes(role)) fail('Please pick one of the listed roles.');
+/** Check every question, so one try can point out everything that is wrong. Problems are in the order of the form. */
+function readSubmission(form: FormConfig, input: SubmissionInput) {
+  const problems: Problem[] = [];
+  function read<T>(field: FieldKey, rule: () => T): T | undefined {
+    try {
+      return rule();
+    } catch (e) {
+      if (!(e instanceof ConvexError)) throw e;
+      problems.push({ message: String(e.data), field });
+    }
   }
 
-  if (form.photoMode === 'required' && !input.hasPhoto) fail('Please add your photo.');
+  const name = read('name', () => {
+    const name = cleanText(input.name);
+    if (!name) fail('Please enter your name.');
+    checkLength(name, LIMITS.name, 'Your name');
+    return name;
+  });
+  const phone = read(
+    'phone',
+    () => normalizePhone(input.phone) ?? fail('Please enter a valid 10-digit mobile number.'),
+  );
+  const role = read('role', () => {
+    const { mode, options } = form.roleField;
+    const role = mode === 'off' ? undefined : cleanText(input.role ?? '') || undefined;
+    if (mode === 'required' && !role) fail(options.length > 0 ? 'Please pick your role.' : 'Please enter your role.');
+    if (role) {
+      checkLength(role, LIMITS.role, 'Your role');
+      if (options.length > 0 && !options.includes(role)) fail('Please pick one of the listed roles.');
+    }
+    return role;
+  });
+  read('photo', () => {
+    if (form.photoMode === 'required' && !input.hasPhoto) fail('Please add your photo.');
+  });
 
   const answers: StoredAnswer[] = [];
   for (const field of form.customFields) {
-    const value = cleanAnswer(field, input.answers.find((answer) => answer.fieldId === field.id)?.values ?? []);
-    if (value !== null) answers.push({ fieldId: field.id, label: field.label, value });
+    const value = read(answerField(field.id), () =>
+      cleanAnswer(field, input.answers.find((answer) => answer.fieldId === field.id)?.values ?? []),
+    );
+    if (value) answers.push({ fieldId: field.id, label: field.label, value });
   }
 
   let utr: string | undefined;
   if (form.feeAmount !== undefined) {
-    const typedUtr = form.utrMode === 'off' ? '' : (input.utr ?? '').trim();
-    if (typedUtr || form.utrMode === 'required') {
-      utr = normalizeUtr(typedUtr) ?? fail('Please enter the 12-digit UTR number from your UPI app.');
-    }
-    if (form.screenshotMode === 'required' && !input.hasScreenshot) fail('Please add your payment screenshot.');
+    utr = read('utr', () => {
+      const typedUtr = form.utrMode === 'off' ? '' : (input.utr ?? '').trim();
+      if (!typedUtr && form.utrMode !== 'required') return undefined;
+      return normalizeUtr(typedUtr) ?? fail('Please enter the 12-digit UTR number from your UPI app.');
+    });
+    read('screenshot', () => {
+      if (form.screenshotMode === 'required' && !input.hasScreenshot) fail('Please add your payment screenshot.');
+    });
   }
 
-  return { name, phone, role, answers, utr, feeAmount: form.feeAmount };
+  return { problems, name, phone, role, answers, utr };
+}
+
+/** Everything a player still has to put right, first question first. Empty means the server's own rules are met. */
+export function findProblems(form: FormConfig, input: SubmissionInput): Problem[] {
+  return readSubmission(form, input).problems;
+}
+
+/** Validate a player's submission against the form and return exactly what should be stored. */
+export function cleanSubmission(form: FormConfig, input: SubmissionInput) {
+  const { problems, name, phone, role, answers, utr } = readSubmission(form, input);
+  if (problems.length > 0) fail(problems[0].message, problems[0].field);
+  // Both are always asked for, so with no problems they are there.
+  return { name: name!, phone: phone!, role, answers, utr, feeAmount: form.feeAmount };
 }

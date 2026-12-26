@@ -1,6 +1,8 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query } from './_generated/server';
 import { requireAccessForPlayer, requireTournamentAccess, requireUser } from './lib/auth';
+import { isSquadFull } from './lib/budget';
+import { guardLeadingBid } from './lib/leadingBid';
 import { clearLot, insertPlayer, lotOf, refundTeam } from './lib/players';
 import { releaseRegistrationForPlayer } from './lib/registrationStore';
 
@@ -73,6 +75,7 @@ export const remove = mutation({
     await requireAccessForPlayer(ctx, args.playerId);
     const player = await ctx.db.get('players', args.playerId);
     if (!player) return null;
+    const checkLeadingBid = await guardLeadingBid(ctx, player.tournamentId);
 
     // If this player is the live lot, clear the auction state — otherwise the
     // console strands on a deleted active player and the live screen shows a
@@ -92,6 +95,7 @@ export const remove = mutation({
     await releaseRegistrationForPlayer(ctx, args.playerId);
 
     await ctx.db.delete('players', args.playerId);
+    await checkLeadingBid();
     return null;
   },
 });
@@ -107,6 +111,7 @@ export const remove = mutation({
  *
  * Refused while the player is up for bidding, or two teams could pay for them.
  * Once the result is showing, the bidding is over and they can be moved.
+ * Also refused for a team with a full squad, unless the player is already in it.
  */
 export const directAssign = mutation({
   args: {
@@ -122,6 +127,7 @@ export const directAssign = mutation({
     if ((await lotOf(ctx, player))?.phase === 'bidding') {
       throw new ConvexError(`${player.name} is up for bidding. Mark them sold or unsold in Auction, then assign them.`);
     }
+    const checkLeadingBid = await guardLeadingBid(ctx, player.tournamentId);
 
     // Undo any prior assignment first, refunding the previous team. This also
     // makes re-assigning to the *same* team a no-op net change to its budget.
@@ -130,6 +136,15 @@ export const directAssign = mutation({
     // Re-fetch the destination team after the refund (it may be the same team).
     const team = await ctx.db.get('teams', args.teamId);
     if (!team || team.tournamentId !== player.tournamentId) throw new ConvexError('Team not found');
+    const tournament = await ctx.db.get('tournaments', player.tournamentId);
+    if (!tournament) throw new ConvexError('Tournament not found');
+    // Changing the price of someone already in the team takes no extra place.
+    if (player.soldToTeamId !== team._id && isSquadFull(team, tournament)) {
+      throw new ConvexError(
+        `${team.name} have no place left in their squad. ` +
+          'Move a player out of the team first, or raise the squad size in Settings.',
+      );
+    }
     if (args.price > team.remainingBudget) throw new ConvexError('Team cannot afford this assignment');
 
     await ctx.db.patch('players', args.playerId, {
@@ -141,6 +156,7 @@ export const directAssign = mutation({
       remainingBudget: team.remainingBudget - args.price,
       playersWon: team.playersWon + 1,
     });
+    await checkLeadingBid();
     return null;
   },
 });
@@ -156,6 +172,7 @@ export const unassign = mutation({
     const player = await ctx.db.get('players', args.playerId);
     if (!player) throw new ConvexError('Player not found');
     if (player.status !== 'sold') return null;
+    const checkLeadingBid = await guardLeadingBid(ctx, player.tournamentId);
 
     await refundTeam(ctx, player);
 
@@ -168,6 +185,7 @@ export const unassign = mutation({
     // Their sale may still be on screen, where they would now read as unsold.
     const lot = await lotOf(ctx, player);
     if (lot?.phase === 'result') await clearLot(ctx, lot);
+    await checkLeadingBid();
     return null;
   },
 });

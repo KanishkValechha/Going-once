@@ -39,17 +39,24 @@ export async function requireSuperAdmin(ctx: AnyCtx): Promise<Doc<'users'>> {
 }
 
 /**
- * Gate per-tournament functions. Super-admins access any tournament; members
- * must have a `tournamentMembers` row for this tournament. Throws otherwise.
+ * Super-admins access any tournament; members must have a `tournamentMembers`
+ * row for this tournament.
  */
-export async function requireTournamentAccess(ctx: AnyCtx, tournamentId: Id<'tournaments'>): Promise<Doc<'users'>> {
-  const user = await requireUser(ctx);
-  if (user.role === 'admin') return user;
+export async function hasTournamentAccess(ctx: AnyCtx, user: Doc<'users'>, tournamentId: Id<'tournaments'>) {
+  if (user.role === 'admin') return true;
   const membership = await ctx.db
     .query('tournamentMembers')
     .withIndex('by_user_and_tournament', (q) => q.eq('userId', user._id).eq('tournamentId', tournamentId))
     .unique();
-  if (!membership) throw new ConvexError('Forbidden: no access to this tournament');
+  return membership !== null;
+}
+
+/** Gate per-tournament functions. Throws unless the caller has access. */
+export async function requireTournamentAccess(ctx: AnyCtx, tournamentId: Id<'tournaments'>): Promise<Doc<'users'>> {
+  const user = await requireUser(ctx);
+  if (!(await hasTournamentAccess(ctx, user, tournamentId))) {
+    throw new ConvexError('Forbidden: no access to this tournament');
+  }
   return user;
 }
 

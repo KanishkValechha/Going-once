@@ -1,8 +1,10 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query, MutationCtx, QueryCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
-import { requireTournamentAccess, requireUser } from './lib/auth';
+import { fillKnockout, type KnockoutChange } from './bracket';
+import { hasTournamentAccess, requireTournamentAccess, requireUser } from './lib/auth';
 import { MAX_ON_AIR } from './lib/limits';
+import { guardLeadingBid } from './lib/leadingBid';
 import { SPORTS, rulesOf, rulesProblem, rulesValidator, sportValidator, type Rules } from './lib/sports';
 import { upsertUserByEmail } from './users';
 
@@ -81,12 +83,18 @@ export const list = query({
   },
 });
 
-/** A single tournament by id (caller must have access). */
+/**
+ * The tournament behind a link. Null if the id is wrong, the tournament is gone
+ * or the caller isn't in it. They all look the same, so a link never gives away
+ * that a tournament exists.
+ */
 export const get = query({
-  args: { tournamentId: v.id('tournaments') },
+  args: { tournamentId: v.string() },
   handler: async (ctx, args) => {
-    await requireTournamentAccess(ctx, args.tournamentId);
-    return await ctx.db.get('tournaments', args.tournamentId);
+    const user = await requireUser(ctx);
+    const id = ctx.db.normalizeId('tournaments', args.tournamentId);
+    if (!id || !(await hasTournamentAccess(ctx, user, id))) return null;
+    return await ctx.db.get('tournaments', id);
   },
 });
 
@@ -261,6 +269,7 @@ export const create = mutation({
   },
 });
 
+/** Save the settings. Returns who changed if new points for a win changed the knockout, otherwise null. */
 export const update = mutation({
   args: {
     tournamentId: v.id('tournaments'),
@@ -274,7 +283,7 @@ export const update = mutation({
     minBidIncrement: v.optional(v.number()),
     minBid: v.optional(v.number()),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<KnockoutChange | null> => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
     if (!tournament) throw new ConvexError('Tournament not found');
@@ -296,6 +305,8 @@ export const update = mutation({
         throw new ConvexError('Scores are already in, so the scoring can’t change. Delete the matches first');
       }
     }
+
+    const checkLeadingBid = await guardLeadingBid(ctx, tournamentId);
 
     // Changing the per-team budget shifts every existing team's current balance
     // by the same delta (raise it and everyone gains headroom; lower it and
@@ -325,7 +336,21 @@ export const update = mutation({
     }
 
     await ctx.db.patch('tournaments', tournamentId, fields);
-    return null;
+    await checkLeadingBid();
+
+    // The points for a win decide the group tables, and those decide who is in the knockout.
+    const { winPoints } = rulesOf(tournament);
+    if (rulesOf({ ...tournament, ...fields }).winPoints === winPoints) return null;
+    const bracket = await ctx.db
+      .query('brackets')
+      .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
+      .unique();
+    if (!bracket) return null;
+    return await fillKnockout(
+      ctx,
+      bracket,
+      `a win has to stay worth ${winPoints} ${winPoints === 1 ? 'point' : 'points'}`,
+    );
   },
 });
 

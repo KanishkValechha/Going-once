@@ -1,16 +1,14 @@
 'use client';
 
-import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { api } from '@/convex/_generated/api';
+import type { api } from '@/convex/_generated/api';
 import { CallTrack } from '@/components/auction/CallTrack';
 import { ResultStamp } from '@/components/auction/ResultStamp';
 import { CourtLines } from '@/components/brand/CourtLines';
 import { Watermark } from '@/components/brand/Logo';
-import { LiveSquads } from '@/components/live/LiveSquads';
+import { LiveSquads, type Board } from '@/components/live/LiveSquads';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
-import { Spinner } from '@/components/ui/spinner';
 import { figureFit, nameFit, nameWidth } from '@/helpers/fit';
 import { formatAmount } from '@/helpers/format';
 import { cn } from '@/lib/utils';
@@ -21,17 +19,14 @@ type Ticker = FunctionReturnType<typeof api.auction.liveTicker>;
  * The auction as the room sees it: one column on a phone, and a stage with the
  * squads alongside on a projector or TV.
  */
-export function LiveAuction({ token }: { token: string }) {
-  const ticker = useQuery(api.auction.liveTicker, { token });
-  if (ticker === undefined) return <Spinner label="Joining the auction" />;
-
+export function LiveAuction({ ticker, board }: { ticker: Ticker; board: Board }) {
   return (
     <main className="grid flex-1 lg:-mt-(--header) lg:bg-court max-lg:content-start lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem] tv:grid-cols-[minmax(0,1fr)_42rem]">
       <Stage ticker={ticker} />
       <section className="bg-background px-4 py-6 sm:px-6 lg:mt-(--header) lg:px-8">
         <div className="tv:[zoom:1.4]">
           <h2 className="heading mb-3 text-2xl">Squads</h2>
-          <LiveSquads token={token} stage />
+          <LiveSquads board={board} stage />
         </div>
       </section>
       <p className="sr-only" aria-live="polite">

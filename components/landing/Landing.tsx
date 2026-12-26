@@ -23,6 +23,7 @@ import {
 import { TEAMS, clamp, ease, lerp, money, span, siteCode, useMedia, useReducedMotion } from '@/components/landing/kit';
 import { Share } from '@/components/landing/Share';
 import { HeaderWayIn, WayIn } from '@/components/landing/WayIn';
+import type { WayInState } from '@/components/landing/useWayIn';
 import s from './Landing.module.css';
 
 type Side = { team: string; score: [string, string] };
@@ -193,7 +194,7 @@ const More = () => (
 );
 
 /** The home page: one court from top to bottom, and a ball that follows the scroll down it. */
-export function Landing() {
+export function Landing({ visitor }: { visitor: WayInState }) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const bar = useRef<HTMLElement>(null);
@@ -248,11 +249,14 @@ export function Landing() {
       const style = getComputedStyle(node!);
       const family = style.getPropertyValue('--font-anybody').trim() || 'sans-serif';
       const body = style.getPropertyValue('--font-body').trim() || 'sans-serif';
+      // Each list ends with a stand-in Next makes from Arial. Most phones running Android have no Arial, and loading
+      // a face that isn't there fails, so only wait for the real font, which comes first.
+      const load = (font: string, list: string) => document.fonts.load(`${font} 40px ${list.split(',')[0]}`);
       const [{ createScene }] = await Promise.all([
         import('@/components/landing/scene'),
-        document.fonts.load(`900 40px ${family}`),
-        document.fonts.load(`900 condensed 40px ${family}`),
-        ...[500, 800, 900].map((weight) => document.fonts.load(`${weight} 40px ${body}`)),
+        load('900', family),
+        load('900 condensed', family),
+        ...[500, 800, 900].map((weight) => load(`${weight}`, body)),
       ]);
       if (stopped) return;
       const court = createScene(target, { display: family, body }, siteCode());
@@ -642,7 +646,7 @@ export function Landing() {
           ))}
         </nav>
         <div className={s.corner} data-on={midway || undefined}>
-          <HeaderWayIn className={s.small} />
+          <HeaderWayIn visitor={visitor} className={s.small} />
         </div>
       </header>
       <main className={s.main}>
@@ -658,7 +662,7 @@ export function Landing() {
                   <span className={s.extra}>Everyone follows on one live link.</span>
                 </p>
                 <div className={s.actions}>
-                  <WayIn className={s.button} noteClassName={s.note} />
+                  <WayIn visitor={visitor} className={s.button} noteClassName={s.note} />
                 </div>
                 <button type="button" className={s.cue} onClick={() => goTo(1)}>
                   <span>{flat ? 'See how it works' : 'Follow the ball'}</span> <ArrowDown aria-hidden />
@@ -907,7 +911,7 @@ export function Landing() {
         <h2>SOLD?</h2>
         <p className={s.last}>Then host your own tournament.</p>
         <div className={s.actions}>
-          <WayIn className={s.button} noteClassName={s.note} />
+          <WayIn visitor={visitor} className={s.button} noteClassName={s.note} />
         </div>
         <button type="button" className={s.home} aria-label="Going Once, back to the start" onClick={() => goTo(0)}>
           <span aria-hidden>

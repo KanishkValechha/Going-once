@@ -49,7 +49,9 @@ export function DrawMatches() {
         body="You need at least two teams before you can draw matches."
         action={
           <Button asChild>
-            <Link href={`/admin/${id}/squads`}>Add teams</Link>
+            <Link href={`/admin/${id}/squads`} prefetch>
+              Add teams
+            </Link>
           </Button>
         }
       />

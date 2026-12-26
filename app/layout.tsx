@@ -41,11 +41,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { accessToken } = await withAuth();
+  // The token stays on the server. What is left saves the browser a request before it can load anything.
+  const { accessToken, ...initialAuth } = await withAuth();
   return (
     <html lang="en" className={`${anybody.variable} ${sofiaSans.variable}`}>
       <body>
-        <ConvexClientProvider expectAuth={!!accessToken}>
+        <ConvexClientProvider expectAuth={!!accessToken} initialAuth={initialAuth}>
           <ConfirmProvider>{children}</ConfirmProvider>
         </ConvexClientProvider>
         <Toaster />

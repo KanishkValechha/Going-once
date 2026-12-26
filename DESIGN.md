@@ -51,6 +51,35 @@ the court of the sport they won, and
 the knockout moves above the groups. Names in `.display` never break inside a word: put them in an
 `@container` and cap the size with `nameFit()` from `helpers/fit.ts`. Bids use `figureFit()`.
 
+## Loading
+
+Don't let a page go blank or turn white while its data loads. Open it with the real header, the real band and the title if
+we know it, so the page keeps its shape when the data arrives. `components/shell/Frames.tsx` has a frame for the dashboard, for
+People, for every page of a tournament and for the auction console. A full load shows the same frame while it signs you
+in and checks that you're invited. Never show "You're not on the list yet" before the server has said so. If the check
+fails, say that instead.
+
+- Use what the last screen already knows. A tournament opened from the dashboard shows its Home page straight away.
+- A tab you have already seen opens at once. Load a tab's data with `useTournamentQuery()`, which keeps it up to date until
+  you leave the tournament. `TournamentProvider` also fetches what Matches, Table and Squads need before anyone taps them.
+  Don't add anything there that changes with every bid. The list under Sign-ups comes in pages, so it still loads again.
+- Until a tab's own data is in, show `<TabFrame>`, so the band and the title stay where they are. Every tab has one
+  line under its title, even when there is nothing to report yet.
+- Put `<LoadingNote>` where the content will be. It is a line of text that only appears after half a second, because words
+  that come and go faster than you can read them look like a flash. Waits that follow each other count as one.
+- No grey shapes or shimmer. They move without anything having changed (rule 7).
+- Give links between these pages `prefetch`, so a tap doesn't wait for the server.
+- Views inside a page, like the ones in Squads, change the address with `window.history.replaceState`, which doesn't wait
+  for the server either.
+
+## Wrong links and errors
+
+Both use `<GateScreen>`: what happened in plain words, then what to do about it.
+
+- A tournament that doesn't exist and one you haven't been added to look the same, so a link never gives away that a
+  tournament exists.
+- Only offer "Try again" when trying again can help.
+
 ## Projector
 
 The live page has a third size, `tv:`, from 1700px wide. While a match is on or a champion is known, the
@@ -62,6 +91,11 @@ buyer are the largest things in the room. The stage stays the height of the wind
 view, and seven squads or more get tighter rows. More than ten go down to one line each. `short:` is a
 phone with little height, such as a small one with the browser's bars showing. The scoring sheets use it to keep every
 button in reach without scrolling.
+
+The live page never goes blank. The server sends it with the tournament already in it, and if that takes too long the
+top of the page goes out alone, on blue. While it is open it follows the auction and the matches at the same time, so
+the auction stays up until the matches can replace it in one step. When you add something to it, load it in
+`app/live/page.tsx` and in `LiveScreen` instead of further down, or the room gets a spinner.
 
 ## Landing page
 
@@ -193,11 +227,30 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Player role, with suggestions     | `<RoleInput>`                         |
 | Start, score and finish a match   | `useScorePad()`                       |
 | Nothing here yet                  | `<EmptyState>`                        |
+| Still loading                     | `<LoadingNote>`, under a real band    |
 | Share a tournament                | `<ShareButton>`, `<ShareOptions>`     |
 | Dialog, or bottom sheet on phones | `<Dialog>`                            |
 
 Convex hides the text of a plain `Error` in production. Throw `ConvexError` for any message a person
-should read.
+should read, in the browser too. `errorMessage()` and `attempt()` show only that text. For any other
+error they show the fallback you pass, so say what to do next if there is something to do.
+
+### Mistakes in a form
+
+The sign-up form is several screens long on a phone, so pressing send takes people to the first question that is wrong.
+Follow it when another form gets that long.
+
+- Every wrong question is marked at once. The mark goes away by itself once the answer is right, and never appears
+  before the first try.
+- The message sits right under the control, so nothing moves under a thumb when it goes away. Under a long list of tick
+  boxes it sticks to the bottom of the screen. Use `error` on `<Field>`
+  and `invalidProps()` on the control, which ties the two together for a screen reader.
+- The page jumps there, near the top of the screen and clear of a phone's keyboard, and focus moves with it. Focus is
+  what gets the message read out, so it has no `role="alert"`.
+- A problem that isn't about one question, such as too many people sending at once, shows by the send button. A form
+  that closes or fills up says so in the notice that sticks to the top, and only there.
+- The rules are in `convex/lib/registration.ts` and run on both the phone and the server. A check only the server can do
+  names its question with `fail(message, field)`.
 
 ## Words
 

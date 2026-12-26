@@ -1,12 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useQuery } from 'convex/react';
 import { ArrowRight, Check, ChevronRight } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import { Band, PageBody } from '@/components/shell/Band';
 import { ShareLiveLink } from '@/components/shell/LiveLink';
-import { useTournament } from '@/components/shell/TournamentContext';
+import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { FinishTournament } from '@/components/settings/FinishTournament';
 import { LiveBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,7 +26,7 @@ export default function TournamentHome() {
         {progress.liveMatchCount > 0 && <LiveMatches />}
         <p className="mt-3 max-w-md text-lg text-white/90">{next.detail}</p>
         <Button variant="ball" size="lg" asChild className="mt-6 max-sm:w-full">
-          <Link href={next.href}>
+          <Link href={next.href} prefetch>
             {next.cta} <ArrowRight />
           </Link>
         </Button>
@@ -51,8 +50,8 @@ export default function TournamentHome() {
 
 /** Every match being played, with its score. */
 function LiveMatches() {
-  const { id, progress } = useTournament();
-  const matches = useQuery(api.bracket.view, { tournamentId: id })?.matches;
+  const { progress } = useTournament();
+  const matches = useTournamentQuery(api.bracket.view)?.matches;
   const live = matches?.filter((m) => m.isLive);
   return (
     <ul aria-label="On now" className="mt-4 flex flex-col gap-2 text-lg font-semibold sm:text-xl">
@@ -115,7 +114,7 @@ function stages(p: Progress, base: string, rosterSize: number, signups: number):
 /** The four stages as links, each with its own running count. */
 function RunOrder() {
   const { id, tournament, progress } = useTournament();
-  const form = useQuery(api.registrationForms.get, { tournamentId: id });
+  const form = useTournamentQuery(api.registrationForms.get);
   const list = stages(progress, `/admin/${id}`, tournament.rosterSize, form?.pendingCount ?? 0);
   const current = list.findIndex((s) => !s.done);
 
@@ -125,6 +124,7 @@ function RunOrder() {
         <li key={s.title}>
           <Link
             href={s.href}
+            prefetch
             aria-current={i === current ? 'step' : undefined}
             className="ruled-row flex min-h-20 items-center gap-4 py-3 transition-colors -outline-offset-3 hover:bg-court-tint"
           >

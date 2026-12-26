@@ -46,7 +46,7 @@ export function PlayersView({ players }: { players: PlayerWithImage[] }) {
           body="Add them one by one above, paste a whole list, or share a form and let them sign up."
           action={
             <Button variant="secondary" asChild>
-              <Link href="?view=signups" replace scroll={false}>
+              <Link href="?view=signups" replace scroll={false} prefetch>
                 Let players sign up
               </Link>
             </Button>

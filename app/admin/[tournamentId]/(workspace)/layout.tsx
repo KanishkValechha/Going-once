@@ -1,14 +1,21 @@
-import type { ReactNode } from 'react';
-import { TournamentHeader, TournamentTabBar } from '@/components/shell/TournamentNav';
+'use client';
 
-/** Each page inside starts with a <Band>, which carries on from the blue header. Every tournament screen except the auction console, which takes the whole screen. */
+import type { ReactNode } from 'react';
+import { LiveLinkButton } from '@/components/shell/LiveLink';
+import { useTournament } from '@/components/shell/TournamentContext';
+import { WorkspaceShell } from '@/components/shell/TournamentNav';
+
+/** Each page inside starts with a <Band>, which carries on from the blue header. */
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
+  const { id, tournament, progress } = useTournament();
   return (
-    // The tab row makes this header taller from `md` up.
-    <div className="[--header:calc(4rem+env(safe-area-inset-top))] md:[--header:calc(7rem+env(safe-area-inset-top))]">
-      <TournamentHeader />
-      <main className="pb-28 md:pb-16">{children}</main>
-      <TournamentTabBar />
-    </div>
+    <WorkspaceShell
+      id={id}
+      name={tournament.name}
+      live={progress.liveMatchCount > 0}
+      action={<LiveLinkButton onCourt />}
+    >
+      {children}
+    </WorkspaceShell>
   );
 }

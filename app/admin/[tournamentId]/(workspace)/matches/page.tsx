@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery } from 'convex/react';
+import { useMutation } from 'convex/react';
 import { Shuffle, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
@@ -11,29 +11,26 @@ import { FixtureSheet } from '@/components/matches/FixtureSheet';
 import { MatchBand } from '@/components/matches/LiveScore';
 import { MatchList } from '@/components/matches/MatchList';
 import { useScorePad } from '@/components/matches/ScorePad';
-import { Band, PageBody } from '@/components/shell/Band';
-import { useTournament } from '@/components/shell/TournamentContext';
+import { PageBody, TitleBand } from '@/components/shell/Band';
+import { TabFrame } from '@/components/shell/Frames';
+import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
-import { Spinner } from '@/components/ui/spinner';
 import { attempt } from '@/helpers/errors';
 import { matchTally, playedLine, type BracketView } from '@/helpers/matches';
 import { FORMAT_LABEL } from '@/helpers/tournament';
 
 export default function MatchesPage() {
-  const { id } = useTournament();
-  const data = useQuery(api.bracket.view, { tournamentId: id });
+  const data = useTournamentQuery(api.bracket.view);
 
-  if (data === undefined) return <Spinner label="Loading matches" />;
+  if (data === undefined) return <TabFrame title="Matches" label="Loading matches" />;
   return data ? <MatchDay data={data} /> : <NotDrawn />;
 }
 
 function NotDrawn() {
   return (
     <>
-      <Band>
-        <h1 className="display text-4xl sm:text-6xl">Matches</h1>
-      </Band>
+      <TitleBand title="Matches" detail="No matches drawn yet." />
       <PageBody>
         <DrawMatches />
       </PageBody>

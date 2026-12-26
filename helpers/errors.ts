@@ -2,13 +2,13 @@ import { ConvexError } from 'convex/values';
 import { toast } from 'sonner';
 
 /**
- * The message to show for a failed call. The backend throws ConvexError for
- * anything meant for people; every other server error is redacted in
- * production, so it gets the fallback.
+ * The message to show for a failure. Text in a ConvexError is written for
+ * people. Anything else is technical, whether it comes from the server or the
+ * browser, so it goes to the console and people get the fallback.
  */
 export function errorMessage(e: unknown, fallback: string): string {
   if (e instanceof ConvexError && typeof e.data === 'string') return e.data;
-  if (e instanceof Error && e.message && !e.message.startsWith('[CONVEX')) return e.message;
+  console.error(e);
   return fallback;
 }
 
@@ -18,7 +18,9 @@ export async function attempt(run: () => Promise<unknown>, fallback: string): Pr
     await run();
     return true;
   } catch (e) {
-    toast.error(errorMessage(e, fallback));
+    const message = errorMessage(e, fallback);
+    // Four seconds is the usual time, too short to read a message of two or three sentences.
+    toast.error(message, { duration: Math.max(4000, message.length * 60) });
     return false;
   }
 }

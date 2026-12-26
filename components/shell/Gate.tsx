@@ -29,20 +29,18 @@ export function FullScreenSpinner({ label }: { label?: string }) {
   );
 }
 
-/** Shows children only once the visitor is signed in. */
-export function SignedIn({ children }: { children: ReactNode }) {
+/** Shows children only once the visitor is signed in, and `loading` until we know. */
+export function SignedIn({ loading, children }: { loading: ReactNode; children: ReactNode }) {
   return (
     <>
-      <AuthLoading>
-        <FullScreenSpinner label="Signing you in" />
-      </AuthLoading>
+      <AuthLoading>{loading}</AuthLoading>
       <Unauthenticated>
         <GateScreen
           title="Sign in to run your tournament"
           body="Set up teams, run the auction and keep the score."
           action={
             <Button variant="ball" size="lg" asChild>
-              <a href="/sign-in">Sign in</a>
+              <a href="/sign-in?again">Sign in</a>
             </Button>
           }
         />
