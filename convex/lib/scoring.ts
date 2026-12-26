@@ -12,7 +12,7 @@ export const sideValidator = v.union(v.literal('A'), v.literal('B'));
 export const setValidator = v.object({ a: v.number(), b: v.number() });
 export type SetScore = Infer<typeof setValidator>;
 
-export const inningsValidator = v.object({
+const inningsValidator = v.object({
   runs: v.number(),
   wickets: v.number(),
   /** Legal deliveries only. */

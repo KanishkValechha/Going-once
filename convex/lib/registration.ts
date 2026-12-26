@@ -8,10 +8,10 @@ import { ConvexError, Infer, v } from 'convex/values';
  * contact someone without them. Everything else is up to the organizer.
  */
 
-export const fieldModeValidator = v.union(v.literal('off'), v.literal('optional'), v.literal('required'));
+const fieldModeValidator = v.union(v.literal('off'), v.literal('optional'), v.literal('required'));
 export type FieldMode = Infer<typeof fieldModeValidator>;
 
-export const customFieldValidator = v.object({
+const customFieldValidator = v.object({
   // Stable across edits, so renaming a question never detaches its answers.
   id: v.string(),
   label: v.string(),
@@ -31,7 +31,7 @@ export const customFieldValidator = v.object({
 });
 export type CustomField = Infer<typeof customFieldValidator>;
 
-export const roleFieldValidator = v.object({
+const roleFieldValidator = v.object({
   mode: fieldModeValidator,
   // Empty means the player types their role freely.
   options: v.array(v.string()),
@@ -61,7 +61,7 @@ export type AnswerInput = Infer<typeof answerInputValidator>;
 
 /** An answer as stored. The label is copied so later form edits can't change what was asked. */
 export const storedAnswerValidator = v.object({ fieldId: v.string(), label: v.string(), value: v.string() });
-export type StoredAnswer = Infer<typeof storedAnswerValidator>;
+type StoredAnswer = Infer<typeof storedAnswerValidator>;
 
 export const LIMITS = {
   customFields: 20,
@@ -113,7 +113,7 @@ export function problemIn(error: ConvexError<string | Problem>): Problem {
 }
 
 /** Collapse whitespace so " A.  Sharma " and "A. Sharma" are the same name. */
-export function cleanText(value: string): string {
+function cleanText(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
 }
 
@@ -132,7 +132,7 @@ export function normalizeUtr(value: string): string | null {
   return /^\d{12}$/.test(digits) ? digits : null;
 }
 
-export function isUpiId(value: string): boolean {
+function isUpiId(value: string): boolean {
   return /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/.test(value);
 }
 
@@ -268,7 +268,7 @@ export function imagesAsked(form: FormConfig) {
 }
 
 /** What a player sends in, minus the image bytes. */
-export type SubmissionInput = {
+type SubmissionInput = {
   name: string;
   phone: string;
   role?: string;

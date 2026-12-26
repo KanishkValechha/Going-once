@@ -45,17 +45,15 @@ function RoleSelect({
   id,
   value,
   onChange,
-  disabled,
   label,
 }: {
   id?: string;
   value: UserRole;
   onChange: (role: UserRole) => void;
-  disabled?: boolean;
   label?: string;
 }) {
   return (
-    <Select value={value} onValueChange={(v) => onChange(v as UserRole)} disabled={disabled}>
+    <Select value={value} onValueChange={(v) => onChange(v as UserRole)}>
       <SelectTrigger id={id} aria-label={label}>
         <SelectValue />
       </SelectTrigger>

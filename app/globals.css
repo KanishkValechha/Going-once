@@ -35,19 +35,10 @@
   --card-foreground: var(--ink);
   --popover: #ffffff;
   --popover-foreground: var(--ink);
-  --muted: #e8edf5;
   --muted-foreground: #4d5c78;
   --border: #d3dbe8;
   --input: #8593ac;
   --ring: #0f4cd6;
-
-  /* Roles */
-  --primary: var(--court);
-  --primary-foreground: #ffffff;
-  --secondary: #ffffff;
-  --secondary-foreground: var(--ink);
-  --accent: var(--ball);
-  --accent-foreground: var(--ink);
 
   /* Status. Tints carry the text colour beside them at AA or better. */
   --positive: #0a7548;
@@ -64,7 +55,6 @@
 
   /* How tall the header above a <Band> is. */
   --header: calc(4.5rem + env(safe-area-inset-top));
-  --live-tint: #fde7e5;
 }
 
 @theme inline {
@@ -84,18 +74,10 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
-  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
 
   --color-positive: var(--positive);
   --color-positive-tint: var(--positive-tint);
@@ -104,7 +86,6 @@
   --color-warning: var(--warning);
   --color-warning-tint: var(--warning-tint);
   --color-live: var(--live);
-  --color-live-tint: var(--live-tint);
   --color-whatsapp: var(--whatsapp);
   --color-whatsapp-deep: var(--whatsapp-deep);
 

@@ -1,5 +1,5 @@
 /** Most waits are over before this. Words that come and go faster than you can read them only look like a flash. */
-export const LONG_WAIT_MS = 500;
+const LONG_WAIT_MS = 500;
 
 /**
  * Tells everyone who is waiting once a wait is long enough to mention. Opening a page is often several waits in a

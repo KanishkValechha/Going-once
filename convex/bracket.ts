@@ -242,7 +242,7 @@ async function applyKnockoutResult(ctx: MutationCtx, match: Doc<'matches'>, winn
 // Standings (for round robin & group stages).
 // ---------------------------------------------------------------------------
 
-export type Standing = {
+type Standing = {
   teamId: Id<'teams'>;
   played: number;
   win: number;

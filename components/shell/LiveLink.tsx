@@ -27,7 +27,7 @@ import { useTournament } from './TournamentContext';
  * "On air" means the public link works. It is separate from which stage the
  * tournament is in, so it gets its own control in every tournament header.
  */
-export function LiveLinkButton({ onCourt = false }: { onCourt?: boolean }) {
+export function LiveLinkButton() {
   const { tournament } = useTournament();
   const onAir = tournament.status === 'live';
   // A finished tournament is closed, but its link keeps working, so it isn't "off air".
@@ -37,20 +37,14 @@ export function LiveLinkButton({ onCourt = false }: { onCourt?: boolean }) {
       <DialogTrigger asChild>
         <Button
           // Lit up like a studio sign: solid while on air, an outline while off.
-          variant={onCourt && !onAir ? 'on-court' : 'secondary'}
-          className={cn(onCourt && onAir && 'border-white')}
+          variant={onAir ? 'secondary' : 'on-court'}
+          className={cn(onAir && 'border-white')}
           aria-label={onAir ? 'On air. Share live link' : over ? 'Finished. Share the results' : 'Off air. Go on air'}
         >
           {over ? (
             <Check />
           ) : (
-            <span
-              aria-hidden
-              className={cn(
-                'size-2.5 rounded-full',
-                onAir ? 'bg-live' : onCourt ? 'border-2 border-white' : 'bg-input',
-              )}
-            />
+            <span aria-hidden className={cn('size-2.5 rounded-full', onAir ? 'bg-live' : 'border-2 border-white')} />
           )}
           {onAir ? 'On air' : over ? 'Finished' : 'Off air'}
         </Button>
