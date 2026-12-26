@@ -5,6 +5,7 @@ import { useMutation } from 'convex/react';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
+import { otherCaptain, whyNoMoreCaptains } from '@/convex/lib/captains';
 import type { Id, PlayerWithImage } from '@/types';
 import { PhotoField, type PickedPhoto } from '@/components/squads/PhotoField';
 import { useTournament } from '@/components/shell/TournamentContext';
@@ -31,20 +32,40 @@ import { useEdits } from '@/helpers/useEdits';
 
 const NO_TEAM = 'none';
 
+const toDeal = ({ teamId, price }: { teamId: string; price: string }) =>
+  teamId === NO_TEAM ? null : { teamId: teamId as Id<'teams'>, price: Number(price) };
+
 /** Everything about one player, saved with one button. */
-export function PlayerSheet({ player, onClose }: { player: PlayerWithImage | null; onClose: () => void }) {
+export function PlayerSheet({
+  players,
+  openId,
+  onClose,
+}: {
+  players: PlayerWithImage[];
+  openId: Id<'players'> | null;
+  onClose: () => void;
+}) {
+  const player = players.find((p) => p._id === openId);
   return (
-    <Dialog open={player !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>{player && <PlayerForm key={player._id} player={player} onClose={onClose} />}</DialogContent>
+    <Dialog open={!!player} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        {player && <PlayerForm key={player._id} player={player} players={players} onClose={onClose} />}
+      </DialogContent>
     </Dialog>
   );
 }
 
-function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () => void }) {
+function PlayerForm({
+  player,
+  players,
+  onClose,
+}: {
+  player: PlayerWithImage;
+  players: PlayerWithImage[];
+  onClose: () => void;
+}) {
   const { teams, tournament } = useTournament();
   const update = useMutation(api.players.update);
-  const directAssign = useMutation(api.players.directAssign);
-  const unassign = useMutation(api.players.unassign);
   const remove = useMutation(api.players.remove);
   const uploadUrl = useMutation(api.players.generateUploadUrl);
   const confirm = useConfirm();
@@ -81,6 +102,16 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
   const priceValid =
     deal.teamId === NO_TEAM || (deal.price.trim() !== '' && Number.isFinite(priceValue) && priceValue >= 0);
 
+  const captainProblem = captain.on ? whyNotCaptain() : null;
+  function whyNotCaptain() {
+    const other = otherCaptain(players, deal.teamId, player._id);
+    if (other) {
+      return `${teams.find((t) => t._id === deal.teamId)?.name} already have a captain, ${other.name}. Untick them first, or pick another team.`;
+    }
+    if (player.isCaptain) return null;
+    return whyNoMoreCaptains({ captains: players.filter((p) => p.isCaptain).length, teams: teams.length });
+  }
+
   // Amounts whose field is hidden for now. Kept out of the edits, where they would count as a change.
   const [hidden, setHidden] = useState({ price: '0', min: '' });
   function pickTeam(teamId: string) {
@@ -93,15 +124,10 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
     set({ captain: { on, min: on ? hidden.min : '' } });
   }
 
-  function saveDeal({ teamId, price }: typeof deal) {
-    if (teamId === NO_TEAM) return unassign({ playerId: player._id });
-    return directAssign({ playerId: player._id, teamId: teamId as Id<'teams'>, price: Number(price) });
-  }
-
   async function save(e: FormEvent) {
     e.preventDefault();
     const sheet = e.currentTarget;
-    if (!form.name.trim() || !priceValid) return;
+    if (!form.name.trim() || !priceValid || captainProblem) return;
     const edits = await resolve(confirm);
     if (!edits) return;
     const { changed } = edits;
@@ -109,17 +135,14 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
     let ok = await send(changed, () =>
       attempt(
         () =>
-          // Sent together, so a sale can't come in between and be undone.
-          Promise.all([
-            update({
-              playerId: player._id,
-              name: changed.name?.trim(),
-              role: changed.role?.trim(),
-              isCaptain: changed.captain?.on,
-              captainMinBid: changed.captain?.on && changed.captain.min ? Number(changed.captain.min) : undefined,
-            }),
-            changed.deal && saveDeal(changed.deal),
-          ]),
+          update({
+            playerId: player._id,
+            name: changed.name?.trim(),
+            role: changed.role?.trim(),
+            isCaptain: changed.captain?.on,
+            captainMinBid: changed.captain?.on && changed.captain.min ? Number(changed.captain.min) : undefined,
+            deal: changed.deal && toDeal(changed.deal),
+          }),
         'Could not save the player',
       ),
     );
@@ -197,9 +220,18 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
 
         <div>
           <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
-            <Checkbox checked={captain.on} onCheckedChange={(c) => setCaptain(c === true)} />
+            <Checkbox
+              checked={captain.on}
+              aria-describedby={captainProblem ? 'edit-captain-problem' : undefined}
+              onCheckedChange={(c) => setCaptain(c === true)}
+            />
             Captain
           </label>
+          {captainProblem && (
+            <p id="edit-captain-problem" role="alert" className="text-[0.9375rem] text-destructive">
+              {captainProblem}
+            </p>
+          )}
           {captain.on && (
             <Field
               label="Captain’s minimum bid"
@@ -266,7 +298,7 @@ function PlayerForm({ player, onClose }: { player: PlayerWithImage; onClose: () 
         <Button variant="secondary" onClick={onClose} disabled={busy}>
           Cancel
         </Button>
-        <Button type="submit" disabled={busy || !form.name.trim() || !priceValid}>
+        <Button type="submit" disabled={busy || !form.name.trim() || !priceValid || !!captainProblem}>
           {busy ? 'Saving…' : 'Save player'}
         </Button>
       </DialogFooter>

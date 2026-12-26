@@ -257,5 +257,6 @@ Follow it when another form gets that long.
 - **On air / Off air**: whether the public link works. This is separate from the stage.
 - **Stages**: Setting up, Auction, Matches, Finished.
 - **Places**: Home, Squads, Auction, Matches, Table.
+- **Captain**: who leads a team. Each team has one, so there are never more captains than teams.
 - **Sign-ups**: people who filled in the registration form. They become players once approved.
 - Use sentence case. Say points, not credits. Say sold and unsold, not won and passed.

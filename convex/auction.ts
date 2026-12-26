@@ -3,6 +3,7 @@ import { mutation, query, QueryCtx, MutationCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { budgetStatus, canTeamAfford, isSquadFull, maxAffordableBid, playerMinBid } from './lib/budget';
+import { captainInTheWay, listCaptains, otherCaptain } from './lib/captains';
 import { nextBid } from './lib/increment';
 import { refundTeam } from './lib/players';
 import { resolveViewer } from './lib/viewer';
@@ -227,6 +228,10 @@ export const placeBid = mutation({
           : 'Team cannot afford this bid given its remaining roster slots',
       );
     }
+    const captain = await captainInTheWay(ctx, player, team._id);
+    if (captain) {
+      throw new ConvexError(`${team.name} already have a captain, ${captain.name}. Take a bid from another team.`);
+    }
 
     const newBidCount = state.bidCount + 1;
     await ctx.db.patch('auctionState', state._id, {
@@ -320,6 +325,12 @@ export const markSold = mutation({
           ? `${team.name} have no place left in their squad. `
           : `${team.name} can’t pay ${state.currentBid.toLocaleString('en-US')} and still fill their squad. `) +
           'Undo the bid or mark the player unsold.',
+      );
+    }
+    const captain = await captainInTheWay(ctx, player, team._id);
+    if (captain) {
+      throw new ConvexError(
+        `${team.name} already have a captain, ${captain.name}. Undo the bid or mark the player unsold.`,
       );
     }
 
@@ -603,6 +614,7 @@ export const consoleState = query({
         }
       : null;
 
+    const captains = displayed?.isCaptain ? await listCaptains(ctx, args.tournamentId) : [];
     const teamsFull = teams.filter((t) => t.playersWon >= tournament.rosterSize).length;
     const availableCount = await ctx.db
       .query('players')
@@ -625,6 +637,8 @@ export const consoleState = query({
         ...t,
         maxBid: maxAffordableBid(t, tournament),
         budgetStatus: budgetStatus(t, tournament),
+        // The player who is up is a captain, and this team already has one.
+        captainTaken: displayed !== null && otherCaptain(captains, t._id, displayed._id) !== null,
         roster: rosterByTeam.get(t._id) ?? [],
       })),
     };
