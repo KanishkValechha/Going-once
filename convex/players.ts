@@ -50,7 +50,8 @@ export const update = mutation({
     playerId: v.id('players'),
     name: v.optional(v.string()),
     role: v.optional(v.string()),
-    captainMinBid: v.optional(v.number()),
+    // Null goes back to the tournament's minimum. Leaving it out changes nothing.
+    captainMinBid: v.optional(v.union(v.number(), v.null())),
     imageStorageId: v.optional(v.id('_storage')),
     isCaptain: v.optional(v.boolean()),
   },
@@ -63,7 +64,7 @@ export const update = mutation({
     // A per-captain minimum bid only applies to captains: explicitly clear it
     // when a player is demoted so no stale captain bid lingers (patch removes a
     // field when set to undefined).
-    if (args.isCaptain === false) fields.captainMinBid = undefined;
+    if (args.isCaptain === false || args.captainMinBid === null) fields.captainMinBid = undefined;
     await ctx.db.patch('players', playerId, fields);
     return null;
   },
