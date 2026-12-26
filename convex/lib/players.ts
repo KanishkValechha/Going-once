@@ -56,3 +56,9 @@ export async function refundTeam(ctx: MutationCtx, player: Doc<'players'>) {
     playersWon: Math.max(0, team.playersWon - 1),
   });
 }
+
+/** Put a player back in the pool, for sale again. If they were sold, their team is paid back. */
+export async function returnToPool(ctx: MutationCtx, player: Doc<'players'>) {
+  await refundTeam(ctx, player);
+  await ctx.db.patch('players', player._id, { status: 'available', soldToTeamId: undefined, soldPrice: undefined });
+}
