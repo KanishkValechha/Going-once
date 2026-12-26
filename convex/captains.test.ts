@@ -55,6 +55,19 @@ describe('choosing captains', () => {
     await setCaptain(isha, true);
   });
 
+  test('finds every captain in a tournament with a lot of players', async () => {
+    await t.run(async (ctx) => {
+      const extra = { tournamentId, isCaptain: false, status: 'sold', soldToTeamId: lions, soldPrice: 0 } as const;
+      for (let i = 0; i < 1000; i++) await ctx.db.insert('players', { ...extra, name: `Player ${i}`, sortOrder: 9 });
+    });
+    const last = await addPlayer('Zoya Ali', true);
+    await expect(setCaptain(isha, true)).rejects.toThrow('There is already a captain for every team.');
+    await assign(last, bears);
+    await setCaptain(asha, false);
+    await setCaptain(dev, true);
+    await expect(assign(dev, bears)).rejects.toThrow('Bears already have a captain, Zoya Ali.');
+  });
+
   test('is refused for a player whose team has a captain, until that one is unticked', async () => {
     await assign(dev, lions);
     await expect(setCaptain(dev, true)).rejects.toThrow(taken);
@@ -77,6 +90,7 @@ describe('assigning a captain by hand', () => {
   test('is refused for a team that has one, and charges nobody', async () => {
     await assign(dev, bears, 300);
     await expect(assign(dev, lions, 100)).rejects.toThrow(taken);
+    expect(await player(dev)).toMatchObject({ status: 'sold', soldToTeamId: bears, soldPrice: 300 });
     expect(await team(lions)).toMatchObject({ remainingBudget: 800, playersWon: 1 });
     expect(await team(bears)).toMatchObject({ remainingBudget: 700, playersWon: 1 });
   });
@@ -105,7 +119,9 @@ describe('changing the team and captain in one save', () => {
 
   test('saves nothing and charges nobody if either is refused', async () => {
     await expect(save(dev, true, lions)).rejects.toThrow(taken);
-    expect(await player(dev)).toMatchObject({ isCaptain: false, status: 'available' });
+    const saved = await player(dev);
+    expect(saved).toMatchObject({ isCaptain: false, status: 'available' });
+    expect(saved.soldToTeamId).toBeUndefined();
     expect(await team(lions)).toMatchObject({ remainingBudget: 800, playersWon: 1 });
   });
 

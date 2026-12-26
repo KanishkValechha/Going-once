@@ -23,24 +23,25 @@ export function whyCaptainsNeedTeam(name: string, { captains, teams }: { captain
   return `${name} can’t be removed while there is a captain for every team. First untick one in Squads, under Captains`;
 }
 
+/** Every captain in a tournament, by index so that none is missed however many players there are. */
+export async function listCaptains(ctx: QueryCtx, tournamentId: Id<'tournaments'>) {
+  return await ctx.db
+    .query('players')
+    .withIndex('by_tournament_and_isCaptain', (q) => q.eq('tournamentId', tournamentId).eq('isCaptain', true))
+    .take(1000);
+}
+
 /** The captain who keeps this player out of a team, or null. Only another captain is ever in the way. */
 export async function captainInTheWay(ctx: QueryCtx, player: Doc<'players'>, teamId: Id<'teams'>) {
   if (!player.isCaptain) return null;
-  const sold = await ctx.db
-    .query('players')
-    .withIndex('by_tournament_and_status', (q) => q.eq('tournamentId', player.tournamentId).eq('status', 'sold'))
-    .take(1000);
-  return otherCaptain(sold, teamId, player._id);
+  return otherCaptain(await listCaptains(ctx, player.tournamentId), teamId, player._id);
 }
 
 export async function countCaptainsAndTeams(ctx: QueryCtx, tournamentId: Id<'tournaments'>) {
-  const players = await ctx.db
-    .query('players')
-    .withIndex('by_tournament_and_sortOrder', (q) => q.eq('tournamentId', tournamentId))
-    .take(1000);
+  const captains = await listCaptains(ctx, tournamentId);
   const teams = await ctx.db
     .query('teams')
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
     .take(100);
-  return { captains: players.filter((p) => p.isCaptain).length, teams: teams.length };
+  return { captains: captains.length, teams: teams.length };
 }

@@ -3,7 +3,7 @@ import { mutation, query, QueryCtx, MutationCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { budgetStatus, canTeamAfford, isSquadFull, maxAffordableBid, playerMinBid } from './lib/budget';
-import { captainInTheWay, otherCaptain } from './lib/captains';
+import { captainInTheWay, listCaptains, otherCaptain } from './lib/captains';
 import { nextBid } from './lib/increment';
 import { refundTeam } from './lib/players';
 import { resolveViewer } from './lib/viewer';
@@ -614,6 +614,7 @@ export const consoleState = query({
         }
       : null;
 
+    const captains = displayed?.isCaptain ? await listCaptains(ctx, args.tournamentId) : [];
     const teamsFull = teams.filter((t) => t.playersWon >= tournament.rosterSize).length;
     const availableCount = await ctx.db
       .query('players')
@@ -637,7 +638,7 @@ export const consoleState = query({
         maxBid: maxAffordableBid(t, tournament),
         budgetStatus: budgetStatus(t, tournament),
         // The player who is up is a captain, and this team already has one.
-        captainTaken: !!displayed?.isCaptain && otherCaptain(soldPlayers, t._id, displayed._id) !== null,
+        captainTaken: displayed !== null && otherCaptain(captains, t._id, displayed._id) !== null,
         roster: rosterByTeam.get(t._id) ?? [],
       })),
     };
