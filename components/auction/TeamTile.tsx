@@ -15,6 +15,7 @@ export function TeamTile({
   amount,
   leading,
   low,
+  captainTaken,
   disabled,
   shortcut,
   onBid,
@@ -28,13 +29,17 @@ export function TeamTile({
   amount: number;
   leading: boolean;
   low: boolean;
+  /** A captain is up, and this team already has one. */
+  captainTaken: boolean;
   disabled: boolean;
   shortcut: string | null;
   onBid: () => void;
 }) {
   const full = playersWon >= rosterSize;
-  const priced = !full && amount > maxBid;
-  const blocked = full || priced;
+  const closed = full || captainTaken;
+  const priced = !closed && amount > maxBid;
+  const blocked = closed || priced;
+  const closedLabel = full ? 'Squad full' : 'Has a captain';
 
   return (
     <button
@@ -71,8 +76,8 @@ export function TeamTile({
       </span>
       {/* Narrow tiles put the limits on their own line, so a five-figure bid still fits. */}
       <span className="flex w-full flex-col gap-1 @min-[14rem]:flex-row @min-[14rem]:items-end @min-[14rem]:justify-between">
-        {leading || full ? (
-          <span className="heading text-xl lg:@min-[14rem]:text-3xl">{leading ? 'Leading' : 'Squad full'}</span>
+        {leading || closed ? (
+          <span className="heading text-xl lg:@min-[14rem]:text-3xl">{leading ? 'Leading' : closedLabel}</span>
         ) : (
           <span
             className={cn(
@@ -90,7 +95,7 @@ export function TeamTile({
             leading ? 'text-white' : 'text-muted-foreground',
           )}
         >
-          {!full && (
+          {!closed && (
             <span
               className={cn(
                 !leading &&

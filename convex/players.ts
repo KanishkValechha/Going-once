@@ -1,7 +1,9 @@
 import { ConvexError, v } from 'convex/values';
-import { mutation, query } from './_generated/server';
+import type { Doc, Id } from './_generated/dataModel';
+import { mutation, query, type MutationCtx } from './_generated/server';
 import { requireAccessForPlayer, requireTournamentAccess, requireUser } from './lib/auth';
 import { isSquadFull } from './lib/budget';
+import { captainInTheWay, countCaptainsAndTeams, whyNoMoreCaptains } from './lib/captains';
 import { guardLeadingBid } from './lib/leadingBid';
 import { clearLot, insertPlayer, lotOf, refundTeam } from './lib/players';
 import { releaseRegistrationForPlayer } from './lib/registrationStore';
@@ -24,6 +26,20 @@ export const listByTournament = query({
   },
 });
 
+async function requireRoomForCaptain(ctx: MutationCtx, tournamentId: Id<'tournaments'>) {
+  const reason = whyNoMoreCaptains(await countCaptainsAndTeams(ctx, tournamentId));
+  if (reason) throw new ConvexError(reason);
+}
+
+/** Throws if this player can't join the team because both they and somebody in it are captains. */
+async function requireNoOtherCaptain(ctx: MutationCtx, player: Doc<'players'>, team: Doc<'teams'>) {
+  const captain = await captainInTheWay(ctx, player, team._id);
+  if (captain)
+    throw new ConvexError(
+      `${team.name} already have a captain, ${captain.name}. Untick them first, in Squads under Captains.`,
+    );
+}
+
 export const create = mutation({
   args: {
     tournamentId: v.id('tournaments'),
@@ -35,6 +51,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
+    if (args.isCaptain) await requireRoomForCaptain(ctx, args.tournamentId);
     return await insertPlayer(ctx, args.tournamentId, {
       name: args.name,
       role: args.role,
@@ -56,6 +73,14 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     await requireAccessForPlayer(ctx, args.playerId);
+    const player = await ctx.db.get('players', args.playerId);
+    if (!player) throw new ConvexError('Player not found');
+    if (args.isCaptain && !player.isCaptain) {
+      await requireRoomForCaptain(ctx, player.tournamentId);
+      const team = player.status === 'sold' && player.soldToTeamId && (await ctx.db.get('teams', player.soldToTeamId));
+      if (team) await requireNoOtherCaptain(ctx, { ...player, isCaptain: true }, team);
+    }
+    const checkLeadingBid = await guardLeadingBid(ctx, player.tournamentId);
     const { playerId, ...patch } = args;
     const fields: Record<string, unknown> = Object.fromEntries(
       Object.entries(patch).filter(([, val]) => val !== undefined),
@@ -65,6 +90,7 @@ export const update = mutation({
     // field when set to undefined).
     if (args.isCaptain === false) fields.captainMinBid = undefined;
     await ctx.db.patch('players', playerId, fields);
+    await checkLeadingBid();
     return null;
   },
 });
@@ -111,7 +137,8 @@ export const remove = mutation({
  *
  * Refused while the player is up for bidding, or two teams could pay for them.
  * Once the result is showing, the bidding is over and they can be moved.
- * Also refused for a team with a full squad, unless the player is already in it.
+ * Also refused for a team with a full squad, unless the player is already in it,
+ * and for a captain if the team has another one.
  */
 export const directAssign = mutation({
   args: {
@@ -145,6 +172,7 @@ export const directAssign = mutation({
           'Move a player out of the team first, or raise the squad size in Settings.',
       );
     }
+    await requireNoOtherCaptain(ctx, player, team);
     if (args.price > team.remainingBudget) throw new ConvexError('Team cannot afford this assignment');
 
     await ctx.db.patch('players', args.playerId, {

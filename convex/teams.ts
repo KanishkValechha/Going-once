@@ -3,6 +3,7 @@ import { guardLeadingBid } from './lib/leadingBid';
 import { mutation, query } from './_generated/server';
 import { getState } from './auction';
 import { requireAccessForTeam, requireTournamentAccess, requireUser } from './lib/auth';
+import { countCaptainsAndTeams } from './lib/captains';
 import { clearLot } from './lib/players';
 import { whyTeamStays } from './lib/teams';
 
@@ -85,6 +86,13 @@ export const remove = mutation({
       .take(2000);
     const reason = whyTeamStays(team, matches);
     if (reason) throw new ConvexError(reason);
+
+    const { captains, teams } = await countCaptainsAndTeams(ctx, team.tournamentId);
+    if (captains > teams - 1) {
+      throw new ConvexError(
+        `Without ${team.name} there would be more captains than teams. First untick one in Squads, under Captains.`,
+      );
+    }
 
     // Everyone it bought goes back to the pool.
     const sold = await ctx.db

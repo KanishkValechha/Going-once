@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation } from 'convex/react';
 import { ChevronRight, Crown, Search } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
+import { otherCaptain } from '@/convex/lib/captains';
 import type { Id, PlayerWithImage } from '@/types';
 import { PlayerSheet } from '@/components/squads/PlayerSheet';
 import { useTournament } from '@/components/shell/TournamentContext';
@@ -26,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
+import { cn } from '@/lib/utils';
 
 export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
   const { teams } = useTournament();
@@ -49,7 +51,8 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="max-w-xl text-muted-foreground">
-            Give a captain to a team for a set price now, or leave them in the pool to be auctioned like everyone else.
+            Each team has one captain. Give them to a team for a set price now, or leave them in the pool to be
+            auctioned like everyone else.
           </p>
           {captains.length > 0 && chooseButton}
         </div>
@@ -59,18 +62,18 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
             icon={Crown}
             title="No captains yet"
             body={
-              players.length === 0
-                ? 'Add players first, then choose who leads each team.'
-                : 'Choose who leads each team.'
+              players.length > 0 && teams.length > 0
+                ? 'Choose who leads each team.'
+                : `Add ${players.length === 0 ? 'players' : 'teams'} first, then choose who leads each team.`
             }
-            action={chooseButton}
+            action={teams.length > 0 && chooseButton}
           />
         )}
 
         {waiting.length > 0 && (
           <div className="ruled">
             {waiting.map((p) => (
-              <AssignRow key={p._id} player={p} />
+              <AssignRow key={p._id} player={p} players={players} />
             ))}
           </div>
         )}
@@ -100,7 +103,7 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
             })}
           </div>
         )}
-        <PlayerSheet player={players.find((p) => p._id === openId) ?? null} onClose={() => setOpenId(null)} />
+        <PlayerSheet players={players} openId={openId} onClose={() => setOpenId(null)} />
       </div>
       <DialogContent>
         <ChooseCaptains players={players} />
@@ -109,8 +112,9 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
   );
 }
 
-function AssignRow({ player }: { player: PlayerWithImage }) {
+function AssignRow({ player, players }: { player: PlayerWithImage; players: PlayerWithImage[] }) {
   const { teams, tournament } = useTournament();
+  const teamsWithoutCaptain = teams.filter((t) => !otherCaptain(players, t._id, player._id));
   const directAssign = useMutation(api.players.directAssign);
   const [teamId, setTeamId] = useState('');
   const [price, setPrice] = useState(String(player.captainMinBid ?? 0));
@@ -149,7 +153,7 @@ function AssignRow({ player }: { player: PlayerWithImage }) {
             <SelectValue placeholder="Team" />
           </SelectTrigger>
           <SelectContent>
-            {teams.map((t) => (
+            {teamsWithoutCaptain.map((t) => (
               <SelectItem key={t._id} value={t._id}>
                 {t.name}
               </SelectItem>
@@ -175,6 +179,7 @@ function AssignRow({ player }: { player: PlayerWithImage }) {
 
 /** Tick players on and off as captains. Each tick saves on its own. */
 function ChooseCaptains({ players }: { players: PlayerWithImage[] }) {
+  const { teams } = useTournament();
   const update = useMutation(api.players.update);
   const [search, setSearch] = useState('');
   const needle = search.trim().toLowerCase();
@@ -185,7 +190,9 @@ function ChooseCaptains({ players }: { players: PlayerWithImage[] }) {
     <>
       <DialogHeader>
         <DialogTitle>Choose captains</DialogTitle>
-        <DialogDescription>{chosen === 1 ? '1 captain so far' : `${chosen} captains so far`}</DialogDescription>
+        <DialogDescription>
+          {chosen} of {teams.length} chosen{chosen >= teams.length && '. Untick one to swap.'}
+        </DialogDescription>
       </DialogHeader>
       <div className="relative">
         <Search
@@ -202,20 +209,33 @@ function ChooseCaptains({ players }: { players: PlayerWithImage[] }) {
         />
       </div>
       <ul className="-my-2 divide-y divide-border sm:max-h-[45vh] sm:overflow-y-auto">
-        {visible.map((p) => (
-          <li key={p._id}>
-            <label className="flex min-h-13 cursor-pointer items-center gap-3 px-1 py-1.5">
-              <Checkbox
-                checked={p.isCaptain}
-                onCheckedChange={(c) =>
-                  void attempt(() => update({ playerId: p._id, isCaptain: c === true }), `Could not update ${p.name}`)
-                }
-              />
-              <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
-              <span className="text-[0.9375rem] text-muted-foreground">{p.role}</span>
-            </label>
-          </li>
-        ))}
+        {visible.map((p) => {
+          const team = p.status === 'sold' ? teams.find((t) => t._id === p.soldToTeamId) : undefined;
+          const captainTaken = !p.isCaptain && !!team && otherCaptain(players, team._id, p._id) !== null;
+          const disabled = !p.isCaptain && (captainTaken || chosen >= teams.length);
+          return (
+            <li key={p._id}>
+              <label
+                className={cn(
+                  'flex min-h-13 items-center gap-3 px-1 py-1.5',
+                  disabled ? 'cursor-not-allowed text-muted-foreground' : 'cursor-pointer',
+                )}
+              >
+                <Checkbox
+                  checked={p.isCaptain}
+                  disabled={disabled}
+                  onCheckedChange={(c) =>
+                    void attempt(() => update({ playerId: p._id, isCaptain: c === true }), `Could not update ${p.name}`)
+                  }
+                />
+                <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
+                <span className="max-w-[50%] truncate text-[0.9375rem] text-muted-foreground">
+                  {captainTaken ? `${team.name} have a captain` : p.role}
+                </span>
+              </label>
+            </li>
+          );
+        })}
         {visible.length === 0 && <li className="py-6 text-center text-muted-foreground">Nobody matches.</li>}
       </ul>
       <DialogFooter>
