@@ -241,7 +241,25 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Dialog, or bottom sheet on phones | `<Dialog>`                            |
 
 Convex hides the text of a plain `Error` in production. Throw `ConvexError` for any message a person
-should read.
+should read, in the browser too. `errorMessage()` and `attempt()` show only that text. For any other
+error they show the fallback you pass, so say what to do next if there is something to do.
+
+### Mistakes in a form
+
+The sign-up form is several screens long on a phone, so pressing send takes people to the first question that is wrong.
+Follow it when another form gets that long.
+
+- Every wrong question is marked at once. The mark goes away by itself once the answer is right, and never appears
+  before the first try.
+- The message sits right under the control, so nothing moves under a thumb when it goes away. Under a long list of tick
+  boxes it sticks to the bottom of the screen. Use `error` on `<Field>`
+  and `invalidProps()` on the control, which ties the two together for a screen reader.
+- The page jumps there, near the top of the screen and clear of a phone's keyboard, and focus moves with it. Focus is
+  what gets the message read out, so it has no `role="alert"`.
+- A problem that isn't about one question, such as too many people sending at once, shows by the send button. A form
+  that closes or fills up says so in the notice that sticks to the top, and only there.
+- The rules are in `convex/lib/registration.ts` and run on both the phone and the server. A check only the server can do
+  names its question with `fail(message, field)`.
 
 ## Words
 

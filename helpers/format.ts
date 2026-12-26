@@ -4,11 +4,6 @@ export function formatAmount(n: number | null | undefined): string {
   return new Intl.NumberFormat('en-US').format(n);
 }
 
-/** Remaining required roster slots for a team. */
-export function remainingSlots(rosterSize: number, playersWon: number): number {
-  return Math.max(0, rosterSize - playersWon);
-}
-
 /** The first characters of a word. Plain indexing would cut an emoji in half, and half of one breaks saved pictures. */
 const start = (word: string, count = 1) => [...word].slice(0, count).join('');
 

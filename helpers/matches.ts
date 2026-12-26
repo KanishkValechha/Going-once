@@ -43,7 +43,7 @@ export function playedLine(done: number, total: number): string {
 
 /** A real fixture: byes are walkovers nobody plays. */
 export const isPlayable = (m: Match) => !m.isBye;
-export const isUpcoming = (m: Match) => m.status === 'ready' && !m.isLive;
+const isUpcoming = (m: Match) => m.status === 'ready' && !m.isLive;
 
 /** How far through the matches we are, counting ones whose teams aren't known yet. */
 export function matchTally(matches: Match[]) {
@@ -210,7 +210,7 @@ export function knockoutChangeLine(
 }
 
 /** The scoring half of a match, saved or still being typed in. */
-export type Scored = Pick<Match, 'scoreA' | 'scoreB' | 'sets' | 'cricket' | 'decidedFor'>;
+type Scored = Pick<Match, 'scoreA' | 'scoreB' | 'sets' | 'cricket' | 'decidedFor'>;
 
 /** What gets sent when a result is saved. */
 export type Result = FunctionArgs<typeof api.bracket.recordResult>['result'];

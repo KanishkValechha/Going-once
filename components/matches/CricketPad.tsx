@@ -249,7 +249,7 @@ function PadKey({
 const ballText = (code: string) => (code.startsWith('nb') ? (code === 'nb0' ? 'nb' : `nb${code[2]}`) : code);
 
 /** The deliveries of the over being bowled, on a blue panel. */
-export function ThisOver({ innings, className }: { innings: Innings; className?: string }) {
+function ThisOver({ innings, className }: { innings: Innings; className?: string }) {
   const balls = thisOver(innings);
   return (
     <span className={cn('mt-3 flex min-h-8 flex-wrap items-center gap-1.5', className)}>

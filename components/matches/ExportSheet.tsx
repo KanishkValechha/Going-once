@@ -59,7 +59,10 @@ function ExportSheet({ title, detail, filename, top, narrow, onDone, children }:
     if (started.current || !ref.current) return;
     started.current = true;
     const node = ref.current;
-    void attempt(() => downloadNodeAsPng(node, filename), 'Could not save the image').then((ok) => {
+    void attempt(
+      () => downloadNodeAsPng(node, filename),
+      'Could not save the image. Reload the page and try again.',
+    ).then((ok) => {
       if (ok) toast.success('Image saved');
       done.current();
     });

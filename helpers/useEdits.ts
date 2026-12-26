@@ -52,7 +52,7 @@ export function dropSent<T extends object>(edits: Edits<T>, sent: Partial<T>): E
 }
 
 /** Fields this person changed that somebody else has changed since. */
-export function clashingFields<T extends object>(saved: T, edits: Edits<T>): (keyof T)[] {
+function clashingFields<T extends object>(saved: T, edits: Edits<T>): (keyof T)[] {
   return keysOf(changedFields(saved, edits)).filter((key) => {
     const now = trimmed(saved[key]);
     return now !== trimmed(edits[key]?.was) && now !== trimmed(edits[key]?.mine);

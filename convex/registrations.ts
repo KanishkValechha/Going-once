@@ -5,7 +5,15 @@ import { internal } from './_generated/api';
 import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { insertPlayer } from './lib/players';
-import { answerInputValidator, cleanSubmission, fail, imagesAsked, isFull, LIMITS } from './lib/registration';
+import {
+  answerInputValidator,
+  cleanSubmission,
+  fail,
+  imagesAsked,
+  isFull,
+  LIMITS,
+  type FieldKey,
+} from './lib/registration';
 import { moveCount } from './lib/registrationStore';
 
 // The form is public, so cap how fast a script could fill it.
@@ -28,11 +36,12 @@ async function requireUnusedUtr(
   tournamentId: Id<'tournaments'>,
   utr: string,
   message: string,
+  field?: FieldKey,
 ) {
   for await (const other of ctx.db
     .query('registrations')
     .withIndex('by_tournament_and_utr', (q) => q.eq('tournamentId', tournamentId).eq('utr', utr))) {
-    if (other.status !== 'rejected') fail(message);
+    if (other.status !== 'rejected') fail(message, field);
   }
 }
 
@@ -42,12 +51,13 @@ async function requireNewPerson(
   tournamentId: Id<'tournaments'>,
   person: { name: string; phone: string },
   message: string,
+  field?: FieldKey,
 ) {
   // Phone alone isn't enough: a parent may register two children from one number.
   for await (const other of ctx.db
     .query('registrations')
     .withIndex('by_tournament_and_phone', (q) => q.eq('tournamentId', tournamentId).eq('phone', person.phone))) {
-    if (other.status !== 'rejected' && other.name.toLowerCase() === person.name.toLowerCase()) fail(message);
+    if (other.status !== 'rejected' && other.name.toLowerCase() === person.name.toLowerCase()) fail(message, field);
   }
 }
 
@@ -87,13 +97,20 @@ async function checkSubmission(
 
   const clean = cleanSubmission(form, args);
 
-  await requireNewPerson(ctx, form.tournamentId, clean, `${clean.name} is already registered with this phone number.`);
+  await requireNewPerson(
+    ctx,
+    form.tournamentId,
+    clean,
+    `${clean.name} is already registered with this phone number.`,
+    'phone',
+  );
   if (clean.utr) {
     await requireUnusedUtr(
       ctx,
       form.tournamentId,
       clean.utr,
       'This UTR number has already been used. Check that you copied the right one.',
+      'utr',
     );
   }
 
@@ -184,10 +201,11 @@ export const receivedAs = query({
 });
 
 /** The browser re-encodes every image as JPEG, so anything else didn't come from our form. */
-function requireJpeg(bytes: ArrayBuffer) {
+function requireJpeg(bytes: ArrayBuffer, field: FieldKey) {
   const head = new Uint8Array(bytes.slice(0, 3));
-  if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) fail("That image couldn't be read. Try another one.");
-  if (bytes.byteLength > LIMITS.imageBytes) fail('That image is too large. Try another one.');
+  if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff)
+    fail("That image couldn't be read. Try another one.", field);
+  if (bytes.byteLength > LIMITS.imageBytes) fail('That image is too large. Try another one.', field);
 }
 
 /**
@@ -198,8 +216,8 @@ function requireJpeg(bytes: ArrayBuffer) {
 export const submit = action({
   args: { ...submissionFields, photo: v.optional(v.bytes()), screenshot: v.optional(v.bytes()) },
   handler: async (ctx, { photo, screenshot, ...submission }): Promise<string> => {
-    if (photo) requireJpeg(photo);
-    if (screenshot) requireJpeg(screenshot);
+    if (photo) requireJpeg(photo, 'photo');
+    if (screenshot) requireJpeg(screenshot, 'screenshot');
     const check: { receivedAs: string } | { receivedAs: null; asked: ReturnType<typeof imagesAsked> } =
       await ctx.runQuery(internal.registrations.precheck, {
         ...submission,

@@ -287,7 +287,12 @@ function SignupCard({ registration: r }: { registration: Registration }) {
   }
 
   async function copyUtr() {
-    if (await attempt(() => navigator.clipboard.writeText(r.utr ?? ''), 'Could not copy the UTR')) {
+    if (
+      await attempt(
+        () => navigator.clipboard.writeText(r.utr ?? ''),
+        'Could not copy. Select the UTR and copy it instead.',
+      )
+    ) {
       toast.success('UTR copied');
     }
   }

@@ -46,21 +46,11 @@ export function derivePhase(p: Progress): TournamentPhase {
 export const isFinished = (t: Progress & { status: string }) =>
   t.status === 'completed' || derivePhase(t) === 'completed';
 
-/** The four stages, in order. "On air" (the public link) is separate from these. */
-export const PHASE_ORDER: TournamentPhase[] = ['setup', 'auction', 'live', 'completed'];
-
 export const PHASE_LABEL: Record<TournamentPhase, string> = {
   setup: 'Setting up',
   auction: 'Auction',
   live: 'Matches',
   completed: 'Finished',
-};
-
-export const PHASE_VARIANT: Record<TournamentPhase, 'neutral' | 'court' | 'positive'> = {
-  setup: 'neutral',
-  auction: 'court',
-  live: 'court',
-  completed: 'positive',
 };
 
 /** Nobody left to sell, or no squad with room to buy them. */
@@ -70,7 +60,7 @@ export function isAuctionDone(p: Progress, rosterSize: number): boolean {
   return squadsFull || p.poolCount + p.unsoldCount === 0;
 }
 
-export type NextStep = { title: string; detail: string; cta: string; href: string };
+type NextStep = { title: string; detail: string; cta: string; href: string };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

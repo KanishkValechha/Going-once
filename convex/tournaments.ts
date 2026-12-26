@@ -62,28 +62,6 @@ async function ensureAuctionState(ctx: MutationCtx, tournamentId: Id<'tournament
 }
 
 /**
- * List the tournaments the caller can manage: super-admins see all, members see
- * only the ones they belong to.
- */
-export const list = query({
-  args: {},
-  handler: async (ctx) => {
-    const user = await requireUser(ctx);
-    if (user.role === 'admin') {
-      return await ctx.db.query('tournaments').order('desc').take(100);
-    }
-    const memberships = await ctx.db
-      .query('tournamentMembers')
-      .withIndex('by_user_and_tournament', (q) => q.eq('userId', user._id))
-      .take(100);
-    const tournaments = await Promise.all(memberships.map((m) => ctx.db.get('tournaments', m.tournamentId)));
-    return tournaments
-      .filter((t): t is Doc<'tournaments'> => t !== null)
-      .sort((a, b) => b._creationTime - a._creationTime);
-  },
-});
-
-/**
  * The tournament behind a link. Null if the id is wrong, the tournament is gone
  * or the caller isn't in it. They all look the same, so a link never gives away
  * that a tournament exists.
