@@ -696,7 +696,12 @@ function Payment({
   const [copied, setCopied] = useState(false);
 
   async function copyUpiId() {
-    if (!(await attempt(() => navigator.clipboard.writeText(upiId), 'Could not copy. Long-press the UPI ID instead.')))
+    if (
+      !(await attempt(
+        () => navigator.clipboard.writeText(upiId),
+        'Could not copy. Select the UPI ID and copy it instead.',
+      ))
+    )
       return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);

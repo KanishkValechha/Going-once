@@ -20,7 +20,7 @@ export async function nodeToPng(
   // WebKit draws before the logos inside are ready. By the second time they are.
   if (isWebKit()) await toBlob(node, options);
   const blob = await toBlob(node, options);
-  if (!blob) throw new Error('Could not make the image. Try again.');
+  if (!blob) throw new Error('The browser made no image');
   return new File([blob], `${name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'going-once'}.png`, {
     type: 'image/png',
   });
