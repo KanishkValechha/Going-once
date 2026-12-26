@@ -99,9 +99,16 @@ the auction stays up until the matches can replace it in one step. When you add 
 
 ## Landing page
 
-One 3D court from top to bottom, with a ball that follows the scroll. In `components/landing`, `scene.ts` draws the
-court, `story.ts` holds what plays when, and `Landing.tsx` holds the words. Each `data-stop` section is one stop, and its
-height in `Landing.module.css` is how long the ball stays there. `LEG` is how much of that is the way to the next one.
+One 3D court from top to bottom, with a ball that follows the scroll. Each `data-stop` section is one stop, and its height
+in `Landing.module.css` is how long the ball stays there. `LEG` is how much of that is the way to the next one. In
+`components/landing`:
+
+- `Landing.tsx` is the page. The stops that play something have a file each: `AuctionStop`, `MatchesStop`, `FinalStop`.
+- `story.ts` holds what plays when, for the words and the court alike.
+- `useCourt.ts` loads the court, `runCourt.ts` draws it and fades the words as the page scrolls, and `useMoves.ts` is what
+  the buttons and keys do. `scroll.ts` turns the scroll position into a stop.
+- `scene.ts` puts the 3D court together, with the logo at the start. `court/` has a file for each stop after that, the
+  ball, the camera and the paint between stops.
 
 The page follows one tournament through one weekend, so visitors see that Going Once hosts all of it and not only the
 auction: Royals buy a player on Friday, win their semifinal on Saturday and the final on Sunday. The draw is painted on
@@ -109,23 +116,25 @@ the court on the way to the semifinal, and again with Royals through on the way 
 in step across the stops, and only show what the app can do.
 
 - Three sports play one at a time and are tagged "Built in". The fourth place shows other games with their own rules, then
-  takes any name the visitor types, so the page never looks like a closed list. To add a sport, add it to `GAMES` in `story.ts`, give it a court and a ball path in `scene.ts`, and add its
-  words to `BUILT_IN`.
+  takes any name the visitor types, so the page never looks like a closed list. To add a sport, add it to `GAMES` and
+  `SCORES` in `story.ts`, give it a court and a ball path in `court/matches.ts` and its camera in
+  `matchesView` in `court/camera.ts`, and add its words to `BUILT_IN` in `MatchesStop.tsx`.
 - The four chapter links jump straight there and the ball flies over, so nothing in between flashes past. The words
   wait for the ball to land. A jump over several stops follows a dashed line instead of showing them. The links sit beside the logo on a wide screen and along the bottom of a tall one, and never
   move when Sign in appears.
 - Between stops the words fade out, a short caption says where the ball is going, and the next words fade in. The fades run
   on a clock, so words are never left half there. New words wait until the old ones are gone. Wherever the scroll stops
   with words up, the scene beside them finishes too, so the two always agree (`restOn` in
-  `Landing.tsx`).
+  `scroll.ts`).
 - The final is played on the scorer's keypad and shown on the big screen. Both are painted to match `CricketPad`,
-  `LiveScore` and `ChampionBanner`. If those change, change `pads` and `live` in `scene.ts` too.
+  `LiveScore` and `ChampionBanner`. If those change, change `court/finalScreens.ts` too.
 - Scrolling plays the auction and the final, and their first step says so. Tab reaches a button in each ("Next call", "Next ball") that plays the same
   steps. It only shows while focused, on a row of its own.
 - On a wide screen the court sits beside the words. On a tall one it fits itself into the space above them.
-- three.js loads after the words. Until then they scroll past like any page, so import from `scene.ts` only with `import()`.
+- three.js loads after the words. Until then they scroll past like any page, so import from `scene.ts` and `court/` only with `import()`,
+  or as a type.
 - With reduced motion the court jumps between still scenes. Without WebGL, if a font or the court fails to load, or in a window too small to hold a scene and its
-  words (`CRAMPED`), the page is plain text on blue.
+  words (`CRAMPED` in `useCourt.ts`), the page is plain text on blue.
 - Window sizes in the media queries are in rem, so someone who turns up their browser's text size gets the layout for a
   smaller window instead of words that run into each other.
 - A window that changes height stays at the same stop, with whatever was typed still there.
