@@ -87,6 +87,40 @@ describe('assigning a captain by hand', () => {
   });
 });
 
+describe('changing the team and captain in one save', () => {
+  const save = (playerId: Id<'players'>, isCaptain: boolean, teamId: Id<'teams'> | null) =>
+    organizer().mutation(api.players.update, { playerId, isCaptain, deal: teamId && { teamId, price: 300 } });
+
+  test('a player can leave a team with a captain to lead another, or to be auctioned as one', async () => {
+    await assign(dev, lions);
+    await save(dev, true, bears);
+    expect(await player(dev)).toMatchObject({ isCaptain: true, soldToTeamId: bears, soldPrice: 300 });
+    await save(dev, false, lions);
+    expect(await player(dev)).toMatchObject({ isCaptain: false, soldToTeamId: lions });
+    await save(dev, true, null);
+    expect(await player(dev)).toMatchObject({ isCaptain: true, status: 'available' });
+    expect(await team(lions)).toMatchObject({ remainingBudget: 800, playersWon: 1 });
+    expect(await team(bears)).toMatchObject({ remainingBudget: 1000, playersWon: 0 });
+  });
+
+  test('saves nothing and charges nobody if either is refused', async () => {
+    await expect(save(dev, true, lions)).rejects.toThrow(taken);
+    expect(await player(dev)).toMatchObject({ isCaptain: false, status: 'available' });
+    expect(await team(lions)).toMatchObject({ remainingBudget: 800, playersWon: 1 });
+  });
+
+  test('while another captain is up and the team they leave is leading', async () => {
+    const hawks = await organizer().mutation(api.teams.create, { tournamentId, name: 'Hawks' });
+    await setCaptain(dev, true);
+    await assign(isha, bears);
+    await bringUp(dev);
+    await bid(bears);
+    await expect(save(isha, true, bears)).rejects.toThrow(twoCaptains);
+    await save(isha, true, hawks);
+    expect(await player(isha)).toMatchObject({ isCaptain: true, soldToTeamId: hawks });
+  });
+});
+
 describe('a captain up for bidding', () => {
   beforeEach(async () => {
     await setCaptain(dev, true);

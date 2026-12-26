@@ -32,6 +32,9 @@ import { useEdits } from '@/helpers/useEdits';
 
 const NO_TEAM = 'none';
 
+const toDeal = ({ teamId, price }: { teamId: string; price: string }) =>
+  teamId === NO_TEAM ? null : { teamId: teamId as Id<'teams'>, price: Number(price) };
+
 /** Everything about one player, saved with one button. */
 export function PlayerSheet({
   players,
@@ -63,8 +66,6 @@ function PlayerForm({
 }) {
   const { teams, tournament } = useTournament();
   const update = useMutation(api.players.update);
-  const directAssign = useMutation(api.players.directAssign);
-  const unassign = useMutation(api.players.unassign);
   const remove = useMutation(api.players.remove);
   const uploadUrl = useMutation(api.players.generateUploadUrl);
   const confirm = useConfirm();
@@ -123,11 +124,6 @@ function PlayerForm({
     set({ captain: { on, min: on ? hidden.min : '' } });
   }
 
-  function saveDeal({ teamId, price }: typeof deal) {
-    if (teamId === NO_TEAM) return unassign({ playerId: player._id });
-    return directAssign({ playerId: player._id, teamId: teamId as Id<'teams'>, price: Number(price) });
-  }
-
   async function save(e: FormEvent) {
     e.preventDefault();
     const sheet = e.currentTarget;
@@ -135,25 +131,18 @@ function PlayerForm({
     const edits = await resolve(confirm);
     if (!edits) return;
     const { changed } = edits;
-    // They can't become a captain while still in a team that has one. Otherwise that goes first, so a team never pays
-    // for a captain it then can't have.
-    const leavesFirst = !!changed.captain?.on && !!otherCaptain(players, player.soldToTeamId ?? NO_TEAM, player._id);
     setBusy(true);
     let ok = await send(changed, () =>
       attempt(
         () =>
-          // Sent together, so a sale can't come in between and be undone.
-          Promise.all([
-            leavesFirst && changed.deal && saveDeal(changed.deal),
-            update({
-              playerId: player._id,
-              name: changed.name?.trim(),
-              role: changed.role?.trim(),
-              isCaptain: changed.captain?.on,
-              captainMinBid: changed.captain?.on && changed.captain.min ? Number(changed.captain.min) : undefined,
-            }),
-            !leavesFirst && changed.deal && saveDeal(changed.deal),
-          ]),
+          update({
+            playerId: player._id,
+            name: changed.name?.trim(),
+            role: changed.role?.trim(),
+            isCaptain: changed.captain?.on,
+            captainMinBid: changed.captain?.on && changed.captain.min ? Number(changed.captain.min) : undefined,
+            deal: changed.deal && toDeal(changed.deal),
+          }),
         'Could not save the player',
       ),
     );
