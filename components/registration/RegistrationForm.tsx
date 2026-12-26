@@ -1,19 +1,24 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Check, Copy, Download, ImagePlus, X } from 'lucide-react';
 import { ConvexError } from 'convex/values';
 import {
-  cleanSubmission,
+  answerField,
+  findProblems,
   imagesAsked,
+  problemIn,
   type AnswerInput,
   type CustomField,
+  type FieldKey,
   type FormConfig,
+  type Problem,
 } from '@/convex/lib/registration';
 import { RoleInput } from '@/components/sport/RoleInput';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Field } from '@/components/ui/field';
+import { Field, FieldError, invalidProps } from '@/components/ui/field';
 import { FormSection } from '@/components/ui/form-section';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -82,6 +87,38 @@ export function unconfirmedSubmission(draftKey: string): string | null {
 /** Answers belong to a question and its type, so one that turns into a tick box doesn't start out ticked. */
 const answerKey = (field: CustomField) => `${field.id}:${field.type}`;
 
+/** The control that answers a question. For several tick boxes or an image, it is the first one or the button. */
+const controlId = (field: FieldKey) => `r-${field}`;
+const FORM_ERROR = 'r-form-error';
+
+/** The answers that can put a question right. The server knows people by name and phone together. */
+const dependsOn = (field: FieldKey): FieldKey[] => (field === 'phone' ? ['name', 'phone'] : [field]);
+
+/**
+ * Take someone to the first of these questions on the form, or to the message by
+ * the send button if it isn't about a question. Jumps instead of scrolling, so it lands
+ * before a phone's keyboard opens and there is no motion to reduce.
+ */
+function goTo(fields: FieldKey[], notice: HTMLElement | null) {
+  const ids = fields.map((field) => `#${CSS.escape(controlId(field))}`);
+  const control = ids.length > 0 && document.querySelector<HTMLElement>(ids.join());
+  if (!control) {
+    document.getElementById(FORM_ERROR)?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  const box = (control.closest('[data-slot="field"]') ?? control).getBoundingClientRect();
+  // Clear of anything that sticks to the top: what the page allows for, or this form's own notice if that is taller.
+  const covered = notice ? parseFloat(getComputedStyle(notice).top) + notice.offsetHeight + 24 : 0;
+  const top = Math.max(covered, parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
+  // The keyboard takes up to half the screen.
+  if (box.top < top || box.bottom > window.innerHeight / 2)
+    window.scrollBy({ top: box.top - top, behavior: 'instant' });
+  // Someone who pressed Enter is already in it. Without leaving first, a screen reader wouldn't read the message.
+  if (document.activeElement === control) control.blur();
+  // The browser may still scroll here, to keep the last question on the form above the keyboard.
+  control.focus();
+}
+
 /** Drop saved picks the organizer has since removed. They'd be rejected, with no visible way to undo them. */
 function stillOffered(values: string[] | undefined, options: string[] | undefined): string[] {
   return (values ?? []).filter((value) => !options?.length || options.includes(value));
@@ -114,7 +151,13 @@ export function RegistrationForm({
   const [draft, setDraft] = useState(() => loadDraft(draftKey));
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [screenshot, setScreenshot] = useState<Blob | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Questions that were wrong at the last try. Each one stays marked until it is right.
+  const [marked, setMarked] = useState<FieldKey[]>([]);
+  // What only the server could find, such as a phone number that has already signed up.
+  const [refused, setRefused] = useState<Problem | null>(null);
+  // Questions answered again while the last try was still on its way.
+  const changedSince = useRef(new Set<FieldKey>());
+  const noticeBox = useRef<HTMLParagraphElement>(null);
   const [busy, setBusy] = useState(false);
   const [imagesLoading, setImagesLoading] = useState(0);
 
@@ -124,74 +167,102 @@ export function RegistrationForm({
 
   useEffect(() => storeDraft(draftKey, draft), [draftKey, draft]);
 
-  function change(patch: Partial<Draft>) {
+  const { feeAmount, upiId } = form;
+  const { mode: roleMode, options: roleOptions } = form.roleField;
+  const asked = imagesAsked(form);
+  const entry = {
+    submissionId: draft.submissionId,
+    name: draft.name,
+    phone: draft.phone,
+    role: role || undefined,
+    utr: draft.utr || undefined,
+    answers: form.customFields.map((field) => ({ fieldId: field.id, values: answerTo(field) })),
+  };
+  const check = () => findProblems(form, { ...entry, hasPhoto: !!photo, hasScreenshot: !!screenshot });
+
+  const problems = marked.length > 0 ? check().filter(({ field }) => field && marked.includes(field)) : [];
+  if (refused) problems.push(refused);
+  const errorFor = (field: FieldKey) => problems.find((problem) => problem.field === field)?.message;
+  const formError = problems.find(({ field }) => !field)?.message;
+
+  function change(patch: Partial<Draft>, field?: FieldKey) {
     // Images finish loading later, so build on the newest draft, not the one from this render.
     setDraft((current) => ({ ...current, ...patch }));
+    if (field) {
+      changedSince.current.add(field);
+      setRefused((current) => (current?.field && dependsOn(current.field).includes(field) ? null : current));
+    }
     onStart?.();
   }
   function changePhoto(image: Blob | null) {
     setPhoto(image);
-    change({ hadPhoto: image !== null });
+    change({ hadPhoto: image !== null }, 'photo');
   }
   function changeScreenshot(image: Blob | null) {
     setScreenshot(image);
-    change({ hadScreenshot: image !== null });
+    change({ hadScreenshot: image !== null }, 'screenshot');
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!onSubmit || busy || imagesLoading > 0) return;
-    setError(null);
-    const fields = {
-      submissionId: draft.submissionId,
-      name: draft.name,
-      phone: draft.phone,
-      role: role || undefined,
-      utr: draft.utr || undefined,
-      answers: form.customFields.map((field) => ({ fieldId: field.id, values: answerTo(field) })),
-    };
-    try {
-      cleanSubmission(form, { ...fields, hasPhoto: !!photo, hasScreenshot: !!screenshot });
-    } catch (e) {
-      setError(e instanceof ConvexError ? String(e.data) : 'Check your answers and try again.');
+    const wrong = check().flatMap(({ field }) => field ?? []);
+    // The server isn't asked again yet, so an answer it refused is still wrong.
+    const stillRefused = wrong.length > 0 && refused?.field ? refused : null;
+    // Drawn before focus moves, so a screen reader finds the message on the question it lands on.
+    flushSync(() => {
+      setMarked(wrong);
+      setRefused(stillRefused);
+    });
+    if (wrong.length > 0) {
+      goTo(stillRefused?.field ? [...wrong, stillRefused.field] : wrong, noticeBox.current);
       return;
     }
     setBusy(true);
+    changedSince.current.clear();
     // Set before sending, since the page may reload before the answer arrives.
     change({ unconfirmed: true });
     try {
       await onSubmit({
-        ...fields,
+        ...entry,
         photo: asked.photo ? await photo?.arrayBuffer() : undefined,
         screenshot: asked.screenshot ? await screenshot?.arrayBuffer() : undefined,
       });
       storeDraft(draftKey, null);
     } catch (e) {
       if (e instanceof ConvexError) {
-        change({ unconfirmed: false });
-        setError(String(e.data));
+        const { message, field } = problemIn(e);
+        // It may be about an answer that has changed since, or a question the organizer has only just added.
+        const hasChanged = !!field && dependsOn(field).some((key) => changedSince.current.has(key));
+        const isHere = !!field && !hasChanged && !!document.getElementById(controlId(field));
+        flushSync(() => {
+          change({ unconfirmed: false });
+          setRefused({ message, field: isHere ? field : undefined });
+        });
+        // Don't pull anyone away from what they are typing.
+        if (!hasChanged) goTo(field ? [field] : [], noticeBox.current);
       }
     } finally {
       setBusy(false);
     }
   }
 
-  const { feeAmount, upiId } = form;
-  const asked = imagesAsked(form);
   // Their own lost try may have taken the last spot, so let them send it again and find out.
   const canSend = !closedReason || draft.unconfirmed;
+  // The notice takes over, so an old refusal can't come back if the organizer makes room.
+  if (!canSend && refused) setRefused(null);
   const notice = draft.unconfirmed
     ? !busy &&
       'We couldn’t confirm your registration. Check your connection and send it again. You won’t be registered twice.'
     : closedReason &&
       `${closedReason}${feeAmount !== undefined ? ' If you have already paid, contact the organizer.' : ''}`;
-  const { mode: roleMode, options: roleOptions } = form.roleField;
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col">
       {notice && (
         // Stays in view, so nobody scrolls past it and pays, or misses that they need to send again.
         <p
+          ref={noticeBox}
           role="alert"
           className="sticky top-3 z-10 mb-6 rounded-lg bg-warning-tint p-3 font-semibold text-warning shadow-float"
         >
@@ -203,59 +274,75 @@ export function RegistrationForm({
       <div className="divide-y divide-border">
         <FormSection title="Your details">
           <div className="flex flex-col gap-5">
-            <Field htmlFor="r-name" label="Full name">
+            <Field htmlFor="r-name" label="Full name" error={errorFor('name')}>
               <Input
                 id="r-name"
+                {...invalidProps('r-name', errorFor('name'))}
                 value={draft.name}
-                onChange={(e) => change({ name: e.target.value })}
+                onChange={(e) => change({ name: e.target.value }, 'name')}
                 autoComplete="name"
                 autoCapitalize="words"
               />
             </Field>
-            <Field htmlFor="r-phone" label="Mobile number">
+            <Field htmlFor="r-phone" label="Mobile number" error={errorFor('phone')}>
               <Input
                 id="r-phone"
+                {...invalidProps('r-phone', errorFor('phone'))}
                 type="tel"
                 value={draft.phone}
-                onChange={(e) => change({ phone: e.target.value })}
+                onChange={(e) => change({ phone: e.target.value }, 'phone')}
                 autoComplete="tel"
                 placeholder="98765 43210"
               />
             </Field>
             {roleMode !== 'off' && (
-              <Field htmlFor="r-role" label={<Question text="Playing role" required={roleMode === 'required'} />}>
+              <Field
+                htmlFor="r-role"
+                label={<Question text="Playing role" required={roleMode === 'required'} />}
+                error={errorFor('role')}
+              >
                 {roleOptions.length > 0 ? (
                   <Dropdown
                     id="r-role"
+                    error={errorFor('role')}
                     value={role}
                     options={roleOptions}
                     required={roleMode === 'required'}
-                    onChange={(role) => change({ role })}
+                    onChange={(role) => change({ role }, 'role')}
                   />
                 ) : (
-                  <RoleInput id="r-role" value={draft.role} onChange={(e) => change({ role: e.target.value })} />
+                  <RoleInput
+                    id="r-role"
+                    {...invalidProps('r-role', errorFor('role'))}
+                    value={draft.role}
+                    onChange={(e) => change({ role: e.target.value }, 'role')}
+                  />
                 )}
               </Field>
             )}
             {asked.photo && (
-              <Field label={<Question text="Your photo" required={form.photoMode === 'required'} />}>
-                <ImagePicker
-                  noun="photo"
-                  maxSide={800}
-                  image={photo}
-                  isLost={draft.hadPhoto && !photo}
-                  onChange={changePhoto}
-                  onStart={onStart}
-                  onLoading={trackImage}
-                />
-              </Field>
+              <ImagePicker
+                id="r-photo"
+                label={<Question text="Your photo" required={form.photoMode === 'required'} />}
+                error={errorFor('photo')}
+                noun="photo"
+                maxSide={800}
+                image={photo}
+                isLost={draft.hadPhoto && !photo}
+                onChange={changePhoto}
+                onStart={onStart}
+                onLoading={trackImage}
+              />
             )}
             {form.customFields.map((field) => (
               <CustomQuestion
                 key={field.id}
                 field={field}
+                error={errorFor(answerField(field.id))}
                 values={answerTo(field)}
-                onChange={(values) => change({ answers: { ...draft.answers, [answerKey(field)]: values } })}
+                onChange={(values) =>
+                  change({ answers: { ...draft.answers, [answerKey(field)]: values } }, answerField(field.id))
+                }
               />
             ))}
           </div>
@@ -274,55 +361,57 @@ export function RegistrationForm({
                 <Field
                   htmlFor="r-utr"
                   label={<Question text="UTR number" required={form.utrMode === 'required'} />}
+                  error={errorFor('utr')}
                   hint="The 12-digit number in your UPI app’s payment details. It may be called UPI transaction ID or reference number."
                 >
                   <Input
                     id="r-utr"
+                    {...invalidProps('r-utr', errorFor('utr'))}
                     className="tabular-nums"
                     inputMode="numeric"
                     autoComplete="off"
                     value={draft.utr}
-                    onChange={(e) => change({ utr: e.target.value })}
+                    onChange={(e) => change({ utr: e.target.value }, 'utr')}
                     placeholder="123456789012"
                   />
                 </Field>
               )}
               {asked.screenshot && (
-                <Field label={<Question text="Payment screenshot" required={form.screenshotMode === 'required'} />}>
-                  <ImagePicker
-                    noun="screenshot"
-                    maxSide={1600}
-                    image={screenshot}
-                    isLost={draft.hadScreenshot && !screenshot}
-                    onChange={changeScreenshot}
-                    onStart={onStart}
-                    onLoading={trackImage}
-                  />
-                </Field>
+                <ImagePicker
+                  id="r-screenshot"
+                  label={<Question text="Payment screenshot" required={form.screenshotMode === 'required'} />}
+                  error={errorFor('screenshot')}
+                  noun="screenshot"
+                  maxSide={1600}
+                  image={screenshot}
+                  isLost={draft.hadScreenshot && !screenshot}
+                  onChange={changeScreenshot}
+                  onStart={onStart}
+                  onLoading={trackImage}
+                />
               )}
             </div>
           </FormSection>
         )}
 
-        {onSubmit && (error || canSend) && (
+        {/* Once the form is closed or full, the notice at the top says so, and there is nothing left to send. */}
+        {onSubmit && canSend && (
           <FormSection>
             <div className="flex flex-col gap-4">
-              {error && (
-                <p role="alert" className="rounded-lg bg-destructive-tint p-3 text-destructive">
-                  {error}
+              {formError && (
+                <p id={FORM_ERROR} role="alert" className="rounded-lg bg-destructive-tint p-3 text-destructive">
+                  {formError}
                 </p>
               )}
-              {canSend && (
-                <Button
-                  type="submit"
-                  variant="ball"
-                  size="lg"
-                  className="sm:self-start"
-                  disabled={busy || imagesLoading > 0}
-                >
-                  {busy ? 'Sending…' : imagesLoading > 0 ? 'Preparing image…' : 'Send registration'}
-                </Button>
-              )}
+              <Button
+                type="submit"
+                variant="ball"
+                size="lg"
+                className="sm:self-start"
+                disabled={busy || imagesLoading > 0}
+              >
+                {busy ? 'Sending…' : imagesLoading > 0 ? 'Preparing image…' : 'Send registration'}
+              </Button>
             </div>
           </FormSection>
         )}
@@ -343,12 +432,14 @@ function Question({ text, required }: { text: string; required: boolean }) {
 
 function Dropdown({
   id,
+  error,
   value,
   options,
   required,
   onChange,
 }: {
   id: string;
+  error: string | undefined;
   value: string;
   options: string[];
   required: boolean;
@@ -357,7 +448,7 @@ function Dropdown({
   return (
     <div className="flex gap-2">
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id}>
+        <SelectTrigger id={id} {...invalidProps(id, error)}>
           <SelectValue placeholder="Choose one" />
         </SelectTrigger>
         <SelectContent>
@@ -379,23 +470,31 @@ function Dropdown({
 
 function CustomQuestion({
   field,
+  error,
   values,
   onChange,
 }: {
   field: CustomField;
+  error: string | undefined;
   values: string[];
   onChange: (values: string[]) => void;
 }) {
-  const id = `r-${field.id}`;
+  const id = controlId(answerField(field.id));
   const value = values[0] ?? '';
 
   if (field.type === 'checkbox') {
     return (
-      <div>
+      <div data-slot="field">
         <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 font-semibold">
-          <Checkbox id={id} checked={value !== ''} onCheckedChange={(on) => onChange(on === true ? ['yes'] : [])} />
+          <Checkbox
+            id={id}
+            {...invalidProps(id, error)}
+            checked={value !== ''}
+            onCheckedChange={(on) => onChange(on === true ? ['yes'] : [])}
+          />
           <Question text={field.label} required={field.required} />
         </label>
+        {error && <FieldError id={id}>{error}</FieldError>}
         {field.helpText && <p className="text-[0.9375rem] text-muted-foreground">{field.helpText}</p>}
       </div>
     );
@@ -403,13 +502,16 @@ function CustomQuestion({
 
   if (field.type === 'multiselect') {
     return (
-      <fieldset className="min-w-0">
+      <fieldset data-slot="field" className="min-w-0">
         <legend className="mb-1.5 font-semibold">
           <Question text={field.label} required={field.required} />
         </legend>
-        {field.options?.map((option) => (
+        {field.options?.map((option, i) => (
           <label key={option} className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5">
             <Checkbox
+              // The first box gets the focus, so the message is only read out there.
+              {...(i === 0 && { id, ...invalidProps(id, error) })}
+              aria-invalid={error ? true : undefined}
               checked={values.includes(option)}
               onCheckedChange={(on) =>
                 onChange(on === true ? [...values, option] : values.filter((picked) => picked !== option))
@@ -418,6 +520,12 @@ function CustomQuestion({
             <span className="min-w-0 wrap-break-word">{option}</span>
           </label>
         ))}
+        {error && (
+          // Stays at the bottom of the screen while a long list runs on below it.
+          <FieldError id={id} className="sticky bottom-0 bg-background pb-safe">
+            {error}
+          </FieldError>
+        )}
         {field.helpText && <p className="mt-1.5 text-[0.9375rem] text-muted-foreground">{field.helpText}</p>}
       </fieldset>
     );
@@ -428,15 +536,31 @@ function CustomQuestion({
     <Field
       htmlFor={id}
       label={<Question text={field.label} required={field.required} />}
+      error={error}
       hint={field.helpText && <span className="wrap-break-word">{field.helpText}</span>}
     >
       {field.type === 'select' ? (
-        <Dropdown id={id} value={value} options={field.options ?? []} required={field.required} onChange={set} />
+        <Dropdown
+          id={id}
+          error={error}
+          value={value}
+          options={field.options ?? []}
+          required={field.required}
+          onChange={set}
+        />
       ) : field.type === 'textarea' ? (
-        <Textarea id={id} value={value} onChange={(e) => set(e.target.value)} />
+        // Scrolls inside, so a message under a long answer isn't far below the start of it.
+        <Textarea
+          className="max-h-[30svh]"
+          id={id}
+          {...invalidProps(id, error)}
+          value={value}
+          onChange={(e) => set(e.target.value)}
+        />
       ) : (
         <Input
           id={id}
+          {...invalidProps(id, error)}
           type={field.type === 'date' ? 'date' : 'text'}
           inputMode={field.type === 'number' ? 'decimal' : undefined}
           value={value}
@@ -448,6 +572,9 @@ function CustomQuestion({
 }
 
 function ImagePicker({
+  id,
+  label,
+  error,
   noun,
   maxSide,
   image,
@@ -456,6 +583,9 @@ function ImagePicker({
   onStart,
   onLoading,
 }: {
+  id: string;
+  label: ReactNode;
+  error: string | undefined;
   noun: 'photo' | 'screenshot';
   // Photos only ever show small. Screenshots have to stay readable.
   maxSide: number;
@@ -487,8 +617,16 @@ function ImagePicker({
     }
   }
 
+  const lost = isLost && !busy ? `The page reloaded and lost your ${noun}. Add it again.` : undefined;
+  const problem = failed ? (
+    // Nobody pressed send, so focus isn't moving here to read it out.
+    <span role="alert">That image couldn’t be opened. Try a JPG or PNG.</span>
+  ) : (
+    error && (lost ?? error)
+  );
   return (
-    <>
+    // No `htmlFor`, because the label would replace the button's own words for a screen reader.
+    <Field label={label}>
       <div className="flex flex-wrap items-center gap-2">
         {image && <Thumbnail image={image} />}
         <input
@@ -502,25 +640,33 @@ function ImagePicker({
             e.target.value = '';
           }}
         />
-        <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+        <Button
+          id={id}
+          variant="secondary"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+          {...invalidProps(id, problem)}
+          className={problem ? 'border-destructive' : undefined}
+        >
           <ImagePlus /> {busy ? 'Preparing image…' : image ? `Change ${noun}` : `Add ${noun}`}
         </Button>
         {image && (
           // Off while a replacement loads, or it would come back after being removed.
-          <Button variant="ghost" disabled={busy} onClick={() => onChange(null)}>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setFailed(false);
+              onChange(null);
+            }}
+          >
             <X /> Remove
           </Button>
         )}
       </div>
-      {isLost && !busy && !failed && (
-        <p className="mt-1.5 font-semibold text-warning">The page reloaded and lost your {noun}. Add it again.</p>
-      )}
-      {failed && (
-        <p role="alert" className="mt-1.5 text-destructive">
-          That image couldn’t be opened. Try a JPG or PNG.
-        </p>
-      )}
-    </>
+      {problem && <FieldError id={id}>{problem}</FieldError>}
+      {lost && !problem && <p className="mt-1.5 font-semibold text-warning">{lost}</p>}
+    </Field>
   );
 }
 

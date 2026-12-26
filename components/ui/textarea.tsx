@@ -12,6 +12,7 @@ function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
         'placeholder:text-muted-foreground',
         'focus-visible:border-court focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-court',
         'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-2 disabled:text-muted-foreground',
+        'aria-invalid:border-destructive',
         className,
       )}
       {...props}

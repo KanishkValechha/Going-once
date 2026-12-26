@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Field } from '@/components/ui/field';
+import { Field, invalidProps } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { shareTournament } from '@/helpers/share';
@@ -307,6 +307,9 @@ function ControlSection() {
           />
           <Field label="Team name" htmlFor="ds-team" hint="Shown on the live screen.">
             <Input id="ds-team" placeholder="Riverside Royals" />
+          </Field>
+          <Field label="Mobile number" htmlFor="ds-phone" error="Please enter a valid 10-digit mobile number.">
+            <Input id="ds-phone" {...invalidProps('ds-phone', true)} type="tel" defaultValue="98765 4321" />
           </Field>
           <div className="flex flex-wrap gap-2">
             <LiveBadge />

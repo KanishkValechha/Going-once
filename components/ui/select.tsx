@@ -26,6 +26,7 @@ function SelectTrigger({
         'flex w-full items-center justify-between gap-2 rounded-lg border border-input bg-surface px-3 text-base whitespace-nowrap transition-colors data-[size=sm]:h-9 data-[size=default]:h-11',
         'focus-visible:border-court focus-visible:outline-2 focus-visible:outline-offset-0',
         'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-2 disabled:text-muted-foreground',
+        'aria-invalid:border-destructive',
         "data-[placeholder]:text-muted-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
         className,
       )}
