@@ -25,7 +25,7 @@ const assign = (playerId: Id<'players'>, teamId: Id<'teams'>, price = 0) =>
 const removeTeam = (teamId: Id<'teams'>) => organizer().mutation(api.teams.remove, { teamId });
 const bringUp = (playerId: Id<'players'>) => organizer().mutation(api.auction.selectPlayer, { tournamentId, playerId });
 const bid = (teamId: Id<'teams'>) => organizer().mutation(api.auction.placeBid, { tournamentId, teamId });
-const act = (name: 'markSold' | 'undoBid' | 'reopenLot') => organizer().mutation(api.auction[name], { tournamentId });
+const act = (name: 'markSold' | 'undoBid') => organizer().mutation(api.auction[name], { tournamentId });
 const player = (id: Id<'players'>) => t.run(async (ctx) => (await ctx.db.get('players', id))!);
 const team = (id: Id<'teams'>) => t.run(async (ctx) => (await ctx.db.get('teams', id))!);
 
@@ -65,7 +65,7 @@ describe('choosing captains', () => {
 
   test('a team can’t be removed while there would be more captains than teams', async () => {
     await setCaptain(dev, true);
-    await expect(removeTeam(bears)).rejects.toThrow('Without Bears there would be more captains than teams.');
+    await expect(removeTeam(bears)).rejects.toThrow('Bears can’t be removed while there is a captain for every team.');
     await setCaptain(dev, false);
     await removeTeam(bears);
   });
@@ -112,11 +112,10 @@ describe('a captain up for bidding', () => {
   });
 
   test('Sold is refused when undo goes back to a team that has a captain by then', async () => {
-    await organizer().mutation(api.teams.create, { tournamentId, name: 'Hawks' });
+    const hawks = await organizer().mutation(api.teams.create, { tournamentId, name: 'Hawks' });
     await setCaptain(isha, true);
-    const { teams } = (await organizer().query(api.auction.consoleState, { tournamentId }))!;
     await bid(bears);
-    await bid(teams[2]._id);
+    await bid(hawks);
     await assign(isha, bears);
     await act('undoBid');
     await expect(act('markSold')).rejects.toThrow('Bears already have a captain, Isha Verma.');

@@ -105,7 +105,7 @@ function PlayerForm({
   function whyNotCaptain() {
     const other = otherCaptain(players, deal.teamId, player._id);
     if (other) {
-      return `${teams.find((t) => t._id === deal.teamId)?.name} already have a captain, ${other.name}.`;
+      return `${teams.find((t) => t._id === deal.teamId)?.name} already have a captain, ${other.name}. Untick them first, or pick another team.`;
     }
     if (player.isCaptain) return null;
     return whyNoMoreCaptains({ captains: players.filter((p) => p.isCaptain).length, teams: teams.length });
@@ -135,14 +135,16 @@ function PlayerForm({
     const edits = await resolve(confirm);
     if (!edits) return;
     const { changed } = edits;
+    // They can't become a captain while still in a team that has one. Otherwise that goes first, so a team never pays
+    // for a captain it then can't have.
+    const leavesFirst = !!changed.captain?.on && !!otherCaptain(players, player.soldToTeamId ?? NO_TEAM, player._id);
     setBusy(true);
     let ok = await send(changed, () =>
       attempt(
         () =>
           // Sent together, so a sale can't come in between and be undone.
           Promise.all([
-            // Joining or leaving a team that has a captain only works while they aren't one themselves.
-            changed.captain?.on && changed.deal && saveDeal(changed.deal),
+            leavesFirst && changed.deal && saveDeal(changed.deal),
             update({
               playerId: player._id,
               name: changed.name?.trim(),
@@ -150,7 +152,7 @@ function PlayerForm({
               isCaptain: changed.captain?.on,
               captainMinBid: changed.captain?.on && changed.captain.min ? Number(changed.captain.min) : undefined,
             }),
-            !changed.captain?.on && changed.deal && saveDeal(changed.deal),
+            !leavesFirst && changed.deal && saveDeal(changed.deal),
           ]),
         'Could not save the player',
       ),
@@ -229,11 +231,15 @@ function PlayerForm({
 
         <div>
           <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
-            <Checkbox checked={captain.on} onCheckedChange={(c) => setCaptain(c === true)} />
+            <Checkbox
+              checked={captain.on}
+              aria-describedby={captainProblem ? 'edit-captain-problem' : undefined}
+              onCheckedChange={(c) => setCaptain(c === true)}
+            />
             Captain
           </label>
           {captainProblem && (
-            <p role="alert" className="text-[0.9375rem] text-destructive">
+            <p id="edit-captain-problem" role="alert" className="text-[0.9375rem] text-destructive">
               {captainProblem}
             </p>
           )}

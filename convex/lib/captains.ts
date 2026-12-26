@@ -4,7 +4,7 @@ import type { QueryCtx } from '../_generated/server';
 type Player = Pick<Doc<'players'>, '_id' | 'name' | 'isCaptain' | 'status' | 'soldToTeamId'>;
 
 /** The captain a team already has, if that is somebody other than this player. */
-export function otherCaptain<P extends Player>(players: P[], teamId: string, playerId: Id<'players'>): P | null {
+export function otherCaptain(players: Player[], teamId: string, playerId: Id<'players'>): Player | null {
   return (
     players.find((p) => p.isCaptain && p.status === 'sold' && p.soldToTeamId === teamId && p._id !== playerId) ?? null
   );
@@ -15,6 +15,12 @@ export function whyNoMoreCaptains({ captains, teams }: { captains: number; teams
   if (teams === 0) return 'Add a team first, then choose its captain.';
   if (captains < teams) return null;
   return 'There is already a captain for every team. To choose someone else, first untick one in Squads, under Captains.';
+}
+
+/** Why a team can't be removed, or null if its place isn't needed for a captain. */
+export function whyCaptainsNeedTeam(name: string, { captains, teams }: { captains: number; teams: number }) {
+  if (captains < teams) return null;
+  return `${name} can’t be removed while there is a captain for every team. First untick one in Squads, under Captains`;
 }
 
 /** The captain who keeps this player out of a team, or null. Only another captain is ever in the way. */

@@ -116,7 +116,9 @@ function AssignRow({ player, players }: { player: PlayerWithImage; players: Play
   const { teams, tournament } = useTournament();
   const teamsWithoutCaptain = teams.filter((t) => !otherCaptain(players, t._id, player._id));
   const directAssign = useMutation(api.players.directAssign);
-  const [teamId, setTeamId] = useState('');
+  const [picked, setPicked] = useState('');
+  // The team they picked may get another captain before they press Assign.
+  const teamId = teamsWithoutCaptain.some((t) => t._id === picked) ? picked : '';
   const [price, setPrice] = useState(String(player.captainMinBid ?? 0));
   const [busy, setBusy] = useState(false);
   const priceValue = Number(price);
@@ -148,7 +150,7 @@ function AssignRow({ player, players }: { player: PlayerWithImage; players: Play
         </div>
       </div>
       <div className="flex gap-2">
-        <Select value={teamId} onValueChange={setTeamId}>
+        <Select value={teamId} onValueChange={setPicked}>
           <SelectTrigger aria-label={`Team for ${player.name}`} className="min-w-0 flex-1 md:w-52 [&>span]:truncate">
             <SelectValue placeholder="Team" />
           </SelectTrigger>
@@ -230,7 +232,7 @@ function ChooseCaptains({ players }: { players: PlayerWithImage[] }) {
                 />
                 <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
                 <span className="max-w-[50%] truncate text-[0.9375rem] text-muted-foreground">
-                  {captainTaken ? `${team.name} have a captain` : p.role}
+                  {captainTaken ? 'Team has a captain' : p.role}
                 </span>
               </label>
             </li>
