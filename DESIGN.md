@@ -132,6 +132,31 @@ in step across the stops, and only show what the app can do.
 - Big stamps on the court and in the footer are in capitals, because this typeface's S and C look lowercase at that size.
   A sport's name keeps its small letters, so a first letter C or V is set a little larger instead.
 
+## Lost connection
+
+`<ConnectionNotice>` is mounted once, around the whole app, and tells everyone when nothing is getting through. Only the
+landing page and the page for a wrong link go without, since nothing on them is live. Don't add another one to a screen.
+
+- It waits four seconds, because most drops are over by then, and ten for a first connection that is only slow. It
+  doesn't count time spent on another tab or app.
+- When the wifi stays up but its internet goes, the browser can't tell, and Convex only notices after a minute without
+  an answer. Until then a page with a change waiting says "Slow connection", and one without says nothing. A sign-up
+  doesn't count, because sending photos takes a while anyway.
+- It sits over the page header, above dialogs, and never over a bid or a score button. Toasts move below it. Anything else
+  that sticks to the top uses `var(--below-notice, …)`, which follows the height of the notice.
+- It replaces the words of anything that is loading, so the two never disagree: `cut-off:invisible` hides them. Work that
+  doesn't wait for live data keeps its words, with `<Spinner offline>`.
+- It says what the drop means for whoever is looking. Nobody can tell whether a change arrived, so it says "not confirmed
+  yet", never "saved" or "not saved".
+- Convex keeps changes made without a connection and sends them in order, once each, when it is back. Scoring relies on
+  that, so a tap that changes what the next one builds on, such as ending a set or correcting the score, must show at
+  once. Starting a match, undoing the start and saving a result still wait for the server, and ending a match never
+  replaces a result that somebody else has saved. Leaving the page asks first, except on iPhones, where browsers don't
+  allow it.
+- The console must not work that way: a bid or a sale that lands minutes late can hit the wrong player. So `useBusy()`
+  refuses the tap and says so. A tap already on its way when the connection goes can still land late, and nothing else is
+  sent until it has been answered. Only Go off air is always sent, because closing the public link can't wait.
+
 ## Rules
 
 1. **One yellow thing.** `ball` marks the next action on a screen, or the number in front when there
@@ -213,6 +238,8 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Next action                       | `<Button variant="ball">`             |
 | Ask before losing something       | `useConfirm()`                        |
 | Run a mutation and show its error | `attempt()` from `helpers/errors`     |
+| Same, on the auction console      | `useBusy()`                           |
+| Say the connection is gone        | `<ConnectionNotice>`, already there   |
 | Team identity                     | `<TeamBib>` inside `<TeamsProvider>`  |
 | Switch views on one screen        | `<Segmented>`                         |
 | Page title and one live fact      | `<TitleBand>`                         |

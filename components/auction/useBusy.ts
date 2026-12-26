@@ -1,20 +1,47 @@
 import { useCallback, useRef, useState } from 'react';
+import { useConvex } from 'convex/react';
+import { toast } from 'sonner';
+import { isUp, PATIENCE_MS } from '@/helpers/connection';
 import { attempt } from '@/helpers/errors';
 
-/** Runs one mutation at a time: anything triggered while one is in flight is dropped. */
+/** The tap in flight. Shared, so one that is stuck still counts after leaving the console and coming back. */
+let inFlight: { at: number; from: object } | null = null;
+
+/**
+ * Runs one mutation at a time, and none without a connection. Convex would keep a bid or a sale and send it on
+ * reconnecting, when it can hit the wrong player.
+ */
 export function useBusy() {
-  const running = useRef(false);
+  const convex = useConvex();
   const [busy, setBusy] = useState(false);
+  const me = useRef({});
 
-  const run = useCallback(async (action: () => Promise<unknown>, fallback: string) => {
-    if (running.current) return false;
-    running.current = true;
-    setBusy(true);
-    const ok = await attempt(action, fallback);
-    running.current = false;
-    setBusy(false);
-    return ok;
-  }, []);
+  /** Whether a tap can go out now. Says why not, if it needs saying. */
+  const canSend = useCallback(() => {
+    if (!isUp(convex.connectionState())) {
+      toast.error('Not sent. There’s no connection.', { id: 'not-sent' });
+      return false;
+    }
+    if (!inFlight) return true;
+    // A double tap needs no answer. A tap somewhere else does, and so does a console that has stopped responding.
+    if (inFlight.from !== me.current || Date.now() - inFlight.at > PATIENCE_MS) {
+      toast.error('Not sent. Still waiting for your last tap.', { id: 'not-sent' });
+    }
+    return false;
+  }, [convex]);
 
-  return { busy, run };
+  const run = useCallback(
+    async (action: () => Promise<unknown>, fallback: string) => {
+      if (!canSend()) return false;
+      inFlight = { at: Date.now(), from: me.current };
+      setBusy(true);
+      const ok = await attempt(action, fallback);
+      inFlight = null;
+      setBusy(false);
+      return ok;
+    },
+    [canSend],
+  );
+
+  return { busy, run, canSend };
 }

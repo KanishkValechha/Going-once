@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pencil, Undo2 } from 'lucide-react';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,8 @@ import type { Scoring } from './useScoring';
 
 const RUNS = [0, 1, 2, 3, 4, 6];
 
+const wait = (ms: number) => new Promise<true>((done) => setTimeout(() => done(true), ms));
+
 /** Ball by ball for the side batting. One tap per delivery. */
 export function CricketPad({
   match,
@@ -45,7 +47,7 @@ export function CricketPad({
   const confirm = useConfirm();
   const [noBall, setNoBall] = useState(false);
   const [correcting, setCorrecting] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [goingBack, setGoingBack] = useState(false);
   const side = battingSide(c);
   const other = otherSide(side);
   const inn = inningsOf(c, side);
@@ -58,9 +60,14 @@ export function CricketPad({
   };
 
   async function changeInnings(innings: 1 | 2) {
-    setBusy(true);
     await attempt(() => scoring.changeInnings({ matchId, innings }), 'Could not change the innings');
-    setBusy(false);
+  }
+
+  /** "Undo start" takes the place of this button, so a quick second tap must not reach it. */
+  async function backToFirstInnings() {
+    setGoingBack(true);
+    await Promise.all([changeInnings(1), wait(500)]);
+    setGoingBack(false);
   }
 
   async function finish() {
@@ -87,8 +94,11 @@ export function CricketPad({
         name={names[side]}
         onBack={() => setCorrecting(false)}
         onSave={async (next) => {
-          const ok = await attempt(() => scoring.correct({ matchId, ...next }), 'Could not correct the score');
-          if (ok) setCorrecting(false);
+          const saving = attempt(() => scoring.correct({ matchId, ...next }), 'Could not correct the score');
+          // A quick second tap on Save must not land on the pad and count as a wicket.
+          await wait(500);
+          // A refused score stays here to try again. Scoring goes on without an answer when the connection is gone.
+          return await Promise.race([saving, wait(1000)]);
         }}
       />
     );
@@ -189,25 +199,20 @@ export function CricketPad({
           >
             <Undo2 /> Undo ball
           </Button>
-          <Button
-            variant={over ? 'ball' : 'ghost'}
-            size={over ? 'lg' : 'default'}
-            disabled={busy}
-            onClick={() => void finish()}
-          >
+          <Button variant={over ? 'ball' : 'ghost'} size={over ? 'lg' : 'default'} onClick={() => void finish()}>
             <span className="truncate">
               {c.innings === 1 ? (over ? 'Start the chase' : 'End innings') : 'End match'}
             </span>
           </Button>
         </div>
         {c.innings === 1 ? (
-          <Button variant="ghost" onClick={onUndoStart}>
+          <Button variant="ghost" disabled={goingBack} onClick={onUndoStart}>
             Undo start
           </Button>
         ) : (
           inn.balls === 0 &&
           inn.runs === 0 && (
-            <Button variant="ghost" disabled={busy} onClick={() => void changeInnings(1)}>
+            <Button variant="ghost" onClick={() => void backToFirstInnings()}>
               Back to the first innings
             </Button>
           )
@@ -280,7 +285,7 @@ function CorrectScore({
   cricket: Cricket;
   innings: Innings;
   name: string;
-  onSave: (next: { runs: number; wickets: number; balls: number }) => Promise<void>;
+  onSave: (next: { runs: number; wickets: number; balls: number }) => Promise<boolean>;
   onBack: () => void;
 }) {
   const confirm = useConfirm();
@@ -293,6 +298,7 @@ function CorrectScore({
     form: text,
     set,
     resolve,
+    send,
   } = useEdits(saved, {
     runs: ['Runs', (v) => v],
     wickets: ['Wickets', (v) => v],
@@ -300,21 +306,33 @@ function CorrectScore({
   });
   const next = readInnings(text, cricket);
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  /** Not once this form is gone: the other side may have come in to bat, and the form for their score is open now. */
+  function close() {
+    if (form.current) onBack();
+  }
 
   async function save() {
     if (!next) return;
     const edits = await resolve(confirm);
     const score = edits && readInnings(edits.form, cricket);
     if (!score) return;
-    // Saving clears the balls so far, so don't when there is nothing to correct.
-    if (JSON.stringify(score) === JSON.stringify(readInnings(edits.saved, cricket))) return onBack();
     setBusy(true);
-    await onSave(score);
+    // Saving clears the balls so far, so don't when there is nothing to correct.
+    if (JSON.stringify(score) === JSON.stringify(readInnings(edits.saved, cricket))) {
+      await wait(500); // For a second tap, as above.
+      return close();
+    }
+    // The pad shows the new score before the server agrees. `send` keeps what was typed in case it doesn't.
+    const ok = await send(edits.changed, () => onSave(score));
     setBusy(false);
+    if (ok) close();
   }
 
   return (
     <form
+      ref={form}
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -333,7 +351,7 @@ function CorrectScore({
             Back
           </Button>
           <Button type="submit" size="lg" disabled={!next}>
-            Save score
+            {busy ? 'Saving…' : 'Save score'}
           </Button>
         </div>
       </fieldset>

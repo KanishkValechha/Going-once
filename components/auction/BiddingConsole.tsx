@@ -41,7 +41,7 @@ export function BiddingConsole({
   const markSold = useMutation(api.auction.markSold);
   const markUnsold = useMutation(api.auction.markUnsold);
   const confirm = useConfirm();
-  const { busy, run } = useBusy();
+  const { run, canSend } = useBusy();
 
   const { currentBid, leadingTeamId, bidCount, call, teams, tournament } = state;
   const leader = teams.find((t) => t._id === leadingTeamId) ?? null;
@@ -94,7 +94,7 @@ export function BiddingConsole({
   }
 
   async function unsold() {
-    if (busy) return;
+    if (!canSend()) return;
     if (leader) {
       const ok = await confirm({
         title: `Mark ${player.name} unsold?`,
