@@ -26,13 +26,14 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
 }
 
 /**
- * A tap inside a confirmation (or on a toast) counts as "outside" the dialog
+ * A tap inside a confirmation (or on a toast or the connection notice) counts as "outside" the dialog
  * under it once the confirmation has closed, which happens on touch screens.
  * Without this, answering the question would close both.
  */
 function keepOpenUnderOthers(e: { detail: { originalEvent: Event }; preventDefault: () => void }) {
   const target = e.detail.originalEvent.target;
-  if (target instanceof Element && target.closest('[role="dialog"], [data-sonner-toaster]')) e.preventDefault();
+  const others = '[role="dialog"], [data-sonner-toaster], [data-connection-notice]';
+  if (target instanceof Element && target.closest(others)) e.preventDefault();
 }
 
 /**

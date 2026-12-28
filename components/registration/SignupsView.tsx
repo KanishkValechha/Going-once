@@ -21,7 +21,8 @@ import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Doc } from '@/convex/_generated/dataModel';
 import { isFull, LIMITS } from '@/convex/lib/registration';
-import { FormEditor, hasUnsavedEdits } from '@/components/registration/FormEditor';
+import { FormEditor } from '@/components/registration/FormEditor';
+import { loadUnsavedEdits } from '@/components/registration/unsavedEdits';
 import { ShareMessage } from '@/components/share/ShareButton';
 import { ShareOptions } from '@/components/share/ShareOptions';
 import { LoadingNote } from '@/components/shell/LoadingNote';
@@ -61,7 +62,8 @@ export function SignupsView({ form }: { form: Form | null | undefined }) {
   const { id } = useTournament();
   const create = useMutation(api.registrationForms.create);
   const [status, setStatus] = useState<Status>('pending');
-  const [editing, setEditing] = useState(false);
+  // Back to the form if it still has changes to save, so they aren't forgotten.
+  const [editing, setEditing] = useState(() => loadUnsavedEdits(id) !== null);
 
   if (form === undefined) return <LoadingNote label="Loading sign-ups" />;
   if (form === null) {
@@ -132,7 +134,7 @@ function FormStatus({ form, editing, onEdit }: { form: Form; editing: boolean; o
 
   async function toggle() {
     // Opening uses the saved settings, so a fee that isn't saved yet would let players in for free.
-    if (!form.isOpen && hasUnsavedEdits(form._id)) {
+    if (!form.isOpen && loadUnsavedEdits(id)) {
       onEdit(true);
       toast.error('Save the form first. It has changes players won’t see yet.');
       return;

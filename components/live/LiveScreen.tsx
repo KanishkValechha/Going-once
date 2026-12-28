@@ -104,7 +104,7 @@ function LiveFrame() {
   return (
     <div className="court min-h-dvh">
       <LiveHeader />
-      <p role="status" className="animate-late px-4 text-lg sm:px-6 lg:px-10 lg:text-2xl">
+      <p role="status" className="animate-late px-4 text-lg cut-off:invisible sm:px-6 lg:px-10 lg:text-2xl">
         Connecting…
       </p>
     </div>

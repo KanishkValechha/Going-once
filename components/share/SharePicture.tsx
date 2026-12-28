@@ -62,7 +62,7 @@ export function SharePictureDialog({
               The picture didn’t work. Close this and try again.
             </p>
           ) : (
-            <Spinner label="Making the picture" />
+            <Spinner label="Making the picture" offline />
           )}
         </div>
         <div className="flex flex-col gap-2">

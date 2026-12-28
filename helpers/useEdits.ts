@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 /** The fields one person has changed in a form, and what each one held before they did. */
 export type Edits<T> = { [K in keyof T]?: { mine: T[K]; was: T[K] } };
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** Names are saved without the spaces around them. */
 const trimmed = (value: unknown) => JSON.stringify(value, (_, v: unknown) => (typeof v === 'string' ? v.trim() : v));
 const keysOf = <T extends object>(value: T) => Object.keys(value) as (keyof T)[];
