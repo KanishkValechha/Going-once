@@ -22,7 +22,7 @@ type Names = Record<Side, string>;
 type FormProps = {
   match: Match;
   names: Names;
-  /** The result is null until it can be saved. `changed` compares what is typed with what the form opened with. */
+  /** The result is null until it can be saved. `changed` is whether the fields differ from how they opened. */
   onChange: (result: Result | null, changed: boolean) => void;
 };
 
