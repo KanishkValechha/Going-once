@@ -619,6 +619,9 @@ export const recordResult = mutation({
     }
     if (!match.teamAId || !match.teamBId) throw new ConvexError('Both teams must be decided first');
     checkTeams(match, args.teams);
+    if (args.period !== undefined && !match.isLive) {
+      throw new ConvexError('Somebody has undone the start of this match, so your result wasn’t saved');
+    }
     checkPeriod(match, args.period);
     const tournament = await ctx.db.get('tournaments', match.tournamentId);
     if (rulesOf(tournament ?? {}).rules.kind !== args.result.kind) {

@@ -455,6 +455,16 @@ describe('a tap that arrives after somebody else has moved the match on', () => 
     );
   });
 
+  test('does not finish a match whose start was undone', async () => {
+    await startMatch('volleyball');
+    await organizer().mutation(api.bracket.cancelMatchStart, { matchId, period: 1 });
+    const result = { kind: 'sets' as const, sets: [{ a: 25, b: 0 }] };
+    await expectRefused(
+      [() => organizer().mutation(api.bracket.recordResult, { matchId, result, fromRunningScore: true, period: 1 })],
+      'Somebody has undone the start of this match',
+    );
+  });
+
   test('two people scoring the same set both count, and so does a page that does not send the set', async () => {
     await startMatch('volleyball');
     await addPoint(1);

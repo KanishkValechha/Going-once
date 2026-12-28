@@ -45,7 +45,7 @@ export function CricketPad({
   onUndoStart: () => void;
 }) {
   const confirm = useConfirm();
-  const [noBall, setNoBall] = useState(false);
+  const [noBallIn, setNoBallIn] = useState<Cricket['innings'] | null>(null);
   const [correcting, setCorrecting] = useState(false);
   const [goingBack, setGoingBack] = useState(false);
   const side = battingSide(c);
@@ -54,9 +54,11 @@ export function CricketPad({
   const over = isInningsOver(c);
   const matchId = match._id;
   const period = c.innings;
+  // Somebody else may change the innings between No ball and the runs off it.
+  const noBall = noBallIn === period;
 
   const ball = (code: string) => {
-    setNoBall(false);
+    setNoBallIn(null);
     void attempt(() => scoring.ball({ matchId, period, code }), 'That ball didn’t save. Check your connection.');
   };
 
@@ -163,7 +165,7 @@ export function CricketPad({
               </PadKey>
             ))}
             {noBall ? (
-              <Button variant="secondary" className="col-span-3 h-13 short:h-12" onClick={() => setNoBall(false)}>
+              <Button variant="secondary" className="col-span-3 h-13 short:h-12" onClick={() => setNoBallIn(null)}>
                 Not a no ball
               </Button>
             ) : (
@@ -171,7 +173,7 @@ export function CricketPad({
                 <PadKey small onClick={() => ball('wd')}>
                   Wide
                 </PadKey>
-                <PadKey small onClick={() => setNoBall(true)}>
+                <PadKey small onClick={() => setNoBallIn(period)}>
                   No ball
                 </PadKey>
                 <PadKey

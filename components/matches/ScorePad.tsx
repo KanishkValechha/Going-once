@@ -156,7 +156,8 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
     </DialogHeader>
   );
 
-  if (mode === 'enter' || mode === 'edit') {
+  // A score typed for a match that somebody else finishes meanwhile makes way for the saved one.
+  if ((mode === 'enter' && match.status !== 'done') || mode === 'edit') {
     return (
       <>
         {header(mode === 'edit' ? 'Edit result' : 'Final score')}
