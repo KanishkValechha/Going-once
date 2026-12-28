@@ -21,6 +21,7 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
   const [openId, setOpenId] = useState<Id<'players'> | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [forTeam, setForTeam] = useState<Id<'teams'> | null>(null);
+  const [timesOpened, setTimesOpened] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
 
@@ -43,6 +44,7 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
   function choose(button: HTMLButtonElement, teamId: Id<'teams'> | null) {
     opener.current = button;
     setForTeam(teamId);
+    setTimesOpened((n) => n + 1);
     setChoosing(true);
   }
 
@@ -121,7 +123,8 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
             (opener.current?.isConnected ? opener : heading).current?.focus();
           }}
         >
-          <ChooseCaptain players={players} forTeam={forTeam} onClose={() => setChoosing(false)} />
+          {/* The key makes it start over, even when it is opened again while still closing. */}
+          <ChooseCaptain key={timesOpened} players={players} forTeam={forTeam} onClose={() => setChoosing(false)} />
         </DialogContent>
       </Dialog>
     </div>

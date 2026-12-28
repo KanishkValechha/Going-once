@@ -337,10 +337,14 @@ function Saved({
         <CaptainCount players={players} />
       </StepHeader>
       <DialogFooter>
-        <Button variant={more ? 'secondary' : 'default'} onClick={onClose}>
+        <Button variant={more && room ? 'secondary' : 'default'} onClick={onClose}>
           Done
         </Button>
-        {more && <Button onClick={onNext}>Next captain</Button>}
+        {more && (
+          <Button variant={room ? 'default' : 'secondary'} onClick={onNext}>
+            Next captain
+          </Button>
+        )}
       </DialogFooter>
     </>
   );
