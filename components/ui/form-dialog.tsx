@@ -51,7 +51,8 @@ export function FormDialog({
 export function UnsavedChanges({ when }: { when: boolean }) {
   const setUnsaved = React.useContext(SetUnsavedContext);
   if (!setUnsaved) throw new Error('UnsavedChanges must be used inside <FormDialog>');
-  React.useEffect(() => {
+  // Before anything else can happen, so a tap right after the last letter already counts it.
+  React.useLayoutEffect(() => {
     setUnsaved(when);
     return () => setUnsaved(false);
   }, [setUnsaved, when]);

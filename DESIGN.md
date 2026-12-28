@@ -265,9 +265,9 @@ error they show the fallback you pass, so say what to do next if there is someth
 
 ### Closing a form
 
-A form in a dialog asks "Discard your changes?" before it throws anything away, whether it was closed by a tap outside,
-Escape, the close button or Cancel. With nothing entered it closes straight away, and so do dialogs that only show
-something or save as you go. `<FormDialog>` does the asking.
+A form in a dialog asks "Discard your changes?" when it is closed with something unsaved in it, by a tap outside, Escape,
+the close button or Cancel. With nothing entered it closes straight away, and so do dialogs that only show something or
+save as you go. `<FormDialog>` does the asking. Back in the score pad doesn't ask, because it only goes back a step.
 
 ### Mistakes in a form
 

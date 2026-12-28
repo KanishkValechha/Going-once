@@ -47,18 +47,24 @@ export function EnterResult({
   const level = !!result && isLevel(result);
   const askWho = level && match.stage === 'knockout';
   const valid = !!result && (!askWho || !!decidedFor);
-  const form = { match, names, onChange: setResult };
+  const form = {
+    match,
+    names,
+    onChange: (next: Result | null) => {
+      setResult(next);
+      setTouched(true);
+    },
+  };
 
   return (
     <form
       className="flex flex-col gap-5"
-      onChange={() => setTouched(true)}
       onSubmit={(e) => {
         e.preventDefault();
         if (result && valid && !busy) onSave(result, askWho ? decidedFor : undefined);
       }}
     >
-      <UnsavedChanges when={touched && !busy} />
+      <UnsavedChanges when={!busy && (touched || decidedFor !== match.decidedFor)} />
       {data.rules.kind === 'sets' ? (
         <SetsForm {...form} rules={data.rules} />
       ) : data.rules.kind === 'innings' ? (
