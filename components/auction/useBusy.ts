@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useConvex } from 'convex/react';
 import { toast } from 'sonner';
 import { isUp, PATIENCE_MS } from '@/helpers/connection';
@@ -36,8 +37,9 @@ export function useBusy() {
       inFlight = { at: Date.now(), from: me.current };
       setBusy(true);
       const ok = await attempt(action, fallback);
+      // Draw the answer first. A tap before that would still be for the old bid.
+      flushSync(() => setBusy(false));
       inFlight = null;
-      setBusy(false);
       return ok;
     },
     [canSend],
