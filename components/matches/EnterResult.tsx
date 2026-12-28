@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { Button } from '@/components/ui/button';
-import { UnsavedChanges } from '@/components/ui/form-dialog';
 import { Segmented } from '@/components/ui/segmented';
 import {
   EMPTY_INNINGS,
@@ -58,13 +57,13 @@ export function EnterResult({
 
   return (
     <form
+      data-unsaved={touched && !busy}
       className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
         if (result && valid && !busy) onSave(result, askWho ? decidedFor : undefined);
       }}
     >
-      <UnsavedChanges when={touched && !busy} />
       {data.rules.kind === 'sets' ? (
         <SetsForm {...form} rules={data.rules} />
       ) : data.rules.kind === 'innings' ? (

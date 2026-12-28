@@ -22,7 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
-import { FormDialog, UnsavedChanges } from '@/components/ui/form-dialog';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { RoleInput } from '@/components/sport/RoleInput';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -181,8 +181,11 @@ function PlayerForm({
   }
 
   return (
-    <form onSubmit={(e) => void save(e)} className="flex flex-col gap-5">
-      <UnsavedChanges when={!busy && (Object.keys(changed).length > 0 || photo !== null)} />
+    <form
+      onSubmit={(e) => void save(e)}
+      data-unsaved={!busy && (Object.keys(changed).length > 0 || photo !== null)}
+      className="flex flex-col gap-5"
+    >
       <DialogHeader>
         <DialogTitle>{player.name}</DialogTitle>
         <DialogDescription>

@@ -1,15 +1,17 @@
 'use client';
 
-import * as React from 'react';
+import type { ReactNode } from 'react';
 
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 
-const SetUnsavedContext = React.createContext<((unsaved: boolean) => void) | null>(null);
+/** Looked up when somebody closes it, because the form keeps its own state, which starts over each time it opens. */
+const hasUnsaved = () => document.querySelector('[role="dialog"][data-state="open"] [data-unsaved="true"]') !== null;
 
 /**
- * A `<Dialog>` with a form in it. Closing it asks first while an `<UnsavedChanges>` inside says there is
- * something to lose. Use `<DialogClose>` for Cancel, so it asks too. After a save, close it with your own state.
+ * A `<Dialog>` with a form in it. Closing it asks first while something inside has `data-unsaved={true}`. Leave out
+ * a save on its way, which closing doesn't stop. Use `<DialogClose>` for Cancel, so it asks too. After a save, close
+ * it with your own state.
  */
 export function FormDialog({
   open,
@@ -18,15 +20,14 @@ export function FormDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const confirm = useConfirm();
-  const [unsaved, setUnsaved] = React.useState(false);
 
   async function change(next: boolean) {
     if (
       !next &&
-      unsaved &&
+      hasUnsaved() &&
       !(await confirm({
         title: 'Discard your changes?',
         body: 'What you entered here hasn’t been saved.',
@@ -39,22 +40,8 @@ export function FormDialog({
   }
 
   return (
-    <SetUnsavedContext.Provider value={setUnsaved}>
-      <Dialog open={open} onOpenChange={(next) => void change(next)}>
-        {children}
-      </Dialog>
-    </SetUnsavedContext.Provider>
+    <Dialog open={open} onOpenChange={(next) => void change(next)}>
+      {children}
+    </Dialog>
   );
-}
-
-/** Put this in a form inside a `<FormDialog>`. Leave out a save on its way, which closing doesn't stop. */
-export function UnsavedChanges({ when }: { when: boolean }) {
-  const setUnsaved = React.useContext(SetUnsavedContext);
-  if (!setUnsaved) throw new Error('UnsavedChanges must be used inside <FormDialog>');
-  // Before anything else can happen, so a tap right after the last letter already counts it.
-  React.useLayoutEffect(() => {
-    setUnsaved(when);
-    return () => setUnsaved(false);
-  }, [setUnsaved, when]);
-  return null;
 }

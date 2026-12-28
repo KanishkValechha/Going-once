@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
-import { FormDialog, UnsavedChanges } from '@/components/ui/form-dialog';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
 import { whyCaptainsNeedTeam } from '@/convex/lib/captains';
 import { whyTeamStays } from '@/convex/lib/teams';
@@ -237,8 +237,11 @@ function TeamSheet({
   }
 
   return (
-    <form onSubmit={(e) => void save(e)} className="flex flex-col gap-5">
-      <UnsavedChanges when={!busy && (Object.keys(changed).length > 0 || photo !== null)} />
+    <form
+      onSubmit={(e) => void save(e)}
+      data-unsaved={!busy && (Object.keys(changed).length > 0 || photo !== null)}
+      className="flex flex-col gap-5"
+    >
       <DialogHeader>
         <DialogTitle>{team.name}</DialogTitle>
         <DialogDescription>

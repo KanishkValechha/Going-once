@@ -5,7 +5,6 @@ import { Pencil, Undo2 } from 'lucide-react';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
-import { UnsavedChanges } from '@/components/ui/form-dialog';
 import {
   battingSide,
   formatOvers,
@@ -335,12 +334,12 @@ function CorrectScore({
   return (
     <form
       ref={form}
+      data-unsaved={!busy && Object.keys(changed).length > 0}
       onSubmit={(e) => {
         e.preventDefault();
         void save();
       }}
     >
-      <UnsavedChanges when={!busy && Object.keys(changed).length > 0} />
       <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
         <p className="heading text-lg">Correct the score for {name}</p>
         <InningsFields value={text} onChange={set} name={name} />

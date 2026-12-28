@@ -17,7 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { FormDialog, UnsavedChanges } from '@/components/ui/form-dialog';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { SPORTS } from '@/convex/lib/sports';
 import { errorMessage } from '@/helpers/errors';
 
@@ -98,7 +98,6 @@ export function PasteList({ players }: { players: PlayerWithImage[] }) {
         </Button>
       </DialogTrigger>
       <DialogContent>
-        <UnsavedChanges when={!progress && text.trim() !== ''} />
         <DialogHeader>
           <DialogTitle>{finished ? `${result.added} players added` : 'Paste a list of players'}</DialogTitle>
           <DialogDescription>
@@ -127,6 +126,7 @@ export function PasteList({ players }: { players: PlayerWithImage[] }) {
               <textarea
                 aria-label="Players, one per line"
                 rows={8}
+                data-unsaved={!progress && text.trim() !== ''}
                 disabled={!!progress}
                 value={text}
                 onChange={(e) => setText(e.target.value)}

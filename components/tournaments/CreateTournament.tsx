@@ -21,7 +21,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
-import { FormDialog, UnsavedChanges } from '@/components/ui/form-dialog';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
 import { Preset } from '@/components/ui/preset';
 import { Spinner } from '@/components/ui/spinner';
@@ -118,8 +118,12 @@ function CreateForm() {
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} onChange={() => setTouched(true)} className="flex flex-col gap-5">
-      <UnsavedChanges when={touched && !busy} />
+    <form
+      onSubmit={(e) => void submit(e)}
+      onChange={() => setTouched(true)}
+      data-unsaved={touched && !busy}
+      className="flex flex-col gap-5"
+    >
       <DialogHeader>
         <DialogTitle>New tournament</DialogTitle>
         <DialogDescription>You can change all of this later in Settings.</DialogDescription>
