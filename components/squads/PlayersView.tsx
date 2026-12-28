@@ -94,7 +94,7 @@ export function PlayersView({ players }: { players: PlayerWithImage[] }) {
           )}
         </>
       )}
-      <PlayerSheet player={players.find((p) => p._id === openId) ?? null} onClose={() => setOpenId(null)} />
+      <PlayerSheet players={players} openId={openId} onClose={() => setOpenId(null)} />
     </div>
   );
 }

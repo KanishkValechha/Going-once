@@ -98,6 +98,7 @@ export default defineSchema({
     sortOrder: v.number(),
   })
     .index('by_tournament_and_status', ['tournamentId', 'status'])
+    .index('by_tournament_and_isCaptain', ['tournamentId', 'isCaptain'])
     .index('by_tournament_and_sortOrder', ['tournamentId', 'sortOrder']),
 
   // The public sign-up form for a tournament (at most one each). The secret

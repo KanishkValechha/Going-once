@@ -59,6 +59,7 @@ export function BiddingConsole({
   const canBid = (t: ConsoleState['teams'][number]) =>
     next.valid &&
     t.playersWon < tournament.rosterSize &&
+    !t.captainTaken &&
     next.amount <= t.maxBid &&
     (t._id !== leadingTeamId || !next.isAuto);
 
@@ -212,6 +213,7 @@ export function BiddingConsole({
               amount={next.valid ? next.amount : 0}
               leading={t._id === leadingTeamId}
               low={t.budgetStatus === 'low'}
+              captainTaken={t.captainTaken}
               disabled={!canBid(t)}
               shortcut={shortcutFor(i)}
               onBid={() => bid(t)}

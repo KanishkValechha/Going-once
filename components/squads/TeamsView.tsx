@@ -22,6 +22,7 @@ import {
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { whyCaptainsNeedTeam } from '@/convex/lib/captains';
 import { whyTeamStays } from '@/convex/lib/teams';
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
@@ -81,7 +82,13 @@ export function TeamsView({ players }: { players: PlayerWithImage[] }) {
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpenId(null)}>
         <DialogContent>
           {open && (
-            <TeamSheet key={open._id} team={open} squad={squads.get(open._id) ?? []} onClose={() => setOpenId(null)} />
+            <TeamSheet
+              key={open._id}
+              team={open}
+              squad={squads.get(open._id) ?? []}
+              captains={players.filter((p) => p.isCaptain).length}
+              onClose={() => setOpenId(null)}
+            />
           )}
         </DialogContent>
       </Dialog>
@@ -141,13 +148,26 @@ function AddTeam() {
   );
 }
 
-function TeamSheet({ team, squad, onClose }: { team: TeamWithLogo; squad: PlayerWithImage[]; onClose: () => void }) {
+function TeamSheet({
+  team,
+  squad,
+  captains,
+  onClose,
+}: {
+  team: TeamWithLogo;
+  squad: PlayerWithImage[];
+  /** How many the whole tournament has. */
+  captains: number;
+  onClose: () => void;
+}) {
   const update = useMutation(api.teams.update);
   const remove = useMutation(api.teams.remove);
   const uploadUrl = useMutation(api.teams.generateUploadUrl);
   const confirm = useConfirm();
-  const { tournament } = useTournament();
-  const stays = whyTeamStays(team, useTournamentQuery(api.bracket.view)?.matches ?? []);
+  const { teams, tournament } = useTournament();
+  const stays =
+    whyTeamStays(team, useTournamentQuery(api.bracket.view)?.matches ?? []) ??
+    whyCaptainsNeedTeam(team.name, { captains, teams: teams.length });
   const saved = { name: team.name, budget: String(team.remainingBudget) };
   const { form, set, resolve, send } = useEdits(saved, {
     name: ['Team name', (v) => v],
