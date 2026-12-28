@@ -13,10 +13,10 @@ import { useConfirm } from '@/components/ui/confirm';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useScrolled } from '@/lib/useScrolled';
 import { cn } from '@/lib/utils';
-import { attempt } from '@/helpers/errors';
 import { SquadsSheet } from './RosterSheet';
 import { Kbd } from './Kbd';
 import type { ConsoleState } from './types';
+import { useBusy } from './useBusy';
 
 /**
  * The console's only chrome: back, on-air control, squads and a few extras.
@@ -29,6 +29,7 @@ export function ConsoleHeader({ state, clear }: { state: ConsoleState; clear: bo
   const [moreOpen, setMoreOpen] = useState(false);
   const resetAuction = useMutation(api.auction.resetAuction);
   const confirm = useConfirm();
+  const { run } = useBusy();
 
   async function restart() {
     setMoreOpen(false);
@@ -39,7 +40,7 @@ export function ConsoleHeader({ state, clear }: { state: ConsoleState; clear: bo
       destructive: true,
     });
     if (!ok) return;
-    if (await attempt(() => resetAuction({ tournamentId: id }), 'Could not restart the auction')) {
+    if (await run(() => resetAuction({ tournamentId: id }), 'Could not restart the auction')) {
       toast.success('Auction restarted');
     }
   }
@@ -67,7 +68,7 @@ export function ConsoleHeader({ state, clear }: { state: ConsoleState; clear: bo
         <Button variant="court-ghost" onClick={() => setSquadsOpen(true)} className="max-sm:size-11 max-sm:px-0">
           <Shirt className="max-sm:size-5" /> <span className="max-sm:sr-only">Squads</span>
         </Button>
-        <LiveLinkButton onCourt />
+        <LiveLinkButton />
         <Button variant="court-ghost" size="icon" aria-label="More" onClick={() => setMoreOpen(true)}>
           <Ellipsis className="size-5" />
         </Button>

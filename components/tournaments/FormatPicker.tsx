@@ -9,16 +9,14 @@ import { cn } from '@/lib/utils';
 export function FormatPicker({
   value,
   onChange,
-  legend = 'Format',
 }: {
   value: TournamentFormat;
   onChange: (format: TournamentFormat) => void;
-  legend?: string;
 }) {
   const name = useId();
   return (
     <fieldset>
-      <legend className="mb-1.5 font-semibold">{legend}</legend>
+      <legend className="mb-1.5 font-semibold">Format</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {FORMAT_ORDER.map((f) => (
           <label

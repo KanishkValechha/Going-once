@@ -14,7 +14,8 @@ export function LoadingNote({ label, className }: { label: string; className?: s
   const long = useSyncExternalStore(wait.subscribe, wait.isLong, () => false);
   return (
     <div role="status" className={cn('min-h-7 text-lg text-muted-foreground', className)}>
-      {long && `${label}…`}
+      {/* The connection notice says why nothing is loading. */}
+      {long && <span className="cut-off:invisible">{label}…</span>}
     </div>
   );
 }

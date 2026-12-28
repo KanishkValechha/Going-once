@@ -15,7 +15,7 @@ import {
 } from '@/helpers/matches';
 
 /** The news in a share, for drawing it as a picture. `link` is a plain invitation. */
-export type Story =
+type Story =
   | { kind: 'link' }
   | { kind: 'live'; matches: Match[] }
   | { kind: 'champion'; champion: Champion }
@@ -190,7 +190,7 @@ function tableLines(groups: StandingGroup[]): string[] {
 }
 
 /** "Hawks 2–1 Royals", and who went through when the scores are level. */
-export function resultText(m: Match, { matches, sport }: Pick<BracketView, 'matches' | 'sport'>): string {
+function resultText(m: Match, { matches, sport }: Pick<BracketView, 'matches' | 'sport'>): string {
   const line = scoreLine(m, matches);
   const level = m.decidedFor && m.scoreA === m.scoreB;
   return plain(level ? `${line} (${resultLine(m.teamAName ?? '', m.teamBName ?? '', m, sport)})` : line);

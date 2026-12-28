@@ -4,7 +4,7 @@ import { G, LOGO_BOX, LOGO_RATIO, ONE, WORDS } from '@/components/brand/paths';
 import { formatAmount } from './format';
 
 /** Shape returned by `api.exports.auctionSummary`. */
-export type AuctionSummary = {
+type AuctionSummary = {
   tournamentName: string;
   rosterSize: number;
   teams: {

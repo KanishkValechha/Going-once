@@ -2,10 +2,10 @@ import { Doc } from '../_generated/dataModel';
 
 // Fallback for tournaments created before the tournament-wide minimum bid
 // existed (the field is optional in the schema).
-export const DEFAULT_MIN_BID = 100;
+const DEFAULT_MIN_BID = 100;
 
 /** The tournament-wide minimum/opening bid for a regular (non-captain) player. */
-export function baseMinBid(tournament: Doc<'tournaments'>): number {
+function baseMinBid(tournament: Doc<'tournaments'>): number {
   return tournament.minBid ?? DEFAULT_MIN_BID;
 }
 

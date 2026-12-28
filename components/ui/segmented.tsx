@@ -4,7 +4,7 @@ import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
-export type SegmentedOption<T extends string> = { value: T; label: React.ReactNode; count?: number };
+type SegmentedOption<T extends string> = { value: T; label: React.ReactNode; count?: number };
 
 /**
  * Switches between a few views of the same screen. For anything that deserves

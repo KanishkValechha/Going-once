@@ -9,10 +9,8 @@ const badgeVariants = cva(
     variants: {
       variant: {
         'neutral': 'bg-surface-2 text-muted-foreground',
-        'accent': 'bg-ball text-ink',
         'court': 'bg-court-tint text-court',
         'positive': 'bg-positive-tint text-positive',
-        'destructive': 'bg-destructive-tint text-destructive',
         'warning': 'bg-warning-tint text-warning',
         'live': 'bg-live text-white',
         /** Red on blue is hard to read, so on a court panel the badge flips to white. */
@@ -47,4 +45,4 @@ function LiveBadge({
   );
 }
 
-export { Badge, LiveBadge, badgeVariants };
+export { Badge, LiveBadge };

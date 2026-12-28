@@ -73,20 +73,3 @@ export async function requireAccessForPlayer(ctx: AnyCtx, playerId: Id<'players'
   if (!player) throw new ConvexError('Player not found');
   return await requireTournamentAccess(ctx, player.tournamentId);
 }
-
-/**
- * Validate a viewer token for the public /live screen. The token is the
- * capability — no WorkOS auth involved. Returns the matching `live` tournament
- * or throws.
- */
-export async function requireViewer(ctx: QueryCtx, token: string): Promise<Doc<'tournaments'>> {
-  if (!token) throw new ConvexError('Missing viewer token');
-  const tournament = await ctx.db
-    .query('tournaments')
-    .withIndex('by_viewerToken', (q) => q.eq('viewerToken', token))
-    .unique();
-  if (!tournament || tournament.status !== 'live') {
-    throw new ConvexError('Invalid or inactive viewer token');
-  }
-  return tournament;
-}

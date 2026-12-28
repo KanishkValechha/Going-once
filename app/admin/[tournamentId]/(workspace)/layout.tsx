@@ -9,12 +9,7 @@ import { WorkspaceShell } from '@/components/shell/TournamentNav';
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   const { id, tournament, progress } = useTournament();
   return (
-    <WorkspaceShell
-      id={id}
-      name={tournament.name}
-      live={progress.liveMatchCount > 0}
-      action={<LiveLinkButton onCourt />}
-    >
+    <WorkspaceShell id={id} name={tournament.name} live={progress.liveMatchCount > 0} action={<LiveLinkButton />}>
       {children}
     </WorkspaceShell>
   );

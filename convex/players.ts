@@ -5,7 +5,7 @@ import { requireAccessForPlayer, requireTournamentAccess, requireUser } from './
 import { isSquadFull } from './lib/budget';
 import { captainInTheWay, countCaptainsAndTeams, whyNoMoreCaptains } from './lib/captains';
 import { guardLeadingBid } from './lib/leadingBid';
-import { clearLot, insertPlayer, lotOf, refundTeam } from './lib/players';
+import { clearLot, insertPlayer, lotOf, refundTeam, returnToPool } from './lib/players';
 import { releaseRegistrationForPlayer } from './lib/registrationStore';
 
 /** Players in a tournament (ordered), with resolved image URLs (caller must have access). */
@@ -70,7 +70,8 @@ export const update = mutation({
     playerId: v.id('players'),
     name: v.optional(v.string()),
     role: v.optional(v.string()),
-    captainMinBid: v.optional(v.number()),
+    // Null goes back to the tournament's minimum. Leaving it out changes nothing.
+    captainMinBid: v.optional(v.union(v.number(), v.null())),
     imageStorageId: v.optional(v.id('_storage')),
     isCaptain: v.optional(v.boolean()),
     // Their team and its price, or null for none. Saved with the rest, so a captain can change teams in one step.
@@ -89,7 +90,7 @@ export const update = mutation({
     // A per-captain minimum bid only applies to captains: explicitly clear it
     // when a player is demoted so no stale captain bid lingers (patch removes a
     // field when set to undefined).
-    if (args.isCaptain === false) fields.captainMinBid = undefined;
+    if (args.isCaptain === false || args.captainMinBid === null) fields.captainMinBid = undefined;
     await ctx.db.patch('players', playerId, fields);
     if (deal) await assignToTeam(ctx, player, deal);
     if (deal === null) await takeOffTeam(ctx, player);
@@ -177,8 +178,7 @@ async function assignToTeam(
 /** Undo an assignment: pay the team back and return the player to the pool. No-op if they aren't sold. */
 async function takeOffTeam(ctx: MutationCtx, player: Doc<'players'>) {
   if (player.status !== 'sold') return;
-  await refundTeam(ctx, player);
-  await ctx.db.patch('players', player._id, { status: 'available', soldToTeamId: undefined, soldPrice: undefined });
+  await returnToPool(ctx, player);
 
   // Their sale may still be on screen, where they would now read as unsold.
   const lot = await lotOf(ctx, player);

@@ -140,7 +140,8 @@ function PlayerForm({
             name: changed.name?.trim(),
             role: changed.role?.trim(),
             isCaptain: changed.captain?.on,
-            captainMinBid: changed.captain?.on && changed.captain.min ? Number(changed.captain.min) : undefined,
+            // Empty means the tournament's minimum, so an amount saved earlier has to go.
+            captainMinBid: changed.captain && (changed.captain.min ? Number(changed.captain.min) : null),
             deal: changed.deal && toDeal(changed.deal),
           }),
         'Could not save the player',
