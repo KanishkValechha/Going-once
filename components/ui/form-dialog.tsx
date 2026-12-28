@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 
-/** Looked up when somebody closes it, because the form keeps its own state, which starts over each time it opens. */
+/** Read from the page on closing, because most forms keep their state inside the dialog, where it starts over each time. */
 const hasUnsaved = () => document.querySelector('[role="dialog"][data-state="open"] [data-unsaved="true"]') !== null;
 
 /**
