@@ -28,6 +28,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { SPORTS, describeRules, rulesProblem, type Sport } from '@/convex/lib/sports';
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
+import { same } from '@/helpers/useEdits';
 
 /** "New tournament" button and the form behind it. */
 export function CreateTournament() {
@@ -78,8 +79,9 @@ function CreateForm() {
   const [purse, setPurse] = useState('10000');
   const [squad, setSquad] = useState('11');
   const [step, setStep] = useState('100');
-  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
+  const fields = { name, sport, rules, format, purse, squad, step };
+  const [opened] = useState(fields);
 
   const matchRules = readDraft(rules);
   const problem = rulesProblem(matchRules);
@@ -120,8 +122,7 @@ function CreateForm() {
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      onChange={() => setTouched(true)}
-      data-unsaved={touched && !busy}
+      data-unsaved={!same(fields, opened) && !busy}
       className="flex flex-col gap-5"
     >
       <DialogHeader>

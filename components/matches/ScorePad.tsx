@@ -279,7 +279,7 @@ function ConfirmResult({
     <>
       <FinalScore match={preview} data={data} names={names} hideLine={askWho && !decidedFor} />
       {askWho && <Decider sport={data.sport} match={match} names={names} value={decidedFor} onChange={setDecidedFor} />}
-      <div className="grid grid-cols-2 gap-2">
+      <div data-unsaved={askWho && !!decidedFor && !busy} className="grid grid-cols-2 gap-2">
         <Button variant="secondary" size="lg" onClick={onBack}>
           Keep playing
         </Button>

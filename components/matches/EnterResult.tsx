@@ -15,10 +15,16 @@ import {
 } from '@/convex/lib/scoring';
 import { SPORTS, type Rules, type Sport } from '@/convex/lib/sports';
 import { scoredFrom, type BracketView, type Match, type Result, type Side } from '@/helpers/matches';
+import { same } from '@/helpers/useEdits';
 import { cn } from '@/lib/utils';
 
 type Names = Record<Side, string>;
-type FormProps = { match: Match; names: Names; onChange: (result: Result | null) => void };
+type FormProps = {
+  match: Match;
+  names: Names;
+  /** The result is null until it can be saved. `changed` compares what is typed with what the form opened with. */
+  onChange: (result: Result | null, changed: boolean) => void;
+};
 
 /** Type in a finished match, for ones nobody scored live or to fix a mistake. */
 export function EnterResult({
@@ -42,22 +48,24 @@ export function EnterResult({
       : null,
   );
   const [decidedFor, setDecidedFor] = useState<Side | undefined>(match.decidedFor);
-  const [touched, setTouched] = useState(false);
+  const [openedDecidedFor] = useState(decidedFor);
+  const [scoreChanged, setScoreChanged] = useState(false);
   const level = !!result && isLevel(result);
   const askWho = level && match.stage === 'knockout';
   const valid = !!result && (!askWho || !!decidedFor);
-  const form = {
+  const changed = scoreChanged || (askWho && decidedFor !== openedDecidedFor);
+  const form: FormProps = {
     match,
     names,
-    onChange: (next: Result | null) => {
+    onChange: (next, nextChanged) => {
       setResult(next);
-      setTouched(true);
+      setScoreChanged(nextChanged);
     },
   };
 
   return (
     <form
-      data-unsaved={touched && !busy}
+      data-unsaved={changed && !busy}
       className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
@@ -71,18 +79,7 @@ export function EnterResult({
       ) : (
         <PointsForm {...form} />
       )}
-      {askWho && (
-        <Decider
-          sport={data.sport}
-          match={match}
-          names={names}
-          value={decidedFor}
-          onChange={(side) => {
-            setDecidedFor(side);
-            setTouched(true);
-          }}
-        />
-      )}
+      {askWho && <Decider sport={data.sport} match={match} names={names} value={decidedFor} onChange={setDecidedFor} />}
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" size="lg" onClick={onBack}>
           Back
@@ -183,10 +180,11 @@ function PointsForm({ match, names, onChange }: FormProps) {
     A: played ? String(match.scoreA ?? 0) : '',
     B: played ? String(match.scoreB ?? 0) : '',
   });
+  const [opened] = useState(scores);
   function set(side: Side, value: string) {
     const next = { ...scores, [side]: value };
     setScores(next);
-    onChange(next.A && next.B ? { kind: 'points', a: Number(next.A), b: Number(next.B) } : null);
+    onChange(next.A && next.B ? { kind: 'points', a: Number(next.A), b: Number(next.B) } : null, !same(next, opened));
   }
   return (
     <div className="flex flex-col gap-3">
@@ -213,6 +211,7 @@ function SetsForm({ match, names, onChange, rules }: FormProps & { rules: Extrac
   const [rows, setRows] = useState(() =>
     Array.from({ length: count }, (_, i) => ({ a: saved[i]?.a.toString() ?? '', b: saved[i]?.b.toString() ?? '' })),
   );
+  const [opened] = useState(rows);
   const [problem, setProblem] = useState<string | null>(null);
 
   function set(index: number, key: 'a' | 'b', value: string) {
@@ -220,7 +219,7 @@ function SetsForm({ match, names, onChange, rules }: FormProps & { rules: Extrac
     setRows(next);
     const read = readSets(next);
     setProblem(read.problem);
-    onChange(read.sets ? { kind: 'sets', sets: read.sets } : null);
+    onChange(read.sets ? { kind: 'sets', sets: read.sets } : null, !same(next, opened));
   }
 
   return (
@@ -328,6 +327,7 @@ function InningsForm({ match, names, onChange, rules }: FormProps & { rules: Ext
       : { runs: '', wickets: '', overs: '' };
   const [first, setFirst] = useState<Side>(saved?.first ?? 'A');
   const [text, setText] = useState({ A: toText(saved?.a), B: toText(saved?.b) });
+  const [opened] = useState({ first, text });
 
   function update(nextFirst: Side, nextText: typeof text) {
     setFirst(nextFirst);
@@ -345,7 +345,7 @@ function InningsForm({ match, names, onChange, rules }: FormProps & { rules: Ext
             b: { ...EMPTY_INNINGS, ...b },
           }
         : null;
-    onChange(cricket && { kind: 'innings', cricket });
+    onChange(cricket && { kind: 'innings', cricket }, !same({ first: nextFirst, text: nextText }, opened));
   }
 
   const order: Side[] = first === 'A' ? ['A', 'B'] : ['B', 'A'];
