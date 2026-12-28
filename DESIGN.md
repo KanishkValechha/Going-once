@@ -156,9 +156,9 @@ landing page and the page for a wrong link go without, since nothing on them is 
 - The console must not work that way: nobody in the room expects a bid or a sale that lands minutes late. So `useBusy()`
   refuses the tap and says so. A tap already on its way when the connection goes can still land late, and nothing else is
   sent until it has been answered. Only Go off air is always sent, because closing the public link can't wait.
-- A tap on the console only counts for the player and the bid or sale it showed. Send them as `seen`. When another
-  console has changed them, the server changes nothing and says what is there now. If the tap was already carried out, by a
-  double tap or by somebody else pressing the same button, it says nothing.
+- On the console, bids, calls, Undo, Sold, Unsold and Reopen only count for the player and the bid or sale on screen. Send
+  those as `seen`. When another console has changed them, the server changes nothing and says what is there now. If the
+  tap was already carried out, by a double tap or by somebody else pressing the same button, it says nothing.
 
 ## Rules
 
