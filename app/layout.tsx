@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Anybody, Sofia_Sans } from 'next/font/google';
 import './globals.css';
 import { ConvexClientProvider } from '@/components/ConvexClientProvider';
+import { UnsavedEditsWarning } from '@/components/registration/unsavedEdits';
 import { ConfirmProvider } from '@/components/ui/confirm';
 import { Toaster } from '@/components/ui/sonner';
 import { withAuth } from '@workos-inc/authkit-nextjs';
@@ -49,6 +50,7 @@ export default async function RootLayout({
         <ConvexClientProvider expectAuth={!!accessToken} initialAuth={initialAuth}>
           <ConfirmProvider>{children}</ConfirmProvider>
         </ConvexClientProvider>
+        <UnsavedEditsWarning />
         <Toaster />
       </body>
     </html>
