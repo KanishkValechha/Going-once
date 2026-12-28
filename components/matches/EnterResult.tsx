@@ -64,7 +64,7 @@ export function EnterResult({
         if (result && valid && !busy) onSave(result, askWho ? decidedFor : undefined);
       }}
     >
-      <UnsavedChanges when={!busy && (touched || decidedFor !== match.decidedFor)} />
+      <UnsavedChanges when={touched && !busy} />
       {data.rules.kind === 'sets' ? (
         <SetsForm {...form} rules={data.rules} />
       ) : data.rules.kind === 'innings' ? (
@@ -72,7 +72,18 @@ export function EnterResult({
       ) : (
         <PointsForm {...form} />
       )}
-      {askWho && <Decider sport={data.sport} match={match} names={names} value={decidedFor} onChange={setDecidedFor} />}
+      {askWho && (
+        <Decider
+          sport={data.sport}
+          match={match}
+          names={names}
+          value={decidedFor}
+          onChange={(side) => {
+            setDecidedFor(side);
+            setTouched(true);
+          }}
+        />
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" size="lg" onClick={onBack}>
           Back
