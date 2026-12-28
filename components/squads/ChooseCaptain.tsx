@@ -23,6 +23,13 @@ type Goes = Id<'teams'> | 'auction';
 const playsFor = (player: PlayerWithImage, team: TeamWithLogo) =>
   player.status === 'sold' && player.soldToTeamId === team._id;
 
+/** Whether somebody new can become a captain. */
+const hasRoom = (players: PlayerWithImage[], teams: TeamWithLogo[]) =>
+  !whyNoMoreCaptains({ captains: players.filter((p) => p.isCaptain).length, teams: teams.length });
+
+/** A captain who is still waiting can always be given a team. */
+const canPick = (player: PlayerWithImage, room: boolean) => (player.isCaptain ? player.status !== 'sold' : room);
+
 const hasPlace = (player: PlayerWithImage, team: TeamWithLogo, tournament: Tournament) =>
   playsFor(player, team) || !isSquadFull(team, tournament);
 
@@ -49,6 +56,12 @@ export function ChooseCaptain({
     if (team && !hasPlace(p, team, tournament)) setGoes(null);
   }
 
+  /** Back to the last question they saw, which isn't the team if the window was opened for one. */
+  function backFromAmount() {
+    if (goes === forTeam) setPlayerId(null);
+    else setGoes(null);
+  }
+
   function next() {
     setPlayerId(null);
     setGoes(null);
@@ -57,8 +70,8 @@ export function ChooseCaptain({
 
   if (saved) return <Saved title={saved} players={players} onNext={next} onClose={onClose} />;
   if (!player) return <WhichPlayer players={players} team={team} onPick={pickPlayer} />;
-  if (team) return <TeamPrice player={player} team={team} onBack={() => setGoes(null)} onSaved={setSaved} />;
-  if (goes === 'auction') return <OpeningBid player={player} onBack={() => setGoes(null)} onSaved={setSaved} />;
+  if (team) return <TeamPrice player={player} team={team} onBack={backFromAmount} onSaved={setSaved} />;
+  if (goes === 'auction') return <OpeningBid player={player} onBack={backFromAmount} onSaved={setSaved} />;
   return <WhichTeam player={player} players={players} onPick={setGoes} onBack={() => setPlayerId(null)} />;
 }
 
@@ -73,17 +86,18 @@ function WhichPlayer({
 }) {
   const { teams } = useTournament();
   const [search, setSearch] = useState('');
-  const leaders = teams.flatMap((t) => captainOf(players, t._id) ?? []);
-  const room = !whyNoMoreCaptains({ captains: players.filter((p) => p.isCaptain).length, teams: teams.length });
   const needle = search.trim().toLowerCase();
-  const visible = players.filter(
-    (p) => (p.isCaptain ? !leaders.includes(p) : room) && p.name.toLowerCase().includes(needle),
-  );
+  const room = hasRoom(players, teams);
+  // The rest stay in the list, greyed out, so a search for one of them says why.
+  const matching = players
+    .filter((p) => p.name.toLowerCase().includes(needle))
+    .sort((a, b) => Number(canPick(b, room)) - Number(canPick(a, room)));
 
   function note(p: PlayerWithImage) {
-    if (p.isCaptain) return 'Captain, waiting for the auction';
-    if (p.status === 'sold') return teams.find((t) => t._id === p.soldToTeamId)?.name;
-    return p.role;
+    if (p.isCaptain && p.status !== 'sold') return 'Captain, waiting for the auction';
+    const theirTeam = p.status === 'sold' && teams.find((t) => t._id === p.soldToTeamId);
+    if (!theirTeam) return p.isCaptain ? 'Already a captain' : p.role;
+    return p.isCaptain ? `Captain of ${theirTeam.name}` : theirTeam.name;
   }
 
   return (
@@ -92,7 +106,7 @@ function WhichPlayer({
         {room ? (
           <CaptainCount players={players} />
         ) : (
-          'There is already a captain for every team. These are waiting for the auction, but you can give them a team now.'
+          'There is already a captain for every team. You can give a waiting one a team now. To choose someone else, close this, tap a captain and untick Captain.'
         )}
       </StepHeader>
       <div className="relative">
@@ -110,16 +124,17 @@ function WhichPlayer({
         />
       </div>
       <Choices>
-        {visible.map((p) => (
+        {matching.map((p) => (
           <Choice
             key={p._id}
             icon={<AvatarImage src={p.imageUrl} name={p.name} />}
             title={p.name}
             note={note(p)}
+            disabled={!canPick(p, room)}
             onClick={() => onPick(p)}
           />
         ))}
-        {visible.length === 0 && <li className="py-6 text-center text-muted-foreground">Nobody matches.</li>}
+        {matching.length === 0 && <li className="py-6 text-center text-muted-foreground">Nobody matches.</li>}
       </Choices>
     </>
   );
@@ -264,7 +279,7 @@ function AmountForm({
   const [typed, setTyped] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const amount = typed ?? suggested;
-  const error = Number(amount) < 0 ? 'Enter 0 or more.' : problem?.(amount);
+  const error = problem?.(amount);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -275,7 +290,7 @@ function AmountForm({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-5">
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
       <StepHeader title={title}>{description}</StepHeader>
       <Field label={label} htmlFor="captain-amount" error={error} hint={hint}>
         <Input
@@ -313,8 +328,8 @@ function Saved({
   onClose: () => void;
 }) {
   const { teams } = useTournament();
-  const captains = players.filter((p) => p.isCaptain).length;
-  const more = captains < Math.min(teams.length, players.length);
+  const room = hasRoom(players, teams);
+  const more = teams.some((t) => !captainOf(players, t._id)) && players.some((p) => canPick(p, room));
 
   return (
     <>
@@ -335,7 +350,7 @@ function Saved({
 function CaptainCount({ players }: { players: PlayerWithImage[] }) {
   const { teams } = useTournament();
   const leading = teams.filter((t) => captainOf(players, t._id)).length;
-  const waiting = players.filter((p) => p.isCaptain).length - leading;
+  const waiting = players.filter((p) => p.isCaptain && p.status !== 'sold').length;
   return (
     <>
       {leading} of {teams.length} teams have a captain.
@@ -353,7 +368,7 @@ function StepHeader({ title, children }: { title: string; children: ReactNode })
       <DialogTitle ref={focus} tabIndex={-1} className="wrap-break-word outline-none">
         {title}
       </DialogTitle>
-      <DialogDescription>{children}</DialogDescription>
+      <DialogDescription className="wrap-break-word">{children}</DialogDescription>
     </DialogHeader>
   );
 }
@@ -378,7 +393,7 @@ function Choice({
         {icon}
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{title}</span>
-          {note && <span className="block text-[0.9375rem] text-muted-foreground">{note}</span>}
+          {note && <span className="block text-[0.9375rem] wrap-break-word text-muted-foreground">{note}</span>}
         </span>
         {!props.disabled && <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
       </button>

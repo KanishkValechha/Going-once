@@ -21,6 +21,7 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
   const [openId, setOpenId] = useState<Id<'players'> | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [forTeam, setForTeam] = useState<Id<'teams'> | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
 
   if (teams.length === 0 || players.length === 0) {
@@ -35,7 +36,9 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
 
   const rows = teams.map((team) => ({ team, captain: captainOf(players, team._id) }));
   const leading = rows.filter((r) => r.captain).length;
-  const waiting = players.filter((p) => p.isCaptain && !rows.some((r) => r.captain?._id === p._id));
+  const waiting = players.filter((p) => p.isCaptain && p.status !== 'sold');
+  // Only in older tournaments: their team was removed, or it has another captain too.
+  const astray = players.filter((p) => p.isCaptain && p.status === 'sold' && !rows.some((r) => r.captain === p));
 
   function choose(button: HTMLButtonElement, teamId: Id<'teams'> | null) {
     opener.current = button;
@@ -47,13 +50,13 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="max-w-xl">
-          <h2 className="heading text-xl">
+          <h2 ref={heading} tabIndex={-1} className="heading text-xl outline-none">
             {leading} of {teams.length} teams have a captain
           </h2>
           <p className="mt-1 text-muted-foreground">
             {leading < teams.length
               ? 'Give a captain to a team yourself, or let teams bid for them.'
-              : 'Tap a team to change its captain.'}
+              : 'To swap one, tap their team and untick Captain. Then choose someone else.'}
           </p>
         </div>
         {leading < teams.length && (
@@ -79,6 +82,17 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
             )}
           </Row>
         ))}
+        {astray.map((p) => (
+          <Row
+            key={p._id}
+            icon={<AvatarImage src={p.imageUrl} name={p.name} />}
+            title={p.name}
+            note={
+              teams.some((t) => t._id === p.soldToTeamId) ? 'Their team has another captain' : 'Their team was removed'
+            }
+            onClick={() => setOpenId(p._id)}
+          />
+        ))}
       </div>
 
       {waiting.length > 0 && (
@@ -90,11 +104,7 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
                 key={p._id}
                 icon={<AvatarImage src={p.imageUrl} name={p.name} />}
                 title={p.name}
-                note={
-                  p.status === 'sold'
-                    ? 'Their team was removed'
-                    : `Bidding opens at ${formatAmount(playerMinBid(tournament, p))}`
-                }
+                note={`Bidding opens at ${formatAmount(playerMinBid(tournament, p))}`}
                 onClick={() => setOpenId(p._id)}
               />
             ))}
@@ -107,7 +117,8 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
         <DialogContent
           onCloseAutoFocus={(e) => {
             e.preventDefault();
-            opener.current?.focus();
+            // The button is gone once every team has a captain.
+            (opener.current?.isConnected ? opener : heading).current?.focus();
           }}
         >
           <ChooseCaptain players={players} forTeam={forTeam} onClose={() => setChoosing(false)} />
