@@ -156,7 +156,6 @@ function EndSet({
   onEndMatch: () => void;
 }) {
   const confirm = useConfirm();
-  const [busy, setBusy] = useState(false);
   const number = sets.length;
   const set = sets[number - 1];
   const target = setTarget(rules, number - 1);
@@ -176,9 +175,7 @@ function EndSet({
     )
       return;
     if (finishes) return onEndMatch();
-    setBusy(true);
     await attempt(() => scoring.endSet({ matchId: match._id, setNumber: number }), 'Could not end the set');
-    setBusy(false);
   }
 
   return (
@@ -188,12 +185,7 @@ function EndSet({
           {leader} {finishes ? 'win the match' : `take set ${number}`}, {score}
         </p>
       )}
-      <Button
-        variant={won ? 'ball' : 'secondary'}
-        size="lg"
-        disabled={busy || set.a === set.b}
-        onClick={() => void end()}
-      >
+      <Button variant={won ? 'ball' : 'secondary'} size="lg" disabled={set.a === set.b} onClick={() => void end()}>
         {won ? (finishes ? 'End match' : `Start set ${number + 1}`) : `End set ${number} early`}
       </Button>
     </>

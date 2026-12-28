@@ -589,11 +589,16 @@ export const recordResult = mutation({
     result: resultValidator,
     decidedFor: v.optional(sideValidator),
     teams: v.optional(teamsValidator),
+    /** Ends the match being scored. It can arrive late, so it never replaces a result somebody else has saved. */
+    fromRunningScore: v.optional(v.boolean()),
   },
   handler: async (ctx, args): Promise<KnockoutChange | null> => {
     const match = await ctx.db.get('matches', args.matchId);
     if (!match) throw new ConvexError('Match not found');
     await requireTournamentAccess(ctx, match.tournamentId);
+    if (args.fromRunningScore && match.status === 'done') {
+      throw new ConvexError('This match already has a result. Edit that one if it is wrong');
+    }
     if (!match.teamAId || !match.teamBId) throw new ConvexError('Both teams must be decided first');
     checkTeams(match, args.teams);
     const tournament = await ctx.db.get('tournaments', match.tournamentId);

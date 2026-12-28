@@ -357,6 +357,24 @@ describe('two people at once', () => {
     });
     expect((await knockout(0)).find((m) => m._id === semi._id)).toMatchObject({ isLive: true });
   });
+
+  test('a running score that arrives late does not replace a saved result, but an edit does', async () => {
+    for (const name of ['A', 'B']) await organizer().mutation(api.teams.create, { tournamentId, name });
+    await organizer().mutation(api.bracket.generate, { tournamentId, format: 'round_robin' });
+    const [match] = (await view()).matches;
+    const end = (a: number, b: number) =>
+      organizer().mutation(api.bracket.recordResult, {
+        matchId: match._id,
+        result: points(a, b),
+        fromRunningScore: true,
+      });
+    await start(match);
+    await end(2, 1);
+    await expect(end(0, 3)).rejects.toThrow('This match already has a result');
+    expect((await view()).matches[0]).toMatchObject({ scoreA: 2, scoreB: 1, winnerTeamId: match.teamAId });
+    await record(match, 0, 3);
+    expect((await view()).matches[0]).toMatchObject({ scoreA: 0, scoreB: 3, winnerTeamId: match.teamBId });
+  });
 });
 
 test('a league has no knockout to lock its results', async () => {
