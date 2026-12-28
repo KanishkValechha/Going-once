@@ -81,53 +81,62 @@ async function displayedLot(ctx: QueryCtx | MutationCtx, state: AuctionState) {
 // Admin: auction control console
 // ---------------------------------------------------------------------------
 
-/** What a console showed when somebody tapped, as `consoleState` gave it. Pages opened before this existed don't send it. */
+/**
+ * What a console showed when somebody tapped. The amount and the team are the leading bid, or the sale once it is over.
+ * Pages opened before this existed don't send it.
+ */
 const seenValidator = v.optional(
   v.object({
     phase: v.union(v.literal('bidding'), v.literal('result')),
     playerId: v.id('players'),
     bidCount: v.number(),
-    currentBid: v.union(v.number(), v.null()),
-    leadingTeamId: v.union(v.id('teams'), v.null()),
+    amount: v.union(v.number(), v.null()),
+    teamId: v.union(v.id('teams'), v.null()),
   }),
 );
 type Seen = NonNullable<Infer<typeof seenValidator>>;
+type Shown = Pick<AuctionState, 'phase' | 'bidCount'> & Pick<Seen, 'amount' | 'teamId'>;
 
 /**
- * Whether a tap still means what it did on the console it came from. When another console has changed the player or the
- * bid first, this throws and says what is there now. It is only false when `isDone` finds that the tap has nothing left
- * to do, as after a double tap, or when two people press the same button.
+ * Refuse a tap when another console has changed the player, the bid or the sale since, and say what is there now.
+ * Returns whether to go ahead: not when `isDone` finds that the tap has already been carried out, as after a double tap
+ * or when two people press the same button.
  */
-async function isAsSeen(
+async function checkSeen(
   ctx: MutationCtx,
   state: AuctionState,
   seen: Seen | undefined,
-  isDone: (player: Doc<'players'>) => boolean = () => false,
+  isDone: (now: Shown, seen: Seen) => boolean = () => false,
 ) {
   if (!seen) return true;
+  // A sale is saved on the player. While bidding there is nothing more to read.
+  const result = state.phase === 'result' ? await displayedLot(ctx, state) : null;
+  const now: Shown = {
+    phase: state.phase,
+    bidCount: state.bidCount,
+    amount: (result ? result.soldPrice : state.currentBid) ?? null,
+    teamId: (result ? result.soldToTeamId : state.leadingTeamId) ?? null,
+  };
   const isSamePlayer = state.activePlayerId === seen.playerId;
-  if (
-    isSamePlayer &&
-    state.phase === seen.phase &&
-    state.bidCount === seen.bidCount &&
-    (state.currentBid ?? null) === seen.currentBid &&
-    (state.leadingTeamId ?? null) === seen.leadingTeamId
-  ) {
-    return true;
-  }
+  const isSameBid = now.bidCount === seen.bidCount && now.amount === seen.amount && now.teamId === seen.teamId;
+  if (isSamePlayer && isSameBid && now.phase === seen.phase) return true;
+  if (isSamePlayer && isDone(now, seen)) return false;
 
-  const player = await displayedLot(ctx, state);
-  if (player && isSamePlayer && isDone(player)) return false;
-  throw new ConvexError(`${await describeLot(ctx, state, player, seen)}, so your last tap didn’t count`);
+  const player = result ?? (await displayedLot(ctx, state));
+  if (!player) throw notCounted('The auction has moved on');
+  if (!isSamePlayer) throw notCounted(`The auction has moved on to ${player.name}`);
+  throw notCounted(await describeLot(ctx, player, now));
 }
 
-async function describeLot(ctx: MutationCtx, state: AuctionState, player: Doc<'players'> | null, seen: Seen) {
-  if (!player) return 'The auction has moved on';
-  if (player._id !== seen.playerId) return `The auction has moved on to ${player.name}`;
-  if (state.phase === 'result') return `Bidding on ${player.name} has ended`;
-  const leader = state.leadingTeamId && (await ctx.db.get('teams', state.leadingTeamId));
-  if (!leader || state.currentBid === undefined) return `There are no bids on ${player.name} now`;
-  return `${leader.name} now lead at ${state.currentBid.toLocaleString('en-US')}`;
+const notCounted = (why: string) => new ConvexError(`${why}, so your last tap didn’t count`);
+
+async function describeLot(ctx: MutationCtx, player: Doc<'players'>, now: Shown) {
+  const team = now.teamId && (await ctx.db.get('teams', now.teamId));
+  const amount = now.amount?.toLocaleString('en-US');
+  if (now.phase === 'result') {
+    return team ? `${player.name} is now sold to ${team.name} for ${amount}` : `${player.name} is now unsold`;
+  }
+  return team ? `${team.name} now lead at ${amount}` : `There are no bids on ${player.name} now`;
 }
 
 /**
@@ -236,8 +245,13 @@ export const placeBid = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
-    const isDone = () => state.leadingTeamId === args.teamId && state.currentBid === args.overrideAmount;
-    if (!(await isAsSeen(ctx, state, args.seen, isDone))) {
+    const goAhead = await checkSeen(
+      ctx,
+      state,
+      args.seen,
+      (now) => now.teamId === args.teamId && now.amount === args.overrideAmount,
+    );
+    if (!goAhead) {
       return { ignored: true as const, currentBid: state.currentBid, bidCount: state.bidCount };
     }
     const player = await activeLot(ctx, state);
@@ -255,9 +269,7 @@ export const placeBid = mutation({
     let amount: number;
     if (args.overrideAmount !== undefined) {
       if (state.currentBid === undefined && args.overrideAmount < openingBid) {
-        throw new ConvexError(
-          `Bids on ${player.name} now open at ${openingBid.toLocaleString('en-US')}, so your last tap didn’t count`,
-        );
+        throw notCounted(`Bids on ${player.name} now open at ${openingBid.toLocaleString('en-US')}`);
       }
       if (state.currentBid !== undefined && args.overrideAmount <= state.currentBid) {
         throw new ConvexError('Override must exceed the current bid');
@@ -308,9 +320,8 @@ export const undoBid = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
-    // Undo is all that changes the bid without a new number, so the one they saw is already gone.
-    const isDone = () => state.bidCount === args.seen?.bidCount;
-    if (!(await isAsSeen(ctx, state, args.seen, isDone))) return null;
+    // No new bid, but another one leads: the bid they saw is already undone.
+    if (!(await checkSeen(ctx, state, args.seen, (now, seen) => now.bidCount === seen.bidCount))) return null;
     const player = await activeLot(ctx, state);
     if (!player) return null;
 
@@ -342,7 +353,7 @@ export const setCall = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
-    await isAsSeen(ctx, state, args.seen);
+    await checkSeen(ctx, state, args.seen);
     if (!(await activeLot(ctx, state))) throw new ConvexError('No active lot');
     if (args.expectedBidCount !== undefined && args.expectedBidCount !== state.bidCount) return null;
     if (args.call !== null && !state.leadingTeamId) throw new ConvexError('No bids placed yet');
@@ -362,9 +373,9 @@ export const markSold = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
-    const isDone = (player: Doc<'players'>) =>
-      player.soldToTeamId === args.seen?.leadingTeamId && player.soldPrice === args.seen?.currentBid;
-    if (!(await isAsSeen(ctx, state, args.seen, isDone))) return null;
+    const isDone = (now: Shown, seen: Seen) =>
+      now.phase === 'result' && now.teamId === seen.teamId && now.amount === seen.amount;
+    if (!(await checkSeen(ctx, state, args.seen, isDone))) return null;
     const player = await activeLot(ctx, state);
     if (!player) throw new ConvexError('No active lot');
     if (!state.leadingTeamId || state.currentBid === undefined) {
@@ -412,9 +423,8 @@ export const markUnsold = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
-    // A player from the unsold list keeps that status while they are up again.
-    const isDone = (player: Doc<'players'>) => state.phase === 'result' && player.status === 'unsold';
-    if (!(await isAsSeen(ctx, state, args.seen, isDone))) return null;
+    const isDone = (now: Shown) => now.phase === 'result' && now.teamId === null;
+    if (!(await checkSeen(ctx, state, args.seen, isDone))) return null;
     const player = await activeLot(ctx, state);
     if (!player) throw new ConvexError('No active lot');
     // As in `markSold`: nobody pays for a player who went unsold.
@@ -449,7 +459,7 @@ export const reopenLot = mutation({
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
-    if (!(await isAsSeen(ctx, state, args.seen, () => state.phase === 'bidding'))) return null;
+    if (!(await checkSeen(ctx, state, args.seen, (now) => now.phase === 'bidding'))) return null;
     if (state.phase !== 'result' || !state.activePlayerId) {
       throw new ConvexError('No resolved lot to reopen');
     }

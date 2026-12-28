@@ -304,7 +304,13 @@ describe('a tap from a console that is behind', () => {
   async function look() {
     const state = (await organizer().query(api.auction.consoleState, { tournamentId }))!;
     const { phase, bidCount, currentBid, leadingTeamId, activePlayer } = state;
-    return { phase: phase as 'bidding' | 'result', playerId: activePlayer!._id, bidCount, currentBid, leadingTeamId };
+    return {
+      phase: phase as 'bidding' | 'result',
+      playerId: activePlayer!._id,
+      bidCount,
+      amount: currentBid ?? activePlayer!.soldPrice ?? null,
+      teamId: leadingTeamId ?? activePlayer!.soldToTeamId ?? null,
+    };
   }
   type Seen = Awaited<ReturnType<typeof look>>;
   const tap = (name: 'undoBid' | 'markSold' | 'markUnsold' | 'reopenLot', seen: Seen) =>
@@ -416,11 +422,14 @@ describe('a tap from a console that is behind', () => {
   test('two different endings do not pass for each other', async () => {
     const seen = await look();
     await act('markSold');
-    await expectRefused(() => tap('markUnsold', seen), 'Bidding on Asha Rao has ended');
+    await expectRefused(() => tap('markUnsold', seen), 'Asha Rao is now sold to B for 200');
     await act('reopenLot');
     await act('undoBid');
     await act('markSold');
-    await expectRefused(() => tap('markSold', seen), 'Bidding on Asha Rao has ended');
+    await expectRefused(() => tap('markSold', seen), 'Asha Rao is now sold to A for 100');
+    await act('reopenLot');
+    await act('markUnsold');
+    await expectRefused(() => tap('markSold', seen), 'Asha Rao is now unsold');
   });
 
   test('a different amount for the team that already leads is not a double tap', async () => {
@@ -445,6 +454,17 @@ describe('a tap from a console that is behind', () => {
     await bid(a, 100);
     await act('markSold');
     await expectRefused(() => tap('reopenLot', seen), 'The auction has moved on to Dev Patel');
+  });
+
+  test('Reopen does not reverse a corrected sale of the same player', async () => {
+    await act('markSold');
+    const seen = await look();
+    await act('reopenLot');
+    await bid(a, 1300);
+    await act('markSold');
+    await expectRefused(() => tap('reopenLot', seen), 'Asha Rao is now sold to A for 1,300');
+    await tap('reopenLot', await look());
+    expect(await lot()).toMatchObject({ bid: 1300, leader: a });
   });
 
   test('an opening bid goes in at the price that was seen, or not at all', async () => {

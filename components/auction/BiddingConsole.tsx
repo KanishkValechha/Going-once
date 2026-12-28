@@ -45,7 +45,13 @@ export function BiddingConsole({
 
   const { currentBid, leadingTeamId, bidCount, call, teams, tournament } = state;
   const leader = teams.find((t) => t._id === leadingTeamId) ?? null;
-  const seen = { phase: 'bidding' as const, playerId: player._id, bidCount, currentBid, leadingTeamId };
+  const seen = {
+    phase: 'bidding' as const,
+    playerId: player._id,
+    bidCount,
+    amount: currentBid,
+    teamId: leadingTeamId,
+  };
   const next = useNextBid({
     currentBid,
     minBid: player.minBid,
