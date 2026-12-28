@@ -8,6 +8,7 @@ import { LiveBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { currentPeriod } from '@/convex/lib/scoring';
 import { attempt } from '@/helpers/errors';
 import {
   knockoutChangeLine,
@@ -39,21 +40,22 @@ const SIDES = ['A', 'B'] as const;
  * Until the page is `connected` the pad only says so, because points tapped before that would not show up.
  */
 export function useScorePad(data: BracketView | null | undefined, connected = true) {
-  const [matchId, setMatchId] = useState<Id<'matches'> | null>(null);
-  const [open, setOpen] = useState(false);
-  const match = data?.matches.find((m) => m._id === matchId);
+  const [shown, setShown] = useState<{ matchId: Id<'matches'>; open: boolean } | null>(null);
+  const match = data?.matches.find((m) => m._id === shown?.matchId);
+
+  /** Only the pad of this match. A result can be answered late, when another match is already open. */
+  function close(matchId: Id<'matches'>) {
+    setShown((now) => (now?.matchId === matchId ? { matchId, open: false } : now));
+  }
 
   return {
-    openMatch: (m: Match) => {
-      setMatchId(m._id);
-      setOpen(true);
-    },
+    openMatch: (m: Match) => setShown({ matchId: m._id, open: true }),
     pad: (
-      <Dialog open={open && !!match} onOpenChange={setOpen}>
+      <Dialog open={!!shown?.open && !!match} onOpenChange={() => match && close(match._id)}>
         {data && match && (
           <DialogContent className="short:gap-3">
             {connected ? (
-              <ScorePad key={match._id} match={match} data={data} onClose={() => setOpen(false)} />
+              <ScorePad key={match._id} match={match} data={data} onClose={() => close(match._id)} />
             ) : (
               <DialogHeader>
                 <DialogTitle>Not connected yet</DialogTitle>
@@ -67,7 +69,7 @@ export function useScorePad(data: BracketView | null | undefined, connected = tr
   };
 }
 
-type Mode = 'main' | 'enter' | 'confirm';
+type Mode = 'main' | 'enter' | 'edit' | 'confirm';
 
 type PadProps = { match: Match; data: BracketView; onClose: () => void };
 
@@ -94,8 +96,14 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
     setBusy(true);
     let change: Awaited<ReturnType<typeof scoring.record>> = null;
     const ok = await attempt(async () => {
-      const fromRunningScore = mode === 'confirm';
-      change = await scoring.record({ matchId: match._id, result, decidedFor, teams, fromRunningScore });
+      change = await scoring.record({
+        matchId: match._id,
+        result,
+        decidedFor,
+        teams,
+        fromRunningScore: mode !== 'edit',
+        period: mode === 'confirm' ? currentPeriod(match) : undefined,
+      });
     }, 'Could not save the result. Try again.');
     setBusy(false);
     if (!ok) return;
@@ -128,7 +136,10 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
     )
       return;
     setBusy(true);
-    const ok = await attempt(() => scoring.cancel({ matchId: match._id }), 'Could not undo the start');
+    const ok = await attempt(
+      () => scoring.cancel({ matchId: match._id, period: currentPeriod(match) }),
+      'Could not undo the start',
+    );
     setBusy(false);
     if (ok) setMode('main');
   }
@@ -145,10 +156,10 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
     </DialogHeader>
   );
 
-  if (mode === 'enter') {
+  if (mode === 'enter' || mode === 'edit') {
     return (
       <>
-        {header(match.status === 'done' ? 'Edit result' : 'Final score')}
+        {header(mode === 'edit' ? 'Edit result' : 'Final score')}
         <EnterResult
           match={match}
           data={data}
@@ -171,7 +182,7 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
             <Lock className="mt-0.5 size-5 shrink-0" aria-hidden /> {locked}
           </p>
         ) : (
-          <Button variant="secondary" size="lg" onClick={() => setMode('enter')}>
+          <Button variant="secondary" size="lg" onClick={() => setMode('edit')}>
             <Pencil /> Edit result
           </Button>
         )}

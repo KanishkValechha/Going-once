@@ -53,10 +53,11 @@ export function CricketPad({
   const inn = inningsOf(c, side);
   const over = isInningsOver(c);
   const matchId = match._id;
+  const period = c.innings;
 
   const ball = (code: string) => {
     setNoBall(false);
-    void attempt(() => scoring.ball({ matchId, code }), 'That ball didn’t save. Check your connection.');
+    void attempt(() => scoring.ball({ matchId, period, code }), 'That ball didn’t save. Check your connection.');
   };
 
   async function changeInnings(innings: 1 | 2) {
@@ -94,7 +95,7 @@ export function CricketPad({
         name={names[side]}
         onBack={() => setCorrecting(false)}
         onSave={async (next) => {
-          const saving = attempt(() => scoring.correct({ matchId, ...next }), 'Could not correct the score');
+          const saving = attempt(() => scoring.correct({ matchId, period, ...next }), 'Could not correct the score');
           // A quick second tap on Save must not land on the pad and count as a wicket.
           await wait(500);
           // A refused score stays here to try again. Scoring goes on without an answer when the connection is gone.
@@ -194,7 +195,10 @@ export function CricketPad({
             size="lg"
             disabled={inn.log.length === 0}
             onClick={() =>
-              void attempt(() => scoring.undoBall({ matchId }), 'Could not undo that ball. Check your connection.')
+              void attempt(
+                () => scoring.undoBall({ matchId, period }),
+                'Could not undo that ball. Check your connection.',
+              )
             }
           >
             <Undo2 /> Undo ball

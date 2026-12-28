@@ -9,6 +9,7 @@ import {
   changeLastSet,
   clampScore,
   cricketValidator,
+  currentPeriod,
   endsMatch,
   inningsOf,
   isInningsOver,
@@ -530,6 +531,22 @@ function checkTeams(match: Doc<'matches'>, seen: Infer<typeof teamsValidator> | 
   }
 }
 
+/**
+ * The set or innings somebody saw when they tapped. A tap can arrive after somebody else has moved the match on.
+ * Pages opened before this existed don't send it.
+ */
+const periodValidator = v.optional(v.number());
+
+function checkPeriod(match: Doc<'matches'>, seen: number | undefined) {
+  const current = currentPeriod(match);
+  if (seen === undefined || current === undefined || seen === current) return;
+  const nameOf = (period: number) => {
+    if (!match.cricket) return `set ${period}`;
+    return period === 1 ? 'the first innings' : 'the second innings';
+  };
+  throw new ConvexError(`This match is now in ${nameOf(current)}, so your change to ${nameOf(seen)} wasn’t saved`);
+}
+
 const isCount = (n: number, max = 9999) => Number.isInteger(n) && n >= 0 && n <= max;
 
 const resultValidator = v.union(
@@ -589,8 +606,9 @@ export const recordResult = mutation({
     result: resultValidator,
     decidedFor: v.optional(sideValidator),
     teams: v.optional(teamsValidator),
-    /** Ends the match being scored. It can arrive late, so it never replaces a result somebody else has saved. */
+    /** A first result, scored here or typed in. It can arrive late, so it never replaces one somebody else has saved. */
     fromRunningScore: v.optional(v.boolean()),
+    period: periodValidator,
   },
   handler: async (ctx, args): Promise<KnockoutChange | null> => {
     const match = await ctx.db.get('matches', args.matchId);
@@ -601,6 +619,7 @@ export const recordResult = mutation({
     }
     if (!match.teamAId || !match.teamBId) throw new ConvexError('Both teams must be decided first');
     checkTeams(match, args.teams);
+    checkPeriod(match, args.period);
     const tournament = await ctx.db.get('tournaments', match.tournamentId);
     if (rulesOf(tournament ?? {}).rules.kind !== args.result.kind) {
       throw new ConvexError('The scoring for this tournament has changed. Reload the page and try again');
@@ -646,24 +665,27 @@ export const recordResult = mutation({
 // Live scoring — the running score while a match is being played.
 // ---------------------------------------------------------------------------
 
-/** Load a match the caller may score, rejecting ones that can't be played now. */
-async function requireScorableMatch(ctx: MutationCtx, matchId: Id<'matches'>) {
-  const match = await ctx.db.get('matches', matchId);
+type Tap = { matchId: Id<'matches'>; period?: number };
+
+/** Load a match the caller may score, rejecting ones that can't be played now or have moved on since the tap. */
+async function requireScorableMatch(ctx: MutationCtx, args: Tap) {
+  const match = await ctx.db.get('matches', args.matchId);
   if (!match) throw new ConvexError('Match not found');
   await requireTournamentAccess(ctx, match.tournamentId);
   if (!match.teamAId || !match.teamBId) throw new ConvexError('Both teams must be decided first');
   if (match.status === 'done') throw new ConvexError('This match is already finished');
+  checkPeriod(match, args.period);
   return match;
 }
 
-async function requireLiveMatch(ctx: MutationCtx, matchId: Id<'matches'>) {
-  const match = await requireScorableMatch(ctx, matchId);
+async function requireLiveMatch(ctx: MutationCtx, args: Tap) {
+  const match = await requireScorableMatch(ctx, args);
   if (!match.isLive) throw new ConvexError('Start the match first');
   return match;
 }
 
-async function requireLiveCricket(ctx: MutationCtx, matchId: Id<'matches'>) {
-  const match = await requireLiveMatch(ctx, matchId);
+async function requireLiveCricket(ctx: MutationCtx, args: Tap) {
+  const match = await requireLiveMatch(ctx, args);
   if (!match.cricket) throw new ConvexError('This match is not being scored in overs');
   return { match, cricket: match.cricket };
 }
@@ -682,7 +704,7 @@ export const startMatch = mutation({
     teams: v.optional(teamsValidator),
   },
   handler: async (ctx, args) => {
-    const match = await requireScorableMatch(ctx, args.matchId);
+    const match = await requireScorableMatch(ctx, args);
     checkTeams(match, args.teams);
     if (match.isLive) return null;
     const tournament = await ctx.db.get('tournaments', match.tournamentId);
@@ -712,9 +734,9 @@ export const startMatch = mutation({
 
 /** Put a match that was started by mistake back to "not started". */
 export const cancelMatchStart = mutation({
-  args: { matchId: v.id('matches') },
+  args: { matchId: v.id('matches'), period: periodValidator },
   handler: async (ctx, args) => {
-    const match = await requireScorableMatch(ctx, args.matchId);
+    const match = await requireScorableMatch(ctx, args);
     await ctx.db.patch('matches', match._id, {
       isLive: undefined,
       scoreA: undefined,
@@ -743,9 +765,9 @@ async function changeScore(ctx: MutationCtx, match: Doc<'matches'>, side: Side, 
  * total so two people scoring the same match never overwrite each other.
  */
 export const adjustLiveScore = mutation({
-  args: { matchId: v.id('matches'), side: sideValidator, delta: v.number() },
+  args: { matchId: v.id('matches'), side: sideValidator, delta: v.number(), period: periodValidator },
   handler: async (ctx, args) => {
-    const match = await requireLiveMatch(ctx, args.matchId);
+    const match = await requireLiveMatch(ctx, args);
     if (!Number.isFinite(args.delta)) throw new ConvexError('Invalid score');
     await changeScore(ctx, match, args.side, (n) => n + args.delta);
     return null;
@@ -754,9 +776,9 @@ export const adjustLiveScore = mutation({
 
 /** Type in one side's running score directly. */
 export const setLiveScore = mutation({
-  args: { matchId: v.id('matches'), side: sideValidator, score: v.number() },
+  args: { matchId: v.id('matches'), side: sideValidator, score: v.number(), period: periodValidator },
   handler: async (ctx, args) => {
-    const match = await requireLiveMatch(ctx, args.matchId);
+    const match = await requireLiveMatch(ctx, args);
     if (!Number.isFinite(args.score)) throw new ConvexError('Invalid score');
     await changeScore(ctx, match, args.side, () => args.score);
     return null;
@@ -770,7 +792,7 @@ export const setLiveScore = mutation({
 export const endSet = mutation({
   args: { matchId: v.id('matches'), setNumber: v.number() },
   handler: async (ctx, args) => {
-    const match = await requireLiveMatch(ctx, args.matchId);
+    const match = await requireLiveMatch(ctx, args);
     const sets = match.sets ?? [];
     if (sets.length !== args.setNumber) return null;
     const last = sets[sets.length - 1];
@@ -788,9 +810,9 @@ export const endSet = mutation({
 
 /** Go back to the previous set, as long as nobody has scored in this one. */
 export const reopenSet = mutation({
-  args: { matchId: v.id('matches') },
+  args: { matchId: v.id('matches'), period: periodValidator },
   handler: async (ctx, args) => {
-    const match = await requireLiveMatch(ctx, args.matchId);
+    const match = await requireLiveMatch(ctx, args);
     const sets = match.sets ?? [];
     const last = sets[sets.length - 1];
     if (sets.length < 2 || last.a > 0 || last.b > 0) throw new ConvexError('This set has already started');
@@ -802,9 +824,9 @@ export const reopenSet = mutation({
 
 /** Record one delivery for the side batting. See `addBall` for the codes. */
 export const bowlBall = mutation({
-  args: { matchId: v.id('matches'), code: v.string() },
+  args: { matchId: v.id('matches'), code: v.string(), period: periodValidator },
   handler: async (ctx, args) => {
-    const { match, cricket } = await requireLiveCricket(ctx, args.matchId);
+    const { match, cricket } = await requireLiveCricket(ctx, args);
     if (isInningsOver(cricket)) throw new ConvexError('This innings is over');
     const side = battingSide(cricket);
     const next = addBall(inningsOf(cricket, side), args.code);
@@ -815,9 +837,9 @@ export const bowlBall = mutation({
 });
 
 export const undoLastBall = mutation({
-  args: { matchId: v.id('matches') },
+  args: { matchId: v.id('matches'), period: periodValidator },
   handler: async (ctx, args) => {
-    const { match, cricket } = await requireLiveCricket(ctx, args.matchId);
+    const { match, cricket } = await requireLiveCricket(ctx, args);
     const side = battingSide(cricket);
     const next = undoBall(inningsOf(cricket, side));
     if (!next) throw new ConvexError('There is no ball to undo. Correct the score instead');
@@ -828,9 +850,9 @@ export const undoLastBall = mutation({
 
 /** Type in the batting side's score. Clears the ball log, which no longer adds up. */
 export const correctInnings = mutation({
-  args: { matchId: v.id('matches'), runs: v.number(), wickets: v.number(), balls: v.number() },
+  args: { matchId: v.id('matches'), runs: v.number(), wickets: v.number(), balls: v.number(), period: periodValidator },
   handler: async (ctx, args) => {
-    const { match, cricket } = await requireLiveCricket(ctx, args.matchId);
+    const { match, cricket } = await requireLiveCricket(ctx, args);
     const { runs, wickets, balls } = args;
     if (!isCount(runs) || !isCount(wickets, cricket.wickets) || !isCount(balls, cricket.overs * 6)) {
       throw new ConvexError(`An innings has at most ${cricket.wickets} wickets and ${cricket.overs} overs`);
@@ -845,7 +867,7 @@ export const correctInnings = mutation({
 export const changeInnings = mutation({
   args: { matchId: v.id('matches'), innings: v.union(v.literal(1), v.literal(2)) },
   handler: async (ctx, args) => {
-    const { match, cricket } = await requireLiveCricket(ctx, args.matchId);
+    const { match, cricket } = await requireLiveCricket(ctx, args);
     if (cricket.innings === args.innings) return null;
     if (args.innings === 1) {
       const chase = inningsOf(cricket, otherSide(cricket.first));

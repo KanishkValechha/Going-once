@@ -34,6 +34,10 @@ export const cricketValidator = v.object({
 });
 export type Cricket = Infer<typeof cricketValidator>;
 
+/** The set or innings in play, counting from 1. Nothing when a sport has neither, or before the match starts. */
+export const currentPeriod = (match: { sets?: SetScore[]; cricket?: Cricket }): number | undefined =>
+  match.cricket?.innings ?? match.sets?.length;
+
 const MAX_SCORE = 9999;
 export const clampScore = (n: number) => Math.min(MAX_SCORE, Math.max(0, Math.round(n)));
 

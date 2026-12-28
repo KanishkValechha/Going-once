@@ -6,7 +6,7 @@ import { TeamBib } from '@/components/teams/TeamBib';
 import { useTeamIdentity } from '@/components/teams/TeamsProvider';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
-import { clampScore, endsMatch, isSetWon, setTarget, type SetScore } from '@/convex/lib/scoring';
+import { clampScore, currentPeriod, endsMatch, isSetWon, setTarget, type SetScore } from '@/convex/lib/scoring';
 import { SPORTS, type Rules } from '@/convex/lib/sports';
 import { NEUTRAL_BIB } from '@/helpers/bibs';
 import { attempt } from '@/helpers/errors';
@@ -34,6 +34,8 @@ export function PointsPad({
   const [flipped, setFlipped] = useState(false);
   const order: Side[] = flipped ? ['B', 'A'] : ['A', 'B'];
   const rules = data.rules;
+  const matchId = match._id;
+  const period = currentPeriod(match);
 
   return (
     <>
@@ -45,15 +47,19 @@ export function PointsPad({
             teamId={side === 'A' ? match.teamAId : match.teamBId}
             name={names[side]}
             score={Number(sideScore(match, side).main)}
+            period={period}
             steps={SPORTS[data.sport].steps}
             onAdjust={(delta) =>
               void attempt(
-                () => scoring.adjust({ matchId: match._id, side, delta }),
+                () => scoring.adjust({ matchId, period, side, delta }),
                 'That point didn’t save. Check your connection.',
               )
             }
-            onSet={(score) =>
-              void attempt(() => scoring.set({ matchId: match._id, side, score }), 'That score didn’t save. Try again.')
+            onSet={(score, seen) =>
+              void attempt(
+                () => scoring.set({ matchId, period: seen, side, score }),
+                'That score didn’t save. Try again.',
+              )
             }
           />
         ))}
@@ -87,7 +93,9 @@ function BackButton({ match, scoring, onUndoStart }: { match: Match; scoring: Sc
     return (
       <Button
         variant="ghost"
-        onClick={() => void attempt(() => scoring.reopenSet({ matchId: match._id }), 'Could not go back a set')}
+        onClick={() =>
+          void attempt(() => scoring.reopenSet({ matchId: match._id, period: sets.length }), 'Could not go back a set')
+        }
       >
         <Undo2 /> Back to set {sets.length - 1}
       </Button>
@@ -197,6 +205,7 @@ function ScorePanel({
   teamId,
   name,
   score,
+  period,
   steps,
   onAdjust,
   onSet,
@@ -204,15 +213,17 @@ function ScorePanel({
   teamId?: string;
   name: string;
   score: number;
+  period?: number;
   steps: number[];
   onAdjust: (delta: number) => void;
-  onSet: (score: number) => void;
+  onSet: (score: number, period?: number) => void;
 }) {
   const bib = useTeamIdentity(teamId, name)?.bib ?? NEUTRAL_BIB;
-  const [draft, setDraft] = useState<string | null>(null);
+  // Somebody else may end the set while a score is being typed, so it remembers which set it is for.
+  const [draft, setDraft] = useState<{ text: string; period?: number } | null>(null);
 
   function commit() {
-    if (draft !== null && draft !== '' && Number(draft) !== score) onSet(clampScore(Number(draft)));
+    if (draft?.text && Number(draft.text) !== score) onSet(clampScore(Number(draft.text)), draft.period);
     setDraft(null);
   }
 
@@ -230,7 +241,7 @@ function ScorePanel({
       {draft === null ? (
         <button
           type="button"
-          onClick={() => setDraft(String(score))}
+          onClick={() => setDraft({ text: String(score), period })}
           aria-label={`${name} score ${score}. Type a score`}
           className={cn(
             'figure flex h-20 w-full items-center justify-center rounded-lg hover:bg-surface short:h-16',
@@ -250,10 +261,10 @@ function ScorePanel({
           inputMode="numeric"
           pattern="[0-9]*"
           maxLength={4}
-          value={draft}
+          value={draft.text}
           aria-label={`${name} score`}
           onFocus={(e) => e.target.select()}
-          onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
+          onChange={(e) => setDraft({ ...draft, text: e.target.value.replace(/\D/g, '') })}
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();

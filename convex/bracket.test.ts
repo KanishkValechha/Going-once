@@ -377,6 +377,93 @@ describe('two people at once', () => {
   });
 });
 
+describe('a tap that arrives after somebody else has moved the match on', () => {
+  let matchId: Id<'matches'>;
+  const now = async () => (await view()).matches[0];
+
+  async function startMatch(sport: 'volleyball' | 'cricket') {
+    tournamentId = await organizer().mutation(api.tournaments.create, { name: 'Cup', sport });
+    for (const name of ['A', 'B']) await organizer().mutation(api.teams.create, { tournamentId, name });
+    await organizer().mutation(api.bracket.generate, { tournamentId, format: 'round_robin' });
+    matchId = (await now())._id;
+    await organizer().mutation(api.bracket.startMatch, { matchId, battingFirst: 'A' });
+  }
+  const setScore = (side: 'A' | 'B', score: number) =>
+    organizer().mutation(api.bracket.setLiveScore, { matchId, side, score });
+  const endSet = (setNumber: number) => organizer().mutation(api.bracket.endSet, { matchId, setNumber });
+  const addPoint = (period?: number) =>
+    organizer().mutation(api.bracket.adjustLiveScore, { matchId, side: 'B', delta: 1, period });
+
+  async function expectRefused(taps: (() => Promise<unknown>)[], message: string) {
+    const before = await now();
+    for (const tap of taps) await expect(tap()).rejects.toThrow(message);
+    expect(await now()).toEqual(before);
+  }
+
+  test('changes nothing in a later set', async () => {
+    await startMatch('volleyball');
+    await setScore('A', 25);
+    await endSet(1);
+    await expectRefused(
+      [
+        () => addPoint(1),
+        () => organizer().mutation(api.bracket.setLiveScore, { matchId, side: 'A', score: 20, period: 1 }),
+        () => organizer().mutation(api.bracket.cancelMatchStart, { matchId, period: 1 }),
+      ],
+      'This match is now in set 2, so your change to set 1 wasn’t saved',
+    );
+    await setScore('B', 25);
+    await endSet(2);
+    const result = {
+      kind: 'sets' as const,
+      sets: [
+        { a: 25, b: 0 },
+        { a: 25, b: 23 },
+      ],
+    };
+    await expectRefused(
+      [
+        () => organizer().mutation(api.bracket.reopenSet, { matchId, period: 2 }),
+        () => organizer().mutation(api.bracket.recordResult, { matchId, result, fromRunningScore: true, period: 2 }),
+      ],
+      'This match is now in set 3, so your change to set 2 wasn’t saved',
+    );
+  });
+
+  test('changes nothing in a set that was opened again', async () => {
+    await startMatch('volleyball');
+    await setScore('A', 25);
+    await endSet(1);
+    await organizer().mutation(api.bracket.reopenSet, { matchId, period: 2 });
+    await expectRefused([() => addPoint(2)], 'This match is now in set 1, so your change to set 2 wasn’t saved');
+  });
+
+  test('changes nothing in the other innings', async () => {
+    await startMatch('cricket');
+    const bowl = (code: string, period: number) =>
+      organizer().mutation(api.bracket.bowlBall, { matchId, code, period });
+    await bowl('4', 1);
+    await organizer().mutation(api.bracket.changeInnings, { matchId, innings: 2 });
+    await bowl('1', 2);
+    await expectRefused(
+      [
+        () => bowl('W', 1),
+        () => organizer().mutation(api.bracket.undoLastBall, { matchId, period: 1 }),
+        () => organizer().mutation(api.bracket.correctInnings, { matchId, runs: 8, wickets: 0, balls: 1, period: 1 }),
+      ],
+      'This match is now in the second innings, so your change to the first innings wasn’t saved',
+    );
+  });
+
+  test('two people scoring the same set both count, and so does a page that does not send the set', async () => {
+    await startMatch('volleyball');
+    await addPoint(1);
+    await addPoint(1);
+    await addPoint();
+    expect((await now()).sets).toEqual([{ a: 0, b: 3 }]);
+  });
+});
+
 test('a league has no knockout to lock its results', async () => {
   for (const name of ['A', 'B', 'C']) await organizer().mutation(api.teams.create, { tournamentId, name });
   await organizer().mutation(api.bracket.generate, { tournamentId, format: 'round_robin' });
