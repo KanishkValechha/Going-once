@@ -3,10 +3,16 @@ import type { QueryCtx } from '../_generated/server';
 
 type Player = Pick<Doc<'players'>, '_id' | 'name' | 'isCaptain' | 'status' | 'soldToTeamId'>;
 
+/** The captain a team has, or null. Players still in the pool don't lead anybody yet. */
+export function captainOf<P extends Player>(players: P[], teamId: string): P | null {
+  return players.find((p) => p.isCaptain && p.status === 'sold' && p.soldToTeamId === teamId) ?? null;
+}
+
 /** The captain a team already has, if that is somebody other than this player. */
 export function otherCaptain(players: Player[], teamId: string, playerId: Id<'players'>): Player | null {
-  return (
-    players.find((p) => p.isCaptain && p.status === 'sold' && p.soldToTeamId === teamId && p._id !== playerId) ?? null
+  return captainOf(
+    players.filter((p) => p._id !== playerId),
+    teamId,
   );
 }
 
@@ -14,13 +20,13 @@ export function otherCaptain(players: Player[], teamId: string, playerId: Id<'pl
 export function whyNoMoreCaptains({ captains, teams }: { captains: number; teams: number }): string | null {
   if (teams === 0) return 'Add a team first, then choose its captain.';
   if (captains < teams) return null;
-  return 'There is already a captain for every team. To choose someone else, first untick one in Squads, under Captains.';
+  return 'There is already a captain for every team. To choose someone else, first untick one as captain in Squads.';
 }
 
 /** Why a team can't be removed, or null if its place isn't needed for a captain. */
 export function whyCaptainsNeedTeam(name: string, { captains, teams }: { captains: number; teams: number }) {
   if (captains < teams) return null;
-  return `${name} can’t be removed while there is a captain for every team. First untick one in Squads, under Captains`;
+  return `${name} can’t be removed while there is a captain for every team. First untick one as captain in Squads`;
 }
 
 /** Every captain in a tournament, by index so that none is missed however many players there are. */

@@ -109,6 +109,12 @@ describe('assigning by hand', () => {
     expect(await team(bears)).toMatchObject({ remainingBudget: 700, playersWon: 1 });
   });
 
+  test('is refused for a player in the pool with that team still on them, as in older tournaments', async () => {
+    await t.run((ctx) => ctx.db.patch('players', extra, { soldToTeamId: lions, soldPrice: 200 }));
+    await expect(assign(extra, lions)).rejects.toThrow(full);
+    expect(await team(lions)).toMatchObject({ remainingBudget: 800, playersWon: 2 });
+  });
+
   test('can still change the price of a player in a full team', async () => {
     await assign(dev, lions, 500);
     expect(await team(lions)).toMatchObject({ remainingBudget: 500, playersWon: 2 });
