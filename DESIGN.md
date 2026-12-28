@@ -153,9 +153,12 @@ landing page and the page for a wrong link go without, since nothing on them is 
   once. Starting a match, undoing the start and saving a result still wait for the server, and ending a match never
   replaces a result that somebody else has saved. Leaving the page asks first, except on iPhones, where browsers don't
   allow it.
-- The console must not work that way: a bid or a sale that lands minutes late can hit the wrong player. So `useBusy()`
+- The console must not work that way: nobody in the room expects a bid or a sale that lands minutes late. So `useBusy()`
   refuses the tap and says so. A tap already on its way when the connection goes can still land late, and nothing else is
   sent until it has been answered. Only Go off air is always sent, because closing the public link can't wait.
+- A tap on the console only counts for the player and the bid it showed. Send them as `seen`. When another console has
+  changed either one, the server changes nothing and says what is there now. If the tap was already carried out, by a
+  double tap or by somebody else pressing the same button, it says nothing.
 
 ## Rules
 

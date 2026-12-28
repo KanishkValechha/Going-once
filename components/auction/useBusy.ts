@@ -9,7 +9,7 @@ let inFlight: { at: number; from: object } | null = null;
 
 /**
  * Runs one mutation at a time, and none without a connection. Convex would keep a bid or a sale and send it on
- * reconnecting, when it can hit the wrong player.
+ * reconnecting, long after the room has moved on.
  */
 export function useBusy() {
   const convex = useConvex();

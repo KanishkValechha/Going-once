@@ -31,6 +31,8 @@ export function ResultConsole({
   const nextLot = useMutation(api.auction.nextLot);
   const reopenLot = useMutation(api.auction.reopenLot);
   const { busy, run } = useBusy();
+  const { bidCount, currentBid, leadingTeamId } = state;
+  const seen = { phase: 'result' as const, playerId: player._id, bidCount, currentBid, leadingTeamId };
 
   const sold = player.status === 'sold';
   const team = state.teams.find((t) => t._id === player.soldToTeamId);
@@ -111,7 +113,7 @@ export function ResultConsole({
           variant="secondary"
           size="lg"
           disabled={busy}
-          onClick={() => void run(() => reopenLot({ tournamentId }), 'Could not reopen this lot')}
+          onClick={() => void run(() => reopenLot({ tournamentId, seen }), 'Could not reopen this lot')}
         >
           <Undo2 /> Reopen this lot
         </Button>
