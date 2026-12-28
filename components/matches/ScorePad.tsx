@@ -7,7 +7,8 @@ import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { attempt } from '@/helpers/errors';
 import {
   knockoutChangeLine,
@@ -49,7 +50,7 @@ export function useScorePad(data: BracketView | null | undefined, connected = tr
       setOpen(true);
     },
     pad: (
-      <Dialog open={open && !!match} onOpenChange={setOpen}>
+      <FormDialog open={open && !!match} onOpenChange={setOpen}>
         {data && match && (
           <DialogContent className="short:gap-3">
             {connected ? (
@@ -62,7 +63,7 @@ export function useScorePad(data: BracketView | null | undefined, connected = tr
             )}
           </DialogContent>
         )}
-      </Dialog>
+      </FormDialog>
     ),
   };
 }

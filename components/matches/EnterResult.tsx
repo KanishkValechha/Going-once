@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { Button } from '@/components/ui/button';
+import { UnsavedChanges } from '@/components/ui/form-dialog';
 import { Segmented } from '@/components/ui/segmented';
 import {
   EMPTY_INNINGS,
@@ -42,6 +43,7 @@ export function EnterResult({
       : null,
   );
   const [decidedFor, setDecidedFor] = useState<Side | undefined>(match.decidedFor);
+  const [touched, setTouched] = useState(false);
   const level = !!result && isLevel(result);
   const askWho = level && match.stage === 'knockout';
   const valid = !!result && (!askWho || !!decidedFor);
@@ -50,11 +52,13 @@ export function EnterResult({
   return (
     <form
       className="flex flex-col gap-5"
+      onChange={() => setTouched(true)}
       onSubmit={(e) => {
         e.preventDefault();
         if (result && valid && !busy) onSave(result, askWho ? decidedFor : undefined);
       }}
     >
+      <UnsavedChanges when={touched && !busy} />
       {data.rules.kind === 'sets' ? (
         <SetsForm {...form} rules={data.rules} />
       ) : data.rules.kind === 'innings' ? (

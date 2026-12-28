@@ -12,7 +12,7 @@ import { FinishOneFirst } from '@/components/tournaments/FinishOneFirst';
 import { FormatPicker } from '@/components/tournaments/FormatPicker';
 import { Button } from '@/components/ui/button';
 import {
-  Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -21,6 +21,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
+import { FormDialog, UnsavedChanges } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
 import { Preset } from '@/components/ui/preset';
 import { Spinner } from '@/components/ui/spinner';
@@ -32,28 +33,28 @@ import { formatAmount } from '@/helpers/format';
 export function CreateTournament() {
   const [open, setOpen] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <FormDialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="ball" size="lg">
           <Plus /> New tournament
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
-        <CreateSteps onCancel={() => setOpen(false)} />
+        <CreateSteps />
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }
 
 /** The form, or a way to make room first when every place on air is taken. */
-function CreateSteps({ onCancel }: { onCancel: () => void }) {
+function CreateSteps() {
   const places = useQuery(api.tournaments.onAir);
   // Once the form is open it stays, so nobody loses what they typed if the last
   // place goes meanwhile. The server checks again when they submit.
   const [hasRoom, setHasRoom] = useState(false);
   if (places && !places.full && !hasRoom) setHasRoom(true);
 
-  if (hasRoom) return <CreateForm onCancel={onCancel} />;
+  if (hasRoom) return <CreateForm />;
   return (
     <>
       <DialogHeader>
@@ -67,7 +68,7 @@ function CreateSteps({ onCancel }: { onCancel: () => void }) {
   );
 }
 
-function CreateForm({ onCancel }: { onCancel: () => void }) {
+function CreateForm() {
   const create = useMutation(api.tournaments.create);
   const router = useRouter();
   const [name, setName] = useState('');
@@ -77,6 +78,7 @@ function CreateForm({ onCancel }: { onCancel: () => void }) {
   const [purse, setPurse] = useState('10000');
   const [squad, setSquad] = useState('11');
   const [step, setStep] = useState('100');
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const matchRules = readDraft(rules);
@@ -116,7 +118,8 @@ function CreateForm({ onCancel }: { onCancel: () => void }) {
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
+    <form onSubmit={(e) => void submit(e)} onChange={() => setTouched(true)} className="flex flex-col gap-5">
+      <UnsavedChanges when={touched && !busy} />
       <DialogHeader>
         <DialogTitle>New tournament</DialogTitle>
         <DialogDescription>You can change all of this later in Settings.</DialogDescription>
@@ -164,9 +167,11 @@ function CreateForm({ onCancel }: { onCancel: () => void }) {
         </div>
       </Preset>
       <DialogFooter>
-        <Button variant="secondary" onClick={onCancel} disabled={busy}>
-          Cancel
-        </Button>
+        <DialogClose asChild>
+          <Button variant="secondary" disabled={busy}>
+            Cancel
+          </Button>
+        </DialogClose>
         <Button type="submit" disabled={busy || !ready}>
           {busy ? 'Creating…' : 'Create tournament'}
         </Button>
