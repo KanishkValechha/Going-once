@@ -1,3 +1,7 @@
+/*
+ * One file, because each window shape adjusts most parts of the page together, and later rules win over earlier ones.
+ * It goes: the parts of the page, tall windows, wide windows, the plain page, and exceptions to all of those.
+ */
 /* Window sizes are in rem, so someone who has turned up their browser's text size gets the layout for a smaller window. */
 .page {
   --edge: 50svh;
@@ -342,6 +346,7 @@ html:has(.page) {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.005em;
   line-height: 0.8;
+  transform-origin: 0 100%;
 }
 .score b[data-new] {
   animation: pop 0.32s cubic-bezier(0.2, 1.6, 0.4, 1);
@@ -350,9 +355,6 @@ html:has(.page) {
   from {
     transform: scale(1.22);
   }
-}
-.score b {
-  transform-origin: 0 100%;
 }
 .sport {
   /* A short slide, or the last line would touch the arrows on its way. */
@@ -399,15 +401,6 @@ html:has(.page) {
 .name {
   margin-top: 24px;
   max-width: 24rem;
-}
-.name label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 1.0625rem;
-  font-weight: 700;
-}
-.name label span {
-  display: none;
 }
 .name div {
   position: relative;
@@ -711,6 +704,15 @@ html:has(.page) {
 .footer .actions {
   margin-top: 8px;
 }
+/* The last line before the button, under the stamp. */
+.last {
+  margin: clamp(14px, 2vw, 28px) 0 0;
+  font-size: clamp(1.25rem, 1.9vw, 2rem);
+  font-weight: 700;
+}
+.footer .last + .actions {
+  margin-top: 18px;
+}
 .page .footer h2 {
   font-size: min(23.2vw, 42svh);
   letter-spacing: -0.05em;
@@ -732,6 +734,7 @@ html:has(.page) {
   fill: #12275a;
   translate: none;
 }
+/* ---------- tall windows, with the words below the court ---------- */
 /* The same line the camera uses to go from beside the words to above them. */
 @media (max-aspect-ratio: 1/1) {
   .footer {
@@ -1058,11 +1061,6 @@ html:has(.page) {
     display: inline;
   }
 }
-@media (max-width: 21.25rem) and (max-height: 35rem) {
-  .sport .name label span {
-    display: block;
-  }
-}
 /* Half a phone, with another app in the other half. */
 @media (max-height: 30rem) and (max-aspect-ratio: 1/1),
   (max-width: 31.25rem) and (max-height: 35rem) and (max-aspect-ratio: 1/1) {
@@ -1122,10 +1120,6 @@ html:has(.page) {
   .name input {
     height: 46px;
   }
-  .name label span {
-    display: inline;
-    font-weight: 500;
-  }
   .actions {
     display: flex;
     align-items: center;
@@ -1184,6 +1178,7 @@ html:has(.page) {
     display: block;
   }
 }
+/* ---------- wide windows without much height or width ---------- */
 /* Wide but short: the last screen starts at the top, so all of it fits. */
 @media (max-height: 53.75rem) and (min-aspect-ratio: 1001/1000) {
   .footer {
@@ -1396,9 +1391,6 @@ html:has(.page) {
   .picks .step {
     width: 44px;
   }
-  .name label {
-    margin-bottom: 4px;
-  }
   .nav button {
     padding: 0 6px;
   }
@@ -1428,14 +1420,6 @@ html:has(.page) {
     /* Narrower letters, so they can stay larger than the text below in half the width of a phone. */
     font-size: min(1.2rem, 5vw);
     font-stretch: 92%;
-  }
-  .name label {
-    font-size: 0.9375rem;
-  }
-  .name label span {
-    display: block;
-    font-weight: 500;
-    font-size: 0.875rem;
   }
   .words .tag {
     font-size: 0.8125rem;
@@ -1502,13 +1486,10 @@ html:has(.page) {
     margin-left: 10px;
     padding-left: 10px;
   }
-  .name label span,
-  .picks .plus b:not([data-tiny]),
-  .sport[data-own] .tag b:not([data-tiny]) {
+  .picks .plus b:not([data-tiny]) {
     display: none;
   }
-  .picks .plus [data-tiny],
-  .sport[data-own] .tag [data-tiny] {
+  .picks .plus [data-tiny] {
     display: inline;
   }
   .share {
@@ -1600,7 +1581,8 @@ html:has(.page) {
     font-size: 0.9375rem;
   }
 }
-/* No WebGL: nothing to scroll through, so each section is only as tall as its words. */
+/* ---------- the plain page: no WebGL, or no room for the court ---------- */
+/* Nothing to scroll through, so each section is only as tall as its words. */
 .page[data-flat] .main section {
   height: auto;
   margin: 0;
@@ -1675,10 +1657,10 @@ html:has(.page[data-flat]) {
     font-size: clamp(1.35rem, 7vw, 1.8rem);
     font-stretch: 112%;
   }
-  .page[data-flat] :is(.picks .plus, .sport[data-own] .tag) b:not([data-tiny]) {
+  .page[data-flat] .picks .plus b:not([data-tiny]) {
     display: inline;
   }
-  .page[data-flat] :is(.picks .plus, .sport[data-own] .tag) [data-tiny] {
+  .page[data-flat] .picks .plus [data-tiny] {
     display: none;
   }
   .page[data-flat] .note {
@@ -1697,7 +1679,7 @@ html:has(.page[data-flat]) {
     display: block;
     min-height: 0;
   }
-  .page[data-flat] :is(.sport > .brief, .name label span, .cue) {
+  .page[data-flat] :is(.sport > .brief, .cue) {
     display: none;
   }
   .page[data-flat] .sport[data-own] + .picks {
@@ -1732,6 +1714,7 @@ html:has(.page[data-flat]) {
     padding-bottom: 24px;
   }
 }
+/* ---------- exceptions, which have to come last ---------- */
 /* Still scenes need no scrolling to play out, so each stop is short. */
 @media (prefers-reduced-motion: reduce) {
   .auction,
@@ -1746,9 +1729,6 @@ html:has(.page[data-flat]) {
 @media (max-width: 31.25rem) and (max-height: 35rem) and (min-height: 640px) and (max-aspect-ratio: 1/1) {
   .words .sport .brief {
     display: block;
-  }
-  .sport .name label span {
-    display: none;
   }
 }
 /* The visitor's own share comes after what fans get, so it stands a little apart. */
@@ -1804,8 +1784,7 @@ html:has(.page[data-flat]) {
   .nav button,
   .small,
   .cue,
-  .words .tag,
-  .name label {
+  .words .tag {
     font-size: 1.25rem;
   }
   .small {
@@ -1820,13 +1799,4 @@ html:has(.page[data-flat]) {
   .page .main .sport[data-own] > h2 {
     font-size: min(7.4vw, 3.4rem);
   }
-}
-/* The last line before the button, under the stamp. */
-.last {
-  margin: clamp(14px, 2vw, 28px) 0 0;
-  font-size: clamp(1.25rem, 1.9vw, 2rem);
-  font-weight: 700;
-}
-.footer .last + .actions {
-  margin-top: 18px;
 }
