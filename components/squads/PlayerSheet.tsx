@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useConfirm } from '@/components/ui/confirm';
 import {
-  Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { RoleInput } from '@/components/sport/RoleInput';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -47,11 +48,11 @@ export function PlayerSheet({
 }) {
   const player = players.find((p) => p._id === openId);
   return (
-    <Dialog open={!!player} onOpenChange={(o) => !o && onClose()}>
+    <FormDialog open={!!player} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         {player && <PlayerForm key={player._id} player={player} players={players} onClose={onClose} />}
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }
 
@@ -82,7 +83,7 @@ function PlayerForm({
       price: sold ? String(player.soldPrice ?? 0) : '0',
     },
   };
-  const { form, set, resolve, send } = useEdits(saved, {
+  const { form, set, changed, resolve, send } = useEdits(saved, {
     name: ['Name', (v) => v],
     role: ['Role', (v) => v.trim() || 'none'],
     captain: ['Captain', (v) => (v.on ? `yes, opening at ${formatAmount(Number(v.min || defaultMin))}` : 'no')],
@@ -180,7 +181,11 @@ function PlayerForm({
   }
 
   return (
-    <form onSubmit={(e) => void save(e)} className="flex flex-col gap-5">
+    <form
+      onSubmit={(e) => void save(e)}
+      data-unsaved={!busy && (Object.keys(changed).length > 0 || photo !== null)}
+      className="flex flex-col gap-5"
+    >
       <DialogHeader>
         <DialogTitle>{player.name}</DialogTitle>
         <DialogDescription>
@@ -296,9 +301,11 @@ function PlayerForm({
         <Trash2 /> Remove player
       </Button>
       <DialogFooter>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
+        <DialogClose asChild>
+          <Button variant="secondary" disabled={busy}>
+            Cancel
+          </Button>
+        </DialogClose>
         <Button type="submit" disabled={busy || !form.name.trim() || !priceValid || !!captainProblem}>
           {busy ? 'Saving…' : 'Save player'}
         </Button>

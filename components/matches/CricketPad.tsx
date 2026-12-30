@@ -303,6 +303,7 @@ function CorrectScore({
   const {
     form: text,
     set,
+    changed,
     resolve,
     send,
   } = useEdits(saved, {
@@ -339,6 +340,7 @@ function CorrectScore({
   return (
     <form
       ref={form}
+      data-unsaved={!busy && Object.keys(changed).length > 0}
       onSubmit={(e) => {
         e.preventDefault();
         void save();

@@ -268,10 +268,19 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Still loading                     | `<LoadingNote>`, under a real band    |
 | Share a tournament                | `<ShareButton>`, `<ShareOptions>`     |
 | Dialog, or bottom sheet on phones | `<Dialog>`                            |
+| Form in a dialog                  | `<FormDialog>`, with `data-unsaved`   |
 
 Convex hides the text of a plain `Error` in production. Throw `ConvexError` for any message a person
 should read, in the browser too. `errorMessage()` and `attempt()` show only that text. For any other
 error they show the fallback you pass, so say what to do next if there is something to do.
+
+### Closing a form
+
+A form in a dialog asks "Discard your changes?" when it is closed with something unsaved in it, by a tap outside, Escape,
+the close button or Cancel. With nothing entered it closes straight away, and so do dialogs that only show something or
+save as you go. `<FormDialog>` does the asking: put `data-unsaved={…}` on the form to say when there is something to lose.
+A choice counts too, such as the player who becomes captain, but a search doesn't. Back and Keep playing don't ask, though
+they drop what was entered.
 
 ### Mistakes in a form
 

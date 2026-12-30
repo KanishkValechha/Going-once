@@ -27,9 +27,11 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [options, setOptions] = React.useState<ConfirmOptions | null>(null);
   const [open, setOpen] = React.useState(false);
   const resolver = React.useRef<((ok: boolean) => void) | null>(null);
+  const focusedBefore = React.useRef<Element | null>(null);
 
   const confirm = React.useCallback((next: ConfirmOptions) => {
     resolver.current?.(false);
+    focusedBefore.current = document.activeElement;
     setOptions(next);
     setOpen(true);
     return new Promise<boolean>((resolve) => {
@@ -47,7 +49,15 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       <Dialog open={open} onOpenChange={(o) => !o && settle(false)}>
-        <DialogContent className="sm:max-w-md" {...(options?.body ? {} : { 'aria-describedby': undefined })}>
+        <DialogContent
+          className="sm:max-w-md"
+          // Radix only gives focus back to a <DialogTrigger>, and this has none.
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            if (focusedBefore.current instanceof HTMLElement) focusedBefore.current.focus();
+          }}
+          {...(options?.body ? {} : { 'aria-describedby': undefined })}
+        >
           <DialogHeader>
             <DialogTitle>{options?.title}</DialogTitle>
             {options?.body && <DialogDescription>{options.body}</DialogDescription>}

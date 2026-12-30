@@ -9,7 +9,7 @@ import { useTournament } from '@/components/shell/TournamentContext';
 import { useSport } from '@/components/sport/SportProvider';
 import { Button } from '@/components/ui/button';
 import {
-  Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -17,6 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { SPORTS } from '@/convex/lib/sports';
 import { errorMessage } from '@/helpers/errors';
 
@@ -90,7 +91,7 @@ export function PasteList({ players }: { players: PlayerWithImage[] }) {
 
   const finished = result !== null && result.failed.length === 0;
   return (
-    <Dialog open={open} onOpenChange={change}>
+    <FormDialog open={open} onOpenChange={change}>
       <DialogTrigger asChild>
         <Button variant="secondary">
           <ClipboardList /> Paste a list
@@ -125,6 +126,7 @@ export function PasteList({ players }: { players: PlayerWithImage[] }) {
               <textarea
                 aria-label="Players, one per line"
                 rows={8}
+                data-unsaved={!progress && text.trim() !== ''}
                 disabled={!!progress}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
@@ -144,9 +146,11 @@ export function PasteList({ players }: { players: PlayerWithImage[] }) {
             <Button onClick={() => change(false)}>Done</Button>
           ) : (
             <>
-              <Button variant="secondary" disabled={!!progress} onClick={() => change(false)}>
-                Cancel
-              </Button>
+              <DialogClose asChild>
+                <Button variant="secondary" disabled={!!progress}>
+                  Cancel
+                </Button>
+              </DialogClose>
               <Button disabled={!!progress || fresh.length === 0} onClick={() => void addAll()}>
                 {progress
                   ? `Adding ${progress.done} of ${progress.total}`
@@ -158,6 +162,6 @@ export function PasteList({ players }: { players: PlayerWithImage[] }) {
           )}
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   );
 }
