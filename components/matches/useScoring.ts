@@ -8,6 +8,7 @@ import {
   battingSide,
   changeLastSet,
   clampScore,
+  currentPeriod,
   inningsOf,
   isInningsOver,
   otherSide,
@@ -20,9 +21,17 @@ import {
 import type { Match, Side } from '@/helpers/matches';
 import type { Id } from '@/types';
 
-/** Show a match change at once in whichever bracket queries are on screen. The server refuses it once the match is over. */
-function patchMatch(store: OptimisticLocalStore, matchId: Id<'matches'>, change: (m: Match) => Partial<Match>) {
-  const apply = (matches: Match[]) => matches.map((m) => (m._id === matchId && m.isLive ? { ...m, ...change(m) } : m));
+/**
+ * Show a match change at once in whichever bracket queries are on screen. The server refuses it once the match is over,
+ * or if it was meant for another set or innings.
+ */
+function patchMatch(
+  store: OptimisticLocalStore,
+  { matchId, period }: { matchId: Id<'matches'>; period?: number },
+  change: (m: Match) => Partial<Match>,
+) {
+  const counts = (m: Match) => m._id === matchId && m.isLive && (period === undefined || period === currentPeriod(m));
+  const apply = (matches: Match[]) => matches.map((m) => (counts(m) ? { ...m, ...change(m) } : m));
   for (const { args, value } of store.getAllQueries(api.bracket.view)) {
     if (value) store.setQuery(api.bracket.view, args, { ...value, matches: apply(value.matches) });
   }
@@ -84,31 +93,33 @@ export function useScoring() {
     start: useMutation(api.bracket.startMatch),
     cancel: useMutation(api.bracket.cancelMatchStart),
     record: useMutation(api.bracket.recordResult),
-    adjust: useMutation(api.bracket.adjustLiveScore).withOptimisticUpdate((store, { matchId, side, delta }) =>
-      patchMatch(store, matchId, (m) => changeScore(m, side, (n) => n + delta)),
+    adjust: useMutation(api.bracket.adjustLiveScore).withOptimisticUpdate((store, args) =>
+      patchMatch(store, args, (m) => changeScore(m, args.side, (n) => n + args.delta)),
     ),
-    set: useMutation(api.bracket.setLiveScore).withOptimisticUpdate((store, { matchId, side, score }) =>
-      patchMatch(store, matchId, (m) => changeScore(m, side, () => score)),
+    set: useMutation(api.bracket.setLiveScore).withOptimisticUpdate((store, args) =>
+      patchMatch(store, args, (m) => changeScore(m, args.side, () => args.score)),
     ),
-    endSet: useMutation(api.bracket.endSet).withOptimisticUpdate((store, { matchId, setNumber }) =>
-      patchMatch(store, matchId, (m) => endSet(m, setNumber)),
+    endSet: useMutation(api.bracket.endSet).withOptimisticUpdate((store, args) =>
+      patchMatch(store, args, (m) => endSet(m, args.setNumber)),
     ),
-    reopenSet: useMutation(api.bracket.reopenSet).withOptimisticUpdate((store, { matchId }) =>
-      patchMatch(store, matchId, reopenSet),
+    reopenSet: useMutation(api.bracket.reopenSet).withOptimisticUpdate((store, args) =>
+      patchMatch(store, args, reopenSet),
     ),
-    ball: useMutation(api.bracket.bowlBall).withOptimisticUpdate((store, { matchId, code }) =>
-      patchMatch(store, matchId, (m) =>
-        m.cricket && isInningsOver(m.cricket) ? {} : changeBatting(m, (inn) => addBall(inn, code)),
+    ball: useMutation(api.bracket.bowlBall).withOptimisticUpdate((store, args) =>
+      patchMatch(store, args, (m) =>
+        m.cricket && isInningsOver(m.cricket) ? {} : changeBatting(m, (inn) => addBall(inn, args.code)),
       ),
     ),
-    undoBall: useMutation(api.bracket.undoLastBall).withOptimisticUpdate((store, { matchId }) =>
-      patchMatch(store, matchId, (m) => changeBatting(m, undoBall)),
+    undoBall: useMutation(api.bracket.undoLastBall).withOptimisticUpdate((store, args) =>
+      patchMatch(store, args, (m) => changeBatting(m, undoBall)),
     ),
-    correct: useMutation(api.bracket.correctInnings).withOptimisticUpdate((store, { matchId, runs, wickets, balls }) =>
-      patchMatch(store, matchId, (m) => changeBatting(m, () => ({ runs, wickets, balls, log: [] }))),
+    correct: useMutation(api.bracket.correctInnings).withOptimisticUpdate((store, args) =>
+      patchMatch(store, args, (m) =>
+        changeBatting(m, () => ({ runs: args.runs, wickets: args.wickets, balls: args.balls, log: [] })),
+      ),
     ),
-    changeInnings: useMutation(api.bracket.changeInnings).withOptimisticUpdate((store, { matchId, innings }) =>
-      patchMatch(store, matchId, (m) => changeInnings(m, innings)),
+    changeInnings: useMutation(api.bracket.changeInnings).withOptimisticUpdate((store, args) =>
+      patchMatch(store, args, (m) => changeInnings(m, args.innings)),
     ),
   };
 }

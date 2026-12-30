@@ -39,7 +39,7 @@ async function requireOnlyCaptain(ctx: MutationCtx, playerId: Id<'players'>) {
   const captain = await captainInTheWay(ctx, player, team._id);
   if (!captain) return;
   throw new ConvexError(
-    `${team.name} already have a captain, ${captain.name}. Untick them first, in Squads under Captains.`,
+    `${team.name} already have a captain, ${captain.name}. Untick them as captain first, in Squads.`,
   );
 }
 
@@ -160,7 +160,8 @@ async function assignToTeam(
   const tournament = await ctx.db.get('tournaments', player.tournamentId);
   if (!tournament) throw new ConvexError('Tournament not found');
   // Changing the price of someone already in the team takes no extra place.
-  if (player.soldToTeamId !== team._id && isSquadFull(team, tournament)) {
+  const alreadyInTeam = player.status === 'sold' && player.soldToTeamId === team._id;
+  if (!alreadyInTeam && isSquadFull(team, tournament)) {
     throw new ConvexError(
       `${team.name} have no place left in their squad. ` +
         'Move a player out of the team first, or raise the squad size in Settings.',
@@ -185,6 +186,7 @@ async function takeOffTeam(ctx: MutationCtx, player: Doc<'players'>) {
   if (lot?.phase === 'result') await clearLot(ctx, lot);
 }
 
+/** Only pages opened before captains were chosen in steps still call this. */
 export const directAssign = mutation({
   args: {
     playerId: v.id('players'),
