@@ -11,8 +11,9 @@ import { useTournament } from '@/components/shell/TournamentContext';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { DialogContent } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { formatAmount } from '@/helpers/format';
 
 /** Who leads each team, who is still waiting for the auction, and which teams have nobody yet. */
@@ -115,7 +116,7 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
       )}
 
       <PlayerSheet players={players} openId={openId} onClose={() => setOpenId(null)} />
-      <Dialog open={choosing} onOpenChange={setChoosing}>
+      <FormDialog open={choosing} onOpenChange={setChoosing}>
         <DialogContent
           onCloseAutoFocus={(e) => {
             e.preventDefault();
@@ -126,7 +127,7 @@ export function CaptainsView({ players }: { players: PlayerWithImage[] }) {
           {/* The key makes it start over, even when it is opened again while still closing. */}
           <ChooseCaptain key={timesOpened} players={players} forTeam={forTeam} onClose={() => setChoosing(false)} />
         </DialogContent>
-      </Dialog>
+      </FormDialog>
     </div>
   );
 }
