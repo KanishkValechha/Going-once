@@ -9,7 +9,6 @@ export async function clearBracketInternal(ctx: MutationCtx, tournamentId: Id<'t
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
     .unique();
   if (!bracket) return;
-  // Batch-delete matches to stay within transaction limits.
   for (;;) {
     const batch = await ctx.db
       .query('matches')
