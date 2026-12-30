@@ -3,8 +3,9 @@ import { query, QueryCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
 import { resolveViewer } from './lib/viewer';
 import { getCurrentUser } from './lib/auth';
-import { buildBracketView, computeStandings } from './bracket';
+import { buildBracketView } from './lib/bracketView';
 import { rulesOf } from './lib/sports';
+import { computeStandings } from './lib/standings';
 import { REMOVED_TEAM } from './lib/teams';
 
 /**
@@ -26,8 +27,7 @@ function computeChampion(
   const nameOf = (id?: Id<'teams'>) => (id ? (teamById.get(id)?.name ?? REMOVED_TEAM) : null);
   if (format === 'round_robin' || format === 'double_round_robin') {
     const group = matches.filter((m) => m.stage === 'group');
-    const teamIds = [...new Set(group.flatMap((m) => [m.teamAId, m.teamBId].filter(Boolean) as Id<'teams'>[]))];
-    const table = computeStandings(teamIds, group, { winPoints });
+    const table = computeStandings(group, { winPoints });
     return table.length > 0 && table[0].played > 0 ? nameOf(table[0].teamId) : null;
   }
   // Knockout & groups+knockout: the final is the highest-round knockout match.
