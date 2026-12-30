@@ -446,6 +446,18 @@ describe('a tap from a console that is behind', () => {
     await expectRefused(() => tap('markUnsold', seen), 'A now lead at 100');
   });
 
+  test('a late "going once" does not take back "going twice"', async () => {
+    const seen = await look();
+    const call = (step: 1 | 2) => organizer().mutation(api.auction.setCall, { tournamentId, call: step, seen });
+    await call(1);
+    await call(2);
+    await expectIgnored(() => call(1));
+    // A new bid starts the calls over.
+    await bid(a, 300);
+    await organizer().mutation(api.auction.setCall, { tournamentId, call: 1, seen: await look() });
+    expect((await organizer().query(api.auction.consoleState, { tournamentId }))!.call).toBe(1);
+  });
+
   test('Reopen does not reverse the next sale', async () => {
     await act('markSold');
     const seen = await look();

@@ -357,6 +357,8 @@ export const setCall = mutation({
     if (!(await activeLot(ctx, state))) throw new ConvexError('No active lot');
     if (args.expectedBidCount !== undefined && args.expectedBidCount !== state.bidCount) return null;
     if (args.call !== null && !state.leadingTeamId) throw new ConvexError('No bids placed yet');
+    // Calls on one bid only go forward, so a late "going once" doesn't take back "going twice".
+    if (args.call !== null && args.call <= (state.call ?? 0)) return null;
     // Save the leader being called too: `getState` may have just replaced a removed one.
     await ctx.db.patch('auctionState', state._id, {
       currentBid: state.currentBid,
