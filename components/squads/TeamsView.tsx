@@ -12,7 +12,7 @@ import { TeamBib } from '@/components/teams/TeamBib';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
 import {
-  Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
 import { whyCaptainsNeedTeam } from '@/convex/lib/captains';
 import { whyTeamStays } from '@/convex/lib/teams';
@@ -79,7 +80,7 @@ export function TeamsView({ players }: { players: PlayerWithImage[] }) {
           ))}
         </div>
       )}
-      <Dialog open={open !== null} onOpenChange={(o) => !o && setOpenId(null)}>
+      <FormDialog open={open !== null} onOpenChange={(o) => !o && setOpenId(null)}>
         <DialogContent>
           {open && (
             <TeamSheet
@@ -91,7 +92,7 @@ export function TeamsView({ players }: { players: PlayerWithImage[] }) {
             />
           )}
         </DialogContent>
-      </Dialog>
+      </FormDialog>
     </div>
   );
 }
@@ -169,7 +170,7 @@ function TeamSheet({
     whyTeamStays(team, useTournamentQuery(api.bracket.view)?.matches ?? []) ??
     whyCaptainsNeedTeam(team.name, { captains, teams: teams.length });
   const saved = { name: team.name, budget: String(team.remainingBudget) };
-  const { form, set, resolve, send } = useEdits(saved, {
+  const { form, set, changed, resolve, send } = useEdits(saved, {
     name: ['Team name', (v) => v],
     budget: ['Left to spend', (v) => formatAmount(Number(v))],
   });
@@ -236,7 +237,11 @@ function TeamSheet({
   }
 
   return (
-    <form onSubmit={(e) => void save(e)} className="flex flex-col gap-5">
+    <form
+      onSubmit={(e) => void save(e)}
+      data-unsaved={!busy && (Object.keys(changed).length > 0 || photo !== null)}
+      className="flex flex-col gap-5"
+    >
       <DialogHeader>
         <DialogTitle>{team.name}</DialogTitle>
         <DialogDescription>
@@ -302,9 +307,11 @@ function TeamSheet({
         </Button>
       )}
       <DialogFooter>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
+        <DialogClose asChild>
+          <Button variant="secondary" disabled={busy}>
+            Cancel
+          </Button>
+        </DialogClose>
         <Button type="submit" disabled={busy || !form.name.trim() || !budgetValid}>
           {busy ? 'Saving…' : 'Save team'}
         </Button>

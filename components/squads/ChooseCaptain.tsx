@@ -33,7 +33,10 @@ const canPick = (player: PlayerWithImage, room: boolean) => (player.isCaptain ? 
 const hasPlace = (player: PlayerWithImage, team: TeamWithLogo, tournament: Tournament) =>
   playsFor(player, team) || !isSquadFull(team, tournament);
 
-/** Choose a captain in three questions: who, which team, how much. Nothing is saved before the last one. */
+/**
+ * Choose a captain in three questions: who, which team, how much. Nothing is saved before the last one, so once a
+ * player is picked there is something to lose.
+ */
 export function ChooseCaptain({
   players,
   forTeam,
@@ -186,7 +189,7 @@ function WhichTeam({
           onClick={() => onPick('auction')}
         />
       </Choices>
-      <DialogFooter>
+      <DialogFooter data-unsaved>
         <Button variant="secondary" onClick={onBack}>
           Back
         </Button>
@@ -290,7 +293,7 @@ function AmountForm({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
+    <form onSubmit={(e) => void submit(e)} data-unsaved={!busy} className="flex flex-col gap-5">
       <StepHeader title={title}>{description}</StepHeader>
       <Field label={label} htmlFor="captain-amount" error={error} hint={hint}>
         <Input

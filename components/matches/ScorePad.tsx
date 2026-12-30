@@ -7,7 +7,8 @@ import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { currentPeriod } from '@/convex/lib/scoring';
 import { attempt } from '@/helpers/errors';
 import {
@@ -51,7 +52,7 @@ export function useScorePad(data: BracketView | null | undefined, connected = tr
   return {
     openMatch: (m: Match) => setShown({ matchId: m._id, open: true }),
     pad: (
-      <Dialog open={!!shown?.open && !!match} onOpenChange={() => match && close(match._id)}>
+      <FormDialog open={!!shown?.open && !!match} onOpenChange={() => match && close(match._id)}>
         {data && match && (
           <DialogContent className="short:gap-3">
             {connected ? (
@@ -64,7 +65,7 @@ export function useScorePad(data: BracketView | null | undefined, connected = tr
             )}
           </DialogContent>
         )}
-      </Dialog>
+      </FormDialog>
     ),
   };
 }
@@ -290,7 +291,7 @@ function ConfirmResult({
     <>
       <FinalScore match={preview} data={data} names={names} hideLine={askWho && !decidedFor} />
       {askWho && <Decider sport={data.sport} match={match} names={names} value={decidedFor} onChange={setDecidedFor} />}
-      <div className="grid grid-cols-2 gap-2">
+      <div data-unsaved={askWho && !!decidedFor && !busy} className="grid grid-cols-2 gap-2">
         <Button variant="secondary" size="lg" onClick={onBack}>
           Keep playing
         </Button>
