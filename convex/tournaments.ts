@@ -1,8 +1,8 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query, MutationCtx, QueryCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
-import { fillKnockout, type KnockoutChange } from './bracket';
 import { hasTournamentAccess, requireTournamentAccess, requireUser } from './lib/auth';
+import { fillKnockout, type KnockoutChange } from './lib/knockout';
 import { MAX_ON_AIR } from './lib/limits';
 import { guardLeadingBid } from './lib/leadingBid';
 import { SPORTS, rulesOf, rulesProblem, rulesValidator, sportValidator, type Rules } from './lib/sports';
