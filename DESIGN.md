@@ -188,7 +188,8 @@ landing page and the page for a wrong link go without, since nothing on them is 
    On blue, bibs get a white edge from `--bib-edge`, so a blue or navy team still stands out. A
    disabled control is grey, never a faded colour. On blue it is a deeper blue instead. If a button can't be used for a while, leave it out.
 6. **Say what happens.** Buttons name the action ("Draw matches", not "Submit"). Errors say what to
-   do next. Confirm only when something is lost.
+   do next. Confirm only when something is lost. A double tap must never answer a question it opened. `useConfirm()` sees
+   to that. A question that replaces what was on the screen calls `ignoreSecondTap()`.
 7. **Motion marks a change.** The bid pops, the SOLD stamp lands, the live dot blinks. Nothing else
    moves. A number is never faded out, not even for a frame, and reduced-motion settings turn it all off.
 
