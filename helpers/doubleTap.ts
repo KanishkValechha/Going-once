@@ -6,13 +6,28 @@ const DOUBLE_TAP_MS = 500;
  */
 export function ignoreSecondTap() {
   const listening = new AbortController();
-  const ignore = (event: Event) => {
+  const options = { capture: true, signal: listening.signal };
+  const stop = () => listening.abort();
+  let timer = setTimeout(stop, DOUBLE_TAP_MS);
+
+  function ignore(event: Event) {
     event.preventDefault();
     event.stopPropagation();
-  };
-  // A dialog already closes on the pointerdown of a click outside it.
-  for (const type of ['pointerdown', 'click']) {
-    window.addEventListener(type, ignore, { capture: true, signal: listening.signal });
   }
-  setTimeout(() => listening.abort(), DOUBLE_TAP_MS);
+
+  // A click outside a dialog closes it on pointerdown already.
+  function ignorePress(event: PointerEvent) {
+    ignore(event);
+    // The click only comes when the finger lifts, so wait for that too.
+    clearTimeout(timer);
+    timer = setTimeout(stop, DOUBLE_TAP_MS);
+  }
+
+  function ignoreClick(event: MouseEvent) {
+    const fromKeyboard = event.detail === 0;
+    if (!fromKeyboard) ignore(event);
+  }
+
+  window.addEventListener('pointerdown', ignorePress, options);
+  window.addEventListener('click', ignoreClick, options);
 }
