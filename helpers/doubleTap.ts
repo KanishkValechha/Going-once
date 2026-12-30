@@ -1,25 +1,36 @@
 const DOUBLE_TAP_MS = 500;
 
+let ignoreUntil = 0;
+let ignoringPress = false;
+
 /**
  * Call this when a tap opens a question. The second tap of a double tap then does nothing, instead of answering the
  * question or closing it. Where that tap lands depends on the sport and the screen, so no layout is safe for all of them.
  */
 export function ignoreSecondTap() {
-  const listening = new AbortController();
-  window.addEventListener('pointerdown', ignoreTap, { capture: true, signal: listening.signal });
-  setTimeout(() => listening.abort(), DOUBLE_TAP_MS);
-}
-
-/** The click only comes when the finger lifts, however long that takes. If none comes, the next press ends the wait. */
-function ignoreTap(press: PointerEvent) {
-  ignore(press);
-  const waiting = new AbortController();
-  const options = { capture: true, once: true, signal: waiting.signal };
-  window.addEventListener('click', ignore, options);
-  window.addEventListener('pointerdown', () => waiting.abort(), options);
+  ignoreUntil = performance.now() + DOUBLE_TAP_MS;
 }
 
 function ignore(event: Event) {
   event.preventDefault();
   event.stopPropagation();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(
+    'pointerdown',
+    (press) => {
+      ignoringPress = press.timeStamp < ignoreUntil;
+      if (ignoringPress) ignore(press);
+    },
+    { capture: true },
+  );
+  // The click belongs to the press before it, however late the finger lifts. A click from the keyboard has no `detail`.
+  window.addEventListener(
+    'click',
+    (click) => {
+      if (ignoringPress && click.detail > 0) ignore(click);
+    },
+    { capture: true },
+  );
 }
