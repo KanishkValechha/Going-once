@@ -44,7 +44,7 @@ export function Field({
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {htmlFor && error && <FieldError id={htmlFor}>{error}</FieldError>}
-      {hint && <p className="mt-1.5 text-[0.9375rem] text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-1.5 text-[0.9375rem] wrap-break-word text-muted-foreground">{hint}</p>}
     </div>
   );
 }

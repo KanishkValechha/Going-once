@@ -9,6 +9,7 @@ export const STOPS = 5;
 /** The order the sports are played in. The last stop is whatever the visitor types. */
 export const GAMES = ['cricket', 'football', 'basketball', 'custom'] as const;
 export type Game = (typeof GAMES)[number];
+export const OWN = GAMES.length - 1;
 /** Each sport's share of the scroll: the court is drawn, the ball is played, then it rests on the result. */
 export const DRAWN = 0.26;
 const PLAYED = 0.7;
