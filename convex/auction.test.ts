@@ -296,3 +296,198 @@ describe('paying teams back', () => {
     expect(await t.run((ctx) => ctx.db.query('bids').collect())).toEqual([]);
   });
 });
+
+describe('a tap from a console that is behind', () => {
+  let other: Id<'players'>;
+
+  /** What a console shows now, as it sends it with a tap. */
+  async function look() {
+    const state = (await organizer().query(api.auction.consoleState, { tournamentId }))!;
+    const { phase, bidCount, currentBid, leadingTeamId, activePlayer } = state;
+    return {
+      phase: phase as 'bidding' | 'result',
+      playerId: activePlayer!._id,
+      bidCount,
+      amount: currentBid ?? activePlayer!.soldPrice ?? null,
+      teamId: leadingTeamId ?? activePlayer!.soldToTeamId ?? null,
+    };
+  }
+  type Seen = Awaited<ReturnType<typeof look>>;
+  const tap = (name: 'undoBid' | 'markSold' | 'markUnsold' | 'reopenLot', seen: Seen) =>
+    organizer().mutation(api.auction[name], { tournamentId, seen });
+  const tapBid = (teamId: Id<'teams'>, overrideAmount: number, seen: Seen) =>
+    organizer().mutation(api.auction.placeBid, { tournamentId, teamId, overrideAmount, seen });
+  const everything = () =>
+    t.run(async (ctx) => [
+      await ctx.db.query('auctionState').collect(),
+      await ctx.db.query('players').collect(),
+      await ctx.db.query('teams').collect(),
+      await ctx.db.query('bids').collect(),
+    ]);
+  async function expectRefused(send: () => Promise<unknown>, message: string) {
+    const before = await everything();
+    await expect(send()).rejects.toThrow(`${message}, so your last tap didn’t count`);
+    expect(await everything()).toEqual(before);
+  }
+  async function expectIgnored(send: () => Promise<unknown>) {
+    const before = await everything();
+    await send();
+    expect(await everything()).toEqual(before);
+  }
+
+  // Asha is up, and B leads at 200 after a bid of 100 from A.
+  beforeEach(async () => {
+    other = await addPlayer('Dev Patel');
+    await select();
+    await bid(a, 100);
+    await bid(b, 200);
+  });
+
+  /** Everything a console can send while a player is up for bidding. */
+  const taps: Record<string, (seen: Seen) => Promise<unknown>> = {
+    'Sold': (seen) => tap('markSold', seen),
+    'Unsold': (seen) => tap('markUnsold', seen),
+    'Undo': (seen) => tap('undoBid', seen),
+    'Going once': (seen) => organizer().mutation(api.auction.setCall, { tournamentId, call: 1, seen }),
+    'a bid': (seen) => tapBid(c, 400, seen),
+  };
+
+  describe.each(Object.keys(taps))('%s', (name) => {
+    test('counts for what is still there', async () => {
+      const before = await everything();
+      await taps[name](await look());
+      expect(await everything()).not.toEqual(before);
+    });
+
+    test('does nothing after a new bid', async () => {
+      const seen = await look();
+      await bid(a, 1300);
+      await expectRefused(() => taps[name](seen), 'A now lead at 1,300');
+    });
+
+    test('does nothing to the next player, even with the same bid on them', async () => {
+      const seen = await look();
+      await act('markUnsold');
+      await select(other);
+      await bid(a, 100);
+      await bid(b, 200);
+      await expectRefused(() => taps[name](seen), 'The auction has moved on to Dev Patel');
+    });
+
+    test('does nothing once nobody is up', async () => {
+      const seen = await look();
+      await act('resetAuction');
+      await expectRefused(() => taps[name](seen), 'The auction has moved on');
+    });
+  });
+
+  test.each(['Sold', 'Unsold', 'Going once', 'a bid'])('%s does nothing after an undo', async (name) => {
+    const seen = await look();
+    await act('undoBid');
+    await expectRefused(() => taps[name](seen), 'A now lead at 100');
+    await act('undoBid');
+    await expectRefused(() => taps[name](seen), 'There are no bids on Asha Rao now');
+  });
+
+  test('a bid put back after an undo is not the one that was seen', async () => {
+    const seen = await look();
+    await act('undoBid');
+    await bid(b, 200);
+    await expectRefused(() => tap('undoBid', seen), 'B now lead at 200');
+  });
+
+  test('the same button pressed twice only counts once, without a message', async () => {
+    let seen = await look();
+    await tapBid(c, 300, seen);
+    await expectIgnored(() => tapBid(c, 300, seen));
+
+    seen = await look();
+    await tap('undoBid', seen);
+    await expectIgnored(() => tap('undoBid', seen));
+    expect(await lot()).toMatchObject({ bid: 200, leader: b });
+
+    seen = await look();
+    await tap('markSold', seen);
+    await expectIgnored(() => tap('markSold', seen));
+
+    const result = await look();
+    await tap('reopenLot', result);
+    await expectIgnored(() => tap('reopenLot', result));
+
+    seen = await look();
+    await tap('markUnsold', seen);
+    await expectIgnored(() => tap('markUnsold', seen));
+  });
+
+  test('two different endings do not pass for each other', async () => {
+    const seen = await look();
+    await act('markSold');
+    await expectRefused(() => tap('markUnsold', seen), 'Asha Rao is now sold to B for 200');
+    await act('reopenLot');
+    await act('undoBid');
+    await act('markSold');
+    await expectRefused(() => tap('markSold', seen), 'Asha Rao is now sold to A for 100');
+    await act('reopenLot');
+    await act('markUnsold');
+    await expectRefused(() => tap('markSold', seen), 'Asha Rao is now unsold');
+  });
+
+  test('a different amount for the team that already leads is not a double tap', async () => {
+    const seen = await look();
+    await tapBid(c, 300, seen);
+    await expectRefused(() => tapBid(c, 500, seen), 'C now lead at 300');
+  });
+
+  test('a new bid on a player from the unsold list does not pass for unsold', async () => {
+    await act('markUnsold');
+    await select();
+    const seen = await look();
+    await bid(a, 100);
+    await expectRefused(() => tap('markUnsold', seen), 'A now lead at 100');
+  });
+
+  test('a late "going once" does not take back "going twice"', async () => {
+    const seen = await look();
+    const call = (step: 1 | 2) => organizer().mutation(api.auction.setCall, { tournamentId, call: step, seen });
+    await call(1);
+    await call(2);
+    await expectIgnored(() => call(1));
+    // A new bid starts the calls over.
+    await bid(a, 300);
+    await organizer().mutation(api.auction.setCall, { tournamentId, call: 1, seen: await look() });
+    expect((await organizer().query(api.auction.consoleState, { tournamentId }))!.call).toBe(1);
+  });
+
+  test('Reopen does not reverse the next sale', async () => {
+    await act('markSold');
+    const seen = await look();
+    await select(other);
+    await expectRefused(() => tap('reopenLot', seen), 'The auction has moved on to Dev Patel');
+    await bid(a, 100);
+    await act('markSold');
+    await expectRefused(() => tap('reopenLot', seen), 'The auction has moved on to Dev Patel');
+  });
+
+  test('Reopen does not reverse a corrected sale of the same player', async () => {
+    await act('markSold');
+    const seen = await look();
+    await act('reopenLot');
+    await bid(a, 1300);
+    await act('markSold');
+    await expectRefused(() => tap('reopenLot', seen), 'Asha Rao is now sold to A for 1,300');
+    await tap('reopenLot', await look());
+    expect(await lot()).toMatchObject({ bid: 1300, leader: a });
+  });
+
+  test('an opening bid goes in at the price that was seen, or not at all', async () => {
+    await act('markUnsold');
+    await select(other);
+    const seen = await look();
+    const openAt = (minBid: number) => organizer().mutation(api.tournaments.update, { tournamentId, minBid });
+    await openAt(1500);
+    await expectRefused(() => tapBid(c, 100, seen), 'Bids on Dev Patel now open at 1,500');
+    await openAt(50);
+    await tapBid(c, 100, seen);
+    expect(await lot()).toMatchObject({ bid: 100, leader: c });
+  });
+});

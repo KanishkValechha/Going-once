@@ -45,6 +45,13 @@ export function BiddingConsole({
 
   const { currentBid, leadingTeamId, bidCount, call, teams, tournament } = state;
   const leader = teams.find((t) => t._id === leadingTeamId) ?? null;
+  const seen = {
+    phase: 'bidding' as const,
+    playerId: player._id,
+    bidCount,
+    amount: currentBid,
+    teamId: leadingTeamId,
+  };
   const next = useNextBid({
     currentBid,
     minBid: player.minBid,
@@ -66,32 +73,23 @@ export function BiddingConsole({
   function bid(team: ConsoleState['teams'][number]) {
     if (!canBid(team)) return;
     void run(
-      () =>
-        placeBid({
-          tournamentId,
-          teamId: team._id,
-          expectedBidCount: bidCount,
-          ...(next.isAuto ? {} : { overrideAmount: next.amount }),
-        }),
+      () => placeBid({ tournamentId, teamId: team._id, overrideAmount: next.amount, seen }),
       'Could not place that bid',
     );
   }
 
   function undo() {
-    if (leader) void run(() => undoBid({ tournamentId }), 'Could not undo the bid');
+    if (leader) void run(() => undoBid({ tournamentId, seen }), 'Could not undo the bid');
   }
 
   function sell() {
-    if (leader) void run(() => markSold({ tournamentId }), 'Could not sell the player');
+    if (leader) void run(() => markSold({ tournamentId, seen }), 'Could not sell the player');
   }
 
   function advance() {
     if (!leader) return;
     if (call === 2) return sell();
-    void run(
-      () => setCall({ tournamentId, call: call === 1 ? 2 : 1, expectedBidCount: bidCount }),
-      'Could not make the call',
-    );
+    void run(() => setCall({ tournamentId, call: call === 1 ? 2 : 1, seen }), 'Could not make the call');
   }
 
   async function unsold() {
@@ -105,7 +103,7 @@ export function BiddingConsole({
       });
       if (!ok) return;
     }
-    void run(() => markUnsold({ tournamentId }), 'Could not mark the player unsold');
+    void run(() => markUnsold({ tournamentId, seen }), 'Could not mark the player unsold');
   }
 
   useShortcuts((key) => {

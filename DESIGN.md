@@ -162,11 +162,13 @@ landing page and the page for a wrong link go without, since nothing on them is 
   once. Starting a match, undoing the start and saving a result still wait for the server, and only Edit result
   can replace a result that somebody else has saved. Leaving the page asks first, except on iPhones, where browsers don't
   allow it.
-- A change to the score only counts for the set or innings the scorer saw. Send it as `period`. When somebody else has
-  moved the match on, the server changes nothing and says so. Two people scoring the same set both count.
-- The console must not work that way: a bid or a sale that lands minutes late can hit the wrong player. So `useBusy()`
+- The console must not work that way: nobody in the room expects a bid or a sale that lands minutes late. So `useBusy()`
   refuses the tap and says so. A tap already on its way when the connection goes can still land late, and nothing else is
   sent until it has been answered. Only Go off air is always sent, because closing the public link can't wait.
+- A tap only counts for what was on screen. A change to the score sends the set or innings as `period`, and two people
+  scoring the same set both count. On the console, bids, calls, Undo, Sold, Unsold and Reopen send the player and the bid
+  or sale as `seen`. When somebody else has changed that, the server changes nothing and says what is there now. The
+  console says nothing if the tap was already carried out, by a double tap or by somebody else pressing the same button.
 
 ## Rules
 

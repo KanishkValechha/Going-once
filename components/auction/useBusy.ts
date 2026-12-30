@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useConvex } from 'convex/react';
 import { toast } from 'sonner';
 import { isUp, PATIENCE_MS } from '@/helpers/connection';
@@ -9,7 +10,7 @@ let inFlight: { at: number; from: object } | null = null;
 
 /**
  * Runs one mutation at a time, and none without a connection. Convex would keep a bid or a sale and send it on
- * reconnecting, when it can hit the wrong player.
+ * reconnecting, long after the room has moved on.
  */
 export function useBusy() {
   const convex = useConvex();
@@ -36,8 +37,9 @@ export function useBusy() {
       inFlight = { at: Date.now(), from: me.current };
       setBusy(true);
       const ok = await attempt(action, fallback);
+      // Draw the answer first. A tap before that would still be for the old bid.
+      flushSync(() => setBusy(false));
       inFlight = null;
-      setBusy(false);
       return ok;
     },
     [canSend],

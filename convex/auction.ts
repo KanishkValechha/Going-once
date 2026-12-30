@@ -1,4 +1,4 @@
-import { ConvexError, v } from 'convex/values';
+import { ConvexError, v, type Infer } from 'convex/values';
 import { mutation, query, QueryCtx, MutationCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
@@ -80,6 +80,64 @@ async function displayedLot(ctx: QueryCtx | MutationCtx, state: AuctionState) {
 // ---------------------------------------------------------------------------
 // Admin: auction control console
 // ---------------------------------------------------------------------------
+
+/**
+ * What a console showed when somebody tapped. The amount and the team are the leading bid, or the sale once it is over.
+ * Pages opened before this existed don't send it.
+ */
+const seenValidator = v.optional(
+  v.object({
+    phase: v.union(v.literal('bidding'), v.literal('result')),
+    playerId: v.id('players'),
+    bidCount: v.number(),
+    amount: v.union(v.number(), v.null()),
+    teamId: v.union(v.id('teams'), v.null()),
+  }),
+);
+type Seen = NonNullable<Infer<typeof seenValidator>>;
+type Shown = Pick<AuctionState, 'phase' | 'bidCount'> & Pick<Seen, 'amount' | 'teamId'>;
+
+/**
+ * Refuse a tap when another console has changed the player, the bid or the sale since, and say what is there now.
+ * Returns whether to go ahead: not when `isDone` finds that the tap has already been carried out, as after a double tap
+ * or when two people press the same button.
+ */
+async function checkSeen(
+  ctx: MutationCtx,
+  state: AuctionState,
+  seen: Seen | undefined,
+  isDone: (now: Shown, seen: Seen) => boolean = () => false,
+) {
+  if (!seen) return true;
+  // A sale is saved on the player. While bidding there is nothing more to read.
+  const result = state.phase === 'result' ? await displayedLot(ctx, state) : null;
+  const now: Shown = {
+    phase: state.phase,
+    bidCount: state.bidCount,
+    amount: (result ? result.soldPrice : state.currentBid) ?? null,
+    teamId: (result ? result.soldToTeamId : state.leadingTeamId) ?? null,
+  };
+  const isSamePlayer = state.activePlayerId === seen.playerId;
+  const isSameBid = now.bidCount === seen.bidCount && now.amount === seen.amount && now.teamId === seen.teamId;
+  if (isSamePlayer && isSameBid && now.phase === seen.phase) return true;
+  if (isSamePlayer && isDone(now, seen)) return false;
+
+  const player = result ?? (await displayedLot(ctx, state));
+  if (!player) throw notCounted('The auction has moved on');
+  if (!isSamePlayer) throw notCounted(`The auction has moved on to ${player.name}`);
+  throw notCounted(await describeLot(ctx, player, now));
+}
+
+const notCounted = (why: string) => new ConvexError(`${why}, so your last tap didn’t count`);
+
+async function describeLot(ctx: MutationCtx, player: Doc<'players'>, now: Shown) {
+  const team = now.teamId && (await ctx.db.get('teams', now.teamId));
+  const amount = now.amount?.toLocaleString('en-US');
+  if (now.phase === 'result') {
+    return team ? `${player.name} is now sold to ${team.name} for ${amount}` : `${player.name} is now unsold`;
+  }
+  return team ? `${team.name} now lead at ${amount}` : `There are no bids on ${player.name} now`;
+}
 
 /**
  * Put a player up for bidding, with no bids yet. Their bids from an earlier lot
@@ -171,10 +229,10 @@ export const revealNextPlayer = mutation({
 });
 
 /**
- * Register a bid for a team. The amount is computed server-side (never trusted
- * from the client). `expectedBidCount` guards against double-fired clicks: if it
- * doesn't match the current count, the call is a no-op. Only `auctionState` and
- * an appended `bids` row are written — the hot path never touches teams/players.
+ * Register a bid for a team. `overrideAmount` is the amount the console showed, typed or not, and is checked here
+ * against the opening bid, the current bid and what the team can pay. Pages opened before the deploy send it only for a
+ * typed bid, and `expectedBidCount` instead of `seen`. Only `auctionState` and an appended `bids` row are written — the
+ * hot path never touches teams/players.
  */
 export const placeBid = mutation({
   args: {
@@ -182,15 +240,24 @@ export const placeBid = mutation({
     teamId: v.id('teams'),
     overrideAmount: v.optional(v.number()),
     expectedBidCount: v.optional(v.number()),
+    seen: seenValidator,
   },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
+    const goAhead = await checkSeen(
+      ctx,
+      state,
+      args.seen,
+      (now) => now.teamId === args.teamId && now.amount === args.overrideAmount,
+    );
+    if (!goAhead) {
+      return { ignored: true as const, currentBid: state.currentBid, bidCount: state.bidCount };
+    }
     const player = await activeLot(ctx, state);
     if (!player) {
       throw new ConvexError('No active lot to bid on');
     }
-    // Idempotency guard: a stale/duplicate click is silently ignored.
     if (args.expectedBidCount !== undefined && args.expectedBidCount !== state.bidCount) {
       return { ignored: true as const, currentBid: state.currentBid, bidCount: state.bidCount };
     }
@@ -201,8 +268,10 @@ export const placeBid = mutation({
     const openingBid = playerMinBid(tournament, player);
     let amount: number;
     if (args.overrideAmount !== undefined) {
-      const floor = state.currentBid ?? openingBid;
-      if (state.currentBid === undefined ? args.overrideAmount < floor : args.overrideAmount <= floor) {
+      if (state.currentBid === undefined && args.overrideAmount < openingBid) {
+        throw notCounted(`Bids on ${player.name} now open at ${openingBid.toLocaleString('en-US')}`);
+      }
+      if (state.currentBid !== undefined && args.overrideAmount <= state.currentBid) {
         throw new ConvexError('Override must exceed the current bid');
       }
       amount = args.overrideAmount;
@@ -247,10 +316,12 @@ export const placeBid = mutation({
 
 /** Undo the most recent bid that still counts on the active lot. */
 export const undoBid = mutation({
-  args: { tournamentId: v.id('tournaments') },
+  args: { tournamentId: v.id('tournaments'), seen: seenValidator },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
+    // No new bid, but another one leads: the bid they saw is already undone.
+    if (!(await checkSeen(ctx, state, args.seen, (now, seen) => now.bidCount === seen.bidCount))) return null;
     const player = await activeLot(ctx, state);
     if (!player) return null;
 
@@ -269,21 +340,25 @@ export const undoBid = mutation({
 
 /**
  * Announce "going once" (1) or "going twice" (2) on the standing bid, or clear
- * the announcement (null). The live screen mirrors it. `expectedBidCount` drops
- * a call that raced with a fresh bid, so a new leader is never called early.
+ * the announcement (null). The live screen mirrors it. Pages opened before the
+ * deploy send `expectedBidCount` instead of `seen`.
  */
 export const setCall = mutation({
   args: {
     tournamentId: v.id('tournaments'),
     call: v.union(v.literal(1), v.literal(2), v.null()),
-    expectedBidCount: v.number(),
+    expectedBidCount: v.optional(v.number()),
+    seen: seenValidator,
   },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
+    await checkSeen(ctx, state, args.seen);
     if (!(await activeLot(ctx, state))) throw new ConvexError('No active lot');
-    if (args.expectedBidCount !== state.bidCount) return null;
+    if (args.expectedBidCount !== undefined && args.expectedBidCount !== state.bidCount) return null;
     if (args.call !== null && !state.leadingTeamId) throw new ConvexError('No bids placed yet');
+    // Calls on one bid only go forward, so a late "going once" doesn't take back "going twice".
+    if (args.call !== null && args.call <= (state.call ?? 0)) return null;
     // Save the leader being called too: `getState` may have just replaced a removed one.
     await ctx.db.patch('auctionState', state._id, {
       currentBid: state.currentBid,
@@ -296,10 +371,13 @@ export const setCall = mutation({
 
 /** Sell the active lot to the leading team. Atomically deducts budget and enforces the hard cap. */
 export const markSold = mutation({
-  args: { tournamentId: v.id('tournaments') },
+  args: { tournamentId: v.id('tournaments'), seen: seenValidator },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
+    const isDone = (now: Shown, seen: Seen) =>
+      now.phase === 'result' && now.teamId === seen.teamId && now.amount === seen.amount;
+    if (!(await checkSeen(ctx, state, args.seen, isDone))) return null;
     const player = await activeLot(ctx, state);
     if (!player) throw new ConvexError('No active lot');
     if (!state.leadingTeamId || state.currentBid === undefined) {
@@ -343,10 +421,12 @@ export const markSold = mutation({
 
 /** Mark the active lot unsold. The player stays on screen until the next lot. */
 export const markUnsold = mutation({
-  args: { tournamentId: v.id('tournaments') },
+  args: { tournamentId: v.id('tournaments'), seen: seenValidator },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
+    const isDone = (now: Shown) => now.phase === 'result' && now.teamId === null;
+    if (!(await checkSeen(ctx, state, args.seen, isDone))) return null;
     const player = await activeLot(ctx, state);
     if (!player) throw new ConvexError('No active lot');
     // As in `markSold`: nobody pays for a player who went unsold.
@@ -377,10 +457,11 @@ export const nextLot = mutation({
  * left off (undo, override, then re-sell as needed).
  */
 export const reopenLot = mutation({
-  args: { tournamentId: v.id('tournaments') },
+  args: { tournamentId: v.id('tournaments'), seen: seenValidator },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const state = await requireState(ctx, args.tournamentId);
+    if (!(await checkSeen(ctx, state, args.seen, (now) => now.phase === 'bidding'))) return null;
     if (state.phase !== 'result' || !state.activePlayerId) {
       throw new ConvexError('No resolved lot to reopen');
     }
