@@ -46,7 +46,7 @@ export async function drawSponsors(doc: jsPDF, label: string, sponsors: Sponsor[
     }
     y += rowHeight + GAP;
   }
-  return y;
+  return y + GAP;
 }
 
 type Place = { x: number; y: number; width: number; height: number; padding: number };

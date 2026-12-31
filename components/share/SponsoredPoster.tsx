@@ -18,6 +18,13 @@ const MAX_SCORES = 2;
 /** And for this many places in each of one, two, three or four tables. */
 const PLACES = [6, 5, 2, 2];
 
+/** Two scores, four groups or a long name can need more room than the sponsors leave, so the news gets smaller. */
+function shrinkToFit(news: HTMLDivElement | null) {
+  if (!news) return;
+  const room = news.parentElement!.clientHeight;
+  news.style.transform = `scale(${Math.min(1, room / news.offsetHeight)})`;
+}
+
 /**
  * The tall picture of a tournament with sponsors. They get the lower part, on white, so the news above them is
  * shorter than in `SharePoster`. Everything stands on one centre line.
@@ -52,20 +59,32 @@ export function SponsoredPoster({ share }: { share: Shareable }) {
         {invited && share.lines.length > 0 && (
           <p className="mt-1 text-xl leading-snug whitespace-pre-line text-white/90">{share.lines.join('\n')}</p>
         )}
-        {!invited && (
-          <div className="flex min-h-0 w-full flex-1 flex-col justify-center text-left">
+        <div className="my-3 flex min-h-0 w-full flex-1 flex-col justify-center">
+          <div ref={shrinkToFit} className="shrink-0">
+            {invited && (
+              <div className="flex flex-col items-center">
+                <QrCode
+                  url={url}
+                  label=""
+                  className={cn('rounded-2xl border-0 p-2.5', isRoomy ? 'size-64' : 'size-40')}
+                />
+                <Invite text={share.invite} className="mt-3" />
+              </div>
+            )}
             {story.kind === 'champion' && <Winner champion={story.champion} isRoomy={isRoomy} />}
             {story.kind === 'table' && (
-              <Table
-                compact
-                groups={story.groups.map((g) => ({
-                  ...g,
-                  rows: g.rows.slice(0, PLACES[story.groups.length - 1] ?? 2),
-                }))}
-              />
+              <div className="text-left">
+                <Table
+                  compact
+                  groups={story.groups.map((g) => ({
+                    ...g,
+                    rows: g.rows.slice(0, PLACES[story.groups.length - 1] ?? 2),
+                  }))}
+                />
+              </div>
             )}
             {(story.kind === 'live' || story.kind === 'results') && (
-              <ul className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-3 text-left">
                 {story.matches.slice(0, MAX_SCORES).map((m) => (
                   <Score key={m._id} match={m} all={story.matches} big={story.matches.length === 1} />
                 ))}
@@ -77,13 +96,8 @@ export function SponsoredPoster({ share }: { share: Shareable }) {
               </ul>
             )}
           </div>
-        )}
-        {invited ? (
-          <div className="my-auto flex flex-col items-center">
-            <QrCode url={url} label="" className={cn('rounded-2xl border-0 p-2.5', isRoomy ? 'size-64' : 'size-40')} />
-            <Invite text={share.invite} className="mt-3" />
-          </div>
-        ) : (
+        </div>
+        {!invited && (
           <div className="flex items-center gap-4 text-left">
             <QrCode url={url} label="" className={cn('border-0', isRoomy ? 'size-28' : 'size-22')} />
             <Invite text={share.invite} />
