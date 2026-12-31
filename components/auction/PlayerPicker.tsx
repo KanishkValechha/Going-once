@@ -31,8 +31,9 @@ export function PlayerPicker({ tournamentId, state }: { tournamentId: Id<'tourna
   const pool = players?.filter((p) => p.status === 'available') ?? [];
   const unsold = players?.filter((p) => p.status === 'unsold') ?? [];
   const left = pool.length + unsold.length;
-  // Once every squad is full nobody can bid, so there is no one to bring up.
-  const canBringUp = left > 0 && !state.rostersComplete;
+  const noTeams = state.teamCount === 0;
+  // Without teams, or once every squad is full, nobody can bid, so there is no one to bring up.
+  const canBringUp = left > 0 && !noTeams && !state.rostersComplete;
 
   function reveal() {
     if (canBringUp) void run(() => revealNext({ tournamentId }), 'Could not bring up a player');
@@ -57,7 +58,20 @@ export function PlayerPicker({ tournamentId, state }: { tournamentId: Id<'tourna
   const matches = (p: PlayerWithImage) => !query || `${p.name} ${p.role ?? ''}`.toLowerCase().includes(query);
   const shownPool = pool.filter(matches);
   const shownUnsold = unsold.filter(matches);
-  const finished = players.length > 0 && (left === 0 || state.rostersComplete);
+  const finished = players.length > 0 && !noTeams && (left === 0 || state.rostersComplete);
+
+  function describe() {
+    if (players?.length === 0)
+      return { title: 'No players yet', detail: 'Add the players you want to auction, then come back.' };
+    if (noTeams) return { title: 'No teams yet', detail: 'Add the teams that will bid, then come back.' };
+    const title = finished ? 'That’s the auction' : 'Who’s up next?';
+    if (left === 0) return { title, detail: 'Every player has a team. Draw the matches when you’re ready.' };
+    if (state.rostersComplete) return { title, detail: 'Every squad is full. Draw the matches when you’re ready.' };
+    if (pool.length === 0)
+      return { title, detail: 'Everyone has had a turn. The next player comes from the unsold list.' };
+    return { title, detail: 'Bring up a player at random, or choose one from the pool below.' };
+  }
+  const headline = describe();
 
   function bringUp(playerId: Id<'players'>) {
     void run(() => selectPlayer({ tournamentId, playerId }), 'Could not bring up that player');
@@ -67,25 +81,13 @@ export function PlayerPicker({ tournamentId, state }: { tournamentId: Id<'tourna
     <>
       <Band className="flex flex-col items-start gap-6 sm:pt-10 sm:pb-14">
         <div>
-          <h2 className="display text-4xl sm:text-6xl">
-            {players.length === 0 ? 'No players yet' : finished ? 'That’s the auction' : 'Who’s up next?'}
-          </h2>
-          <p className="mt-3 max-w-lg text-lg text-white/85">
-            {players.length === 0
-              ? 'Add the players you want to auction, then come back.'
-              : left === 0
-                ? 'Every player has a team. Draw the matches when you’re ready.'
-                : state.rostersComplete
-                  ? 'Every squad is full. Draw the matches when you’re ready.'
-                  : pool.length === 0
-                    ? 'Everyone has had a turn. The next player comes from the unsold list.'
-                    : 'Bring up a player at random, or choose one from the pool below.'}
-          </p>
+          <h2 className="display text-4xl sm:text-6xl">{headline.title}</h2>
+          <p className="mt-3 max-w-lg text-lg text-white/85">{headline.detail}</p>
         </div>
-        {players.length === 0 ? (
+        {players.length === 0 || noTeams ? (
           <Button variant="ball" size="lg" asChild>
-            <Link href={`${base}/squads?view=players`} prefetch>
-              Add players
+            <Link href={players.length === 0 ? `${base}/squads?view=players` : `${base}/squads`} prefetch>
+              {players.length === 0 ? 'Add players' : 'Add teams'}
             </Link>
           </Button>
         ) : (

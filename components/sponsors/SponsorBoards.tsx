@@ -1,51 +1,45 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { inRows, SponsorBoard } from '@/components/sponsors/SponsorBoard';
+import { inRows } from '@/components/sponsors/inRows';
+import { SponsorBoard } from '@/components/sponsors/SponsorBoard';
 import { useSponsors, type Sponsor } from '@/components/sponsors/SponsorsProvider';
-import { SPONSOR_SIZES } from '@/convex/lib/sponsors';
 import { cn } from '@/lib/utils';
 
 const TURN_MS = 8000;
 
-/** How many boards of a size stand side by side, and how wide one is next to the other sizes. */
-const LANES = {
-  large: { phone: 1, wide: 2, weight: 3, height: 'h-24' },
-  medium: { phone: 2, wide: 4, weight: 2, height: 'h-17' },
-  small: { phone: 3, wide: 3, weight: 1.4, height: 'h-13' },
-};
-
 /**
- * The boards along the edge of the pitch. They stand where the court ends, on every page that has one: a row for each
- * size on a phone, and one row `--sponsors` tall on a wide screen.
+ * The boards along the edge of the pitch. They stand where the court ends, on every page that has one: the title
+ * sponsor over the others on a phone, and one row `--sponsors` tall on a wide screen.
  */
 export function SponsorBoards({ className }: { className?: string }) {
   const sponsors = useSponsors();
-  const lanes = SPONSOR_SIZES.map((size) => ({ size, list: sponsors.filter((s) => s.size === size) })).filter(
-    ({ list }) => list.length > 0,
-  );
-  if (lanes.length === 0) return null;
+  const title = sponsors.filter((s) => s.isTitle);
+  const others = sponsors.filter((s) => !s.isTitle);
+  if (sponsors.length === 0) return null;
+  // One sponsor alone gets the whole edge, repeated the way a real ground does it.
+  const across = (row: Sponsor[]) => (sponsors.length === 1 ? [row[0], row[0], row[0]] : row);
+  const wideRows = inRows(others, 4).map(across);
   return (
     <section
       aria-label="Sponsors"
       className={cn('flex flex-col gap-[3px] bg-ink py-[3px] lg:h-(--sponsors) lg:flex-row', className)}
     >
-      {lanes.map(({ size, list }) => {
-        const { phone, wide, weight, height } = LANES[size];
-        const phoneRows = inRows(list, phone);
-        // One sponsor alone gets the whole edge, repeated the way a real ground does it.
-        const wideRows = sponsors.length === 1 ? [[list[0], list[0], list[0]]] : inRows(list, wide);
-        return (
-          <div
-            key={size}
-            style={{ flexGrow: weight * Math.max(...wideRows.map((row) => row.length)) }}
-            className={cn('min-w-0 lg:h-full lg:basis-0', lanes.length === 1 ? 'h-24' : height)}
-          >
-            <TakingTurns rows={phoneRows} className="lg:hidden" />
-            <TakingTurns rows={wideRows} className="max-lg:hidden" />
-          </div>
-        );
-      })}
+      {title.length > 0 && (
+        <div className="h-24 min-w-0 lg:h-full lg:flex-3">
+          <TakingTurns rows={[title]} className="lg:hidden" />
+          <TakingTurns rows={[across(title)]} className="max-lg:hidden" />
+        </div>
+      )}
+      {others.length > 0 && (
+        <div
+          style={{ flexGrow: 2 * Math.max(...wideRows.map((row) => row.length)) }}
+          className={cn('min-w-0 lg:h-full lg:basis-0', title.length > 0 ? 'h-17' : 'h-24')}
+        >
+          <TakingTurns rows={inRows(others, 2)} className="lg:hidden" />
+          <TakingTurns rows={wideRows} className="max-lg:hidden" />
+        </div>
+      )}
     </section>
   );
 }
@@ -79,7 +73,7 @@ function TakingTurns({ rows, className }: { rows: Sponsor[][]; className: string
                 turn > 0 && i === now && 'animate-board',
               )}
             >
-              <SponsorBoard {...s} />
+              <SponsorBoard sponsor={s} label={s.isTitle && place === 0 ? 'Title sponsor' : undefined} />
             </li>
           ))}
         </ul>

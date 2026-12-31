@@ -2,15 +2,15 @@
 
 import { useState, type FormEvent } from 'react';
 import { useAction, useMutation } from 'convex/react';
-import { ChevronDown, ChevronUp, Megaphone, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { SponsorBoard } from '@/components/sponsors/SponsorBoard';
-import { SponsorBoards } from '@/components/sponsors/SponsorBoards';
 import { useSponsors, type Sponsor } from '@/components/sponsors/SponsorsProvider';
 import { PhotoField, type PickedPhoto } from '@/components/squads/PhotoField';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useConfirm } from '@/components/ui/confirm';
 import {
   DialogClose,
@@ -20,147 +20,116 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
-import { Segmented } from '@/components/ui/segmented';
-import { MAX_SPONSORS, SPONSOR_NAME_LENGTH, type SponsorSize } from '@/convex/lib/sponsors';
+import { MAX_SPONSORS, SPONSOR_NAME_LENGTH } from '@/convex/lib/sponsors';
 import { attempt } from '@/helpers/errors';
 import { prepareLogo } from '@/helpers/logo';
 import { cn } from '@/lib/utils';
 
-const SIZE_LABELS: Record<SponsorSize, string> = { large: 'Large', medium: 'Medium', small: 'Small' };
-
-/** The tournament's sponsors, in the order everyone sees them. */
+/** A place for the title sponsor and places for the others. An empty one is the button that fills it. */
 export function Sponsors() {
   const sponsors = useSponsors();
-  /** The sponsor being changed, or `new`. */
-  const [open, setOpen] = useState<Sponsor | 'new' | null>(null);
+  /** The sponsor being changed, or which kind is being added. */
+  const [open, setOpen] = useState<Sponsor | 'title' | 'other' | null>(null);
+  const title = sponsors.find((s) => s.isTitle);
+  const others = sponsors.filter((s) => !s.isTitle);
+  const hasRoom = sponsors.length < MAX_SPONSORS;
 
   return (
-    <div className="flex flex-col items-start gap-5">
-      {sponsors.length === 0 ? (
-        <EmptyState
-          icon={Megaphone}
-          title="No sponsors yet"
-          body="Start with the name. The logo can come later."
-          action={
-            <Button onClick={() => setOpen('new')}>
-              <Plus /> Add a sponsor
-            </Button>
-          }
-          className="self-stretch"
-        />
-      ) : (
-        <>
-          {/* The same boards everyone else sees, so nobody has to open the live page to check. */}
-          <SponsorBoards className="self-stretch overflow-hidden rounded-xl px-[3px] lg:[--sponsors:6rem]" />
-          <ul className="ruled self-stretch">
-            {sponsors.map((s, i) => (
-              <SponsorRow
-                key={s._id}
-                sponsor={s}
-                isFirst={sponsors[i - 1]?.size !== s.size}
-                isLast={sponsors[i + 1]?.size !== s.size}
-                onOpen={() => setOpen(s)}
-              />
-            ))}
-          </ul>
-          {sponsors.length < MAX_SPONSORS ? (
-            <Button variant="secondary" onClick={() => setOpen('new')}>
-              <Plus /> Add a sponsor
-            </Button>
+    <div className="flex flex-col gap-6">
+      {(title || hasRoom) && (
+        <div>
+          <h3 className="mb-2 font-semibold">Title sponsor</h3>
+          {title ? (
+            <SponsorTile sponsor={title} onOpen={() => setOpen(title)} className="h-32" />
           ) : (
-            <p className="text-muted-foreground">There is room for {MAX_SPONSORS} sponsors.</p>
+            <AddTile label="Add title sponsor" onClick={() => setOpen('title')} className="h-32" />
           )}
-        </>
+        </div>
       )}
+      <div>
+        <h3 className="mb-2 font-semibold">{title ? 'Other sponsors' : 'Sponsors'}</h3>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {others.map((s) => (
+            <li key={s._id}>
+              <SponsorTile sponsor={s} onOpen={() => setOpen(s)} className="h-24" />
+            </li>
+          ))}
+          {hasRoom && (
+            <li>
+              <AddTile label="Add sponsor" onClick={() => setOpen('other')} className="h-24" />
+            </li>
+          )}
+        </ul>
+        {!hasRoom && <p className="mt-3 text-muted-foreground">There is room for {MAX_SPONSORS} sponsors.</p>}
+      </div>
       <FormDialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent>
-          {open && <SponsorSheet sponsor={open === 'new' ? null : open} onClose={() => setOpen(null)} />}
+          {open && (
+            <SponsorForm
+              sponsor={typeof open === 'string' ? null : open}
+              startAsTitle={typeof open === 'string' ? open === 'title' : open.isTitle}
+              onClose={() => setOpen(null)}
+            />
+          )}
         </DialogContent>
       </FormDialog>
     </div>
   );
 }
 
-function SponsorRow({
-  sponsor,
-  isFirst,
-  isLast,
-  onOpen,
-}: {
-  sponsor: Sponsor;
-  /** Of its size. Sponsors only move among their own. */
-  isFirst: boolean;
-  isLast: boolean;
-  onOpen: () => void;
-}) {
-  const move = useMutation(api.sponsors.move);
-  const go = (direction: 'up' | 'down') =>
-    void attempt(() => move({ sponsorId: sponsor._id, direction }), `Could not move ${sponsor.name}`);
+function SponsorTile({ sponsor, onOpen, className }: { sponsor: Sponsor; onOpen: () => void; className: string }) {
   return (
-    <li className="ruled-row flex items-center gap-1">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex min-h-20 min-w-0 flex-1 items-center gap-3 py-3 text-left -outline-offset-3 sm:gap-4"
-      >
-        <SponsorBoard {...sponsor} className="h-14 w-24 shrink-0 rounded-lg ring-1 ring-border" />
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 leading-snug font-semibold">{sponsor.name}</span>
-          <span className="mt-0.5 block text-[0.9375rem] text-muted-foreground">
-            {SIZE_LABELS[sponsor.size]}
-            {!sponsor.logoUrl && ', no logo yet'}
-          </span>
-        </span>
-      </button>
-      {!(isFirst && isLast) && (
-        <span className="flex shrink-0">
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={isFirst}
-            aria-label={`Move ${sponsor.name} up`}
-            onClick={() => go('up')}
-            className="disabled:bg-transparent disabled:opacity-30"
-          >
-            <ChevronUp className="size-5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={isLast}
-            aria-label={`Move ${sponsor.name} down`}
-            onClick={() => go('down')}
-            className="disabled:bg-transparent disabled:opacity-30"
-          >
-            <ChevronDown className="size-5" />
-          </Button>
-        </span>
-      )}
-    </li>
+    <button type="button" onClick={onOpen} aria-label={`Change ${sponsor.name}`} className="block w-full rounded-xl">
+      <SponsorBoard sponsor={sponsor} className={cn('rounded-xl border border-border', className)} />
+    </button>
   );
 }
 
-function SponsorSheet({ sponsor, onClose }: { sponsor: Sponsor | null; onClose: () => void }) {
+function AddTile({ label, onClick, className }: { label: string; onClick: () => void; className: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-input px-3 font-semibold text-court transition-colors hover:bg-court-tint',
+        className,
+      )}
+    >
+      <Plus className="size-5 shrink-0" /> {label}
+    </button>
+  );
+}
+
+function SponsorForm({
+  sponsor,
+  startAsTitle,
+  onClose,
+}: {
+  sponsor: Sponsor | null;
+  startAsTitle: boolean;
+  onClose: () => void;
+}) {
   const { id } = useTournament();
   const save = useAction(api.sponsors.save);
   const remove = useMutation(api.sponsors.remove);
   const confirm = useConfirm();
   const [name, setName] = useState(sponsor?.name ?? '');
-  const [size, setSize] = useState<SponsorSize>(sponsor?.size ?? 'medium');
-  const [logo, setLogo] = useState<(PickedPhoto & { color: string }) | null>(null);
+  const [isTitle, setIsTitle] = useState(startAsTitle);
+  const [logo, setLogo] = useState<(PickedPhoto & { color: string; ratio: number }) | null>(null);
+  const otherTitle = useSponsors().find((s) => s.isTitle && s._id !== sponsor?._id);
   const [busy, setBusy] = useState(false);
-  const changed = name.trim() !== (sponsor?.name ?? '') || size !== (sponsor?.size ?? 'medium') || logo !== null;
+  const newLabel = startAsTitle ? 'Add title sponsor' : 'Add sponsor';
+  const changed = name.trim() !== (sponsor?.name ?? '') || isTitle !== startAsTitle || logo !== null;
 
   async function pick(photo: PickedPhoto | null) {
     if (!photo) return;
     URL.revokeObjectURL(photo.previewUrl);
     try {
-      const { file, color } = await prepareLogo(photo.file);
-      setLogo({ file, color, previewUrl: URL.createObjectURL(file) });
+      const { file, ...look } = await prepareLogo(photo.file);
+      setLogo({ file, ...look, previewUrl: URL.createObjectURL(file) });
     } catch {
       toast.error('That file didn’t open as a picture. Try a JPG or PNG, or a screenshot of the logo.');
     }
@@ -169,9 +138,9 @@ function SponsorSheet({ sponsor, onClose }: { sponsor: Sponsor | null; onClose: 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const picked = logo && { bytes: await logo.file.arrayBuffer(), color: logo.color };
+    const picked = logo && { bytes: await logo.file.arrayBuffer(), color: logo.color, ratio: logo.ratio };
     const ok = await attempt(
-      () => save({ tournamentId: id, sponsorId: sponsor?._id, name, size, logo: picked ?? undefined }),
+      () => save({ tournamentId: id, sponsorId: sponsor?._id, name, isTitle, logo: picked ?? undefined }),
       'Could not save the sponsor. Try again.',
     );
     setBusy(false);
@@ -198,8 +167,8 @@ function SponsorSheet({ sponsor, onClose }: { sponsor: Sponsor | null; onClose: 
       aria-label={sponsor ? sponsor.name : 'New sponsor'}
     >
       <DialogHeader>
-        <DialogTitle>{sponsor ? sponsor.name : 'Add a sponsor'}</DialogTitle>
-        <DialogDescription className="sr-only">Their name, their logo and where they come.</DialogDescription>
+        <DialogTitle>{sponsor?.name ?? newLabel}</DialogTitle>
+        <DialogDescription className="sr-only">Their name and logo.</DialogDescription>
       </DialogHeader>
       <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
         <Field label="Sponsor’s name" htmlFor="sponsor-name">
@@ -226,27 +195,20 @@ function SponsorSheet({ sponsor, onClose }: { sponsor: Sponsor | null; onClose: 
             picked={logo}
             onPick={(photo) => void pick(photo)}
             fallback={null}
-            previewClassName="hidden"
+            previewClassName="h-16 w-auto max-w-44 object-contain"
           />
         </Field>
-        <Field label="Size">
-          <Segmented
-            label="Size"
-            value={size}
-            onChange={setSize}
-            options={[
-              { value: 'large', label: SIZE_LABELS.large },
-              { value: 'medium', label: SIZE_LABELS.medium },
-              { value: 'small', label: SIZE_LABELS.small },
-            ]}
-          />
-        </Field>
-        <Preview
-          size={size}
-          name={name.trim() || 'Their name'}
-          logoUrl={logo?.previewUrl ?? sponsor?.logoUrl ?? null}
-          logoColor={logo?.color ?? sponsor?.logoColor}
-        />
+        <div>
+          <label className="flex min-h-11 items-center gap-3 font-semibold">
+            <Checkbox checked={isTitle} onCheckedChange={(checked) => setIsTitle(checked === true)} />
+            Title sponsor
+          </label>
+          {isTitle && otherTitle && (
+            <p className="text-[0.9375rem] text-muted-foreground">
+              Takes the place of {otherTitle.name}, who stays as a sponsor.
+            </p>
+          )}
+        </div>
       </fieldset>
       {sponsor && (
         <Button
@@ -269,18 +231,5 @@ function SponsorSheet({ sponsor, onClose }: { sponsor: Sponsor | null; onClose: 
         </Button>
       </DialogFooter>
     </form>
-  );
-}
-
-/** Their board among others, at the size picked. */
-function Preview({ size, ...board }: Pick<Sponsor, 'size' | 'name' | 'logoUrl' | 'logoColor'>) {
-  return (
-    <div className="flex h-24 gap-[3px] overflow-hidden rounded-xl bg-ink p-[3px]">
-      <div className={cn('min-w-0', { large: 'flex-3', medium: 'flex-2', small: 'flex-[1.4]' }[size])}>
-        <SponsorBoard size={size} {...board} />
-      </div>
-      <div className="flex-2 bg-white/14" />
-      <div className="flex-[1.4] bg-white/14" />
-    </div>
   );
 }

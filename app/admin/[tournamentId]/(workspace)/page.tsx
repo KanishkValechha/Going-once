@@ -1,9 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Check, ChevronRight } from 'lucide-react';
+import { useQuery } from 'convex/react';
+import { ArrowRight, Check, ChevronRight, QrCode } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
+import { useSignupQr } from '@/components/registration/useSignupQr';
+import { FitSquads } from '@/components/setup/FitSquads';
+import { SetupOptions } from '@/components/setup/SetupOptions';
 import { Band, PageBody } from '@/components/shell/Band';
+import { HomeBand } from '@/components/shell/Frames';
 import { ShareLiveLink } from '@/components/shell/LiveLink';
 import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { useSponsors } from '@/components/sponsors/SponsorsProvider';
@@ -12,13 +17,30 @@ import { LiveBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatAmount } from '@/helpers/format';
 import { liveLine } from '@/helpers/matches';
-import { derivePhase, isAuctionDone, nextStep, type Progress } from '@/helpers/tournament';
+import { signupProblem } from '@/helpers/signupProblem';
+import { derivePhase, isAuctionDone, isSettingUp, nextStep, type Action, type Progress } from '@/helpers/tournament';
+import { useNow } from '@/helpers/useNow';
 import { cn } from '@/lib/utils';
 
 export default function TournamentHome() {
-  const { id, tournament, progress } = useTournament();
-  const next = nextStep(progress, id, tournament.rosterSize);
+  const { tournament, progress } = useTournament();
+  const { showQr, qr } = useSignupQr();
+  const form = useTournamentQuery(api.registrationForms.get);
+  const isPlayerUp = useQuery(api.auction.isPlayerUp, { tournamentId: tournament._id });
+  const now = useNow();
+  const isOver = tournament.status === 'completed';
+  const next = nextStep(progress, tournament, {
+    isPlayerUp: isPlayerUp ?? false,
+    pendingCount: form?.pendingCount ?? 0,
+    isClosed: isOver || (!!form && signupProblem(form, isOver, now) !== null),
+  });
   const allPlayed = derivePhase(progress) === 'completed';
+
+  const isStillSettingUp = isSettingUp(progress, isPlayerUp ?? false);
+
+  // These can change the suggestion, so wait for them instead of changing it on screen.
+  if (isStillSettingUp && (form === undefined || isPlayerUp === undefined))
+    return <HomeBand label="Opening tournament" art="lines" />;
 
   return (
     <>
@@ -26,19 +48,24 @@ export default function TournamentHome() {
         <h1 className="display text-4xl sm:text-6xl">{next.title}</h1>
         {progress.liveMatchCount > 0 && <LiveMatches />}
         <p className="mt-3 max-w-md text-lg text-white/90">{next.detail}</p>
-        <Button variant="ball" size="lg" asChild className="mt-6 max-sm:w-full">
-          <Link href={next.href} prefetch>
-            {next.cta} <ArrowRight />
-          </Link>
-        </Button>
+        <div className="mt-6 flex gap-2 max-sm:flex-col">
+          <ActionButton variant="ball" action={next.action} onShowQr={showQr} />
+          {next.second && <ActionButton variant="on-court" action={next.second} onShowQr={showQr} />}
+        </div>
       </Band>
+      {qr}
 
+      {isStillSettingUp && (
+        <PageBody className="pb-4">
+          <SetupOptions suggested={next.action} onShowQr={showQr} />
+        </PageBody>
+      )}
       <PageBody className="grid items-start gap-10 pt-2 sm:pt-6 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
-        <RunOrder />
+        <RunOrder isStillSettingUp={isStillSettingUp} />
         <div className="flex flex-col gap-10 lg:pt-4">
           <LiveLinkCard />
           <SponsorsCard />
-          {allPlayed && tournament.status !== 'completed' && (
+          {allPlayed && !isOver && (
             <section>
               <h2 className="heading mb-4 text-2xl">All matches played</h2>
               <FinishTournament />
@@ -47,6 +74,32 @@ export default function TournamentHome() {
         </div>
       </PageBody>
     </>
+  );
+}
+
+function ActionButton({
+  action,
+  variant,
+  onShowQr,
+}: {
+  action: Action;
+  variant: 'ball' | 'on-court';
+  onShowQr: () => void;
+}) {
+  if (action === 'signups') {
+    return (
+      <Button variant={variant} size="lg" onClick={onShowQr}>
+        <QrCode /> Show the QR code
+      </Button>
+    );
+  }
+  if ('squadSize' in action) return <FitSquads variant={variant} size="lg" squadSize={action.squadSize} />;
+  return (
+    <Button variant={variant} size="lg" asChild>
+      <Link href={action.href} prefetch>
+        {action.cta} <ArrowRight />
+      </Link>
+    </Button>
   );
 }
 
@@ -70,7 +123,7 @@ function LiveMatches() {
 
 type Stage = { title: string; detail: string; note?: string; href: string; done: boolean };
 
-function stages(p: Progress, base: string, rosterSize: number, signups: number): Stage[] {
+function stages(p: Progress, base: string, rosterSize: number, signups: number, isStillSettingUp: boolean): Stage[] {
   const needed = p.teamCount * rosterSize;
   const auctionStarted = p.soldCount > 0;
   const drawn = p.matchCount > 0;
@@ -84,7 +137,7 @@ function stages(p: Progress, base: string, rosterSize: number, signups: number):
           : `${p.teamCount} ${p.teamCount === 1 ? 'team' : 'teams'}, ${p.playerCount} ${p.playerCount === 1 ? 'player' : 'players'}`,
       note: signups > 0 ? `${signups} ${signups === 1 ? 'sign-up' : 'sign-ups'} to review` : undefined,
       href: signups > 0 ? `${base}/squads?view=signups` : `${base}/squads`,
-      done: p.teamCount >= 2 && (p.playerCount >= needed || auctionStarted || drawn),
+      done: p.teamCount >= 2 && (p.playerCount >= needed || !isStillSettingUp),
     },
     {
       title: 'Auction',
@@ -114,10 +167,10 @@ function stages(p: Progress, base: string, rosterSize: number, signups: number):
 }
 
 /** The four stages as links, each with its own running count. */
-function RunOrder() {
+function RunOrder({ isStillSettingUp }: { isStillSettingUp: boolean }) {
   const { id, tournament, progress } = useTournament();
   const form = useTournamentQuery(api.registrationForms.get);
-  const list = stages(progress, `/admin/${id}`, tournament.rosterSize, form?.pendingCount ?? 0);
+  const list = stages(progress, `/admin/${id}`, tournament.rosterSize, form?.pendingCount ?? 0, isStillSettingUp);
   const current = list.findIndex((s) => !s.done);
 
   return (

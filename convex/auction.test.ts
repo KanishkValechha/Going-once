@@ -491,3 +491,32 @@ describe('a tap from a console that is behind', () => {
     expect(await lot()).toMatchObject({ bid: 100, leader: c });
   });
 });
+
+test('nobody comes up for bidding before there is a team to bid', async () => {
+  for (const teamId of [a, b, c]) await organizer().mutation(api.teams.remove, { teamId });
+  await expect(select()).rejects.toThrow('Add the teams');
+  await expect(act('revealNextPlayer')).rejects.toThrow('Add the teams');
+  expect(await lot()).toMatchObject({ phase: 'idle' });
+});
+
+test('Home knows when a player is up, and tells captains from other sales', async () => {
+  const isPlayerUp = () => organizer().query(api.auction.isPlayerUp, { tournamentId });
+  const progress = () => organizer().query(api.tournaments.progress, { tournamentId });
+  const captain = await organizer().mutation(api.players.create, { tournamentId, name: 'Dev Patel', isCaptain: true });
+  await organizer().mutation(api.players.directAssign, { playerId: captain, teamId: a, price: 9100 });
+  // 900 left at 100 each, on top of the captain.
+  expect(await progress()).toMatchObject({ soldCount: 1, soldNonCaptainCount: 0, largestSquad: 10 });
+
+  await select();
+  await bid(b, 100);
+  await act('markUnsold');
+  await act('nextLot');
+  expect(await isPlayerUp()).toBe(false);
+  await act('revealNextPlayer');
+  expect(await isPlayerUp()).toBe(true);
+  await expect(t.query(api.auction.isPlayerUp, { tournamentId })).rejects.toThrow();
+
+  await act('markUnsold');
+  await organizer().mutation(api.players.directAssign, { playerId, teamId: b, price: 0 });
+  expect(await progress()).toMatchObject({ soldCount: 2, soldNonCaptainCount: 1 });
+});

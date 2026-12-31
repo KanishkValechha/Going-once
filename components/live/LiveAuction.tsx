@@ -9,7 +9,7 @@ import { Watermark } from '@/components/brand/Logo';
 import { LiveSquads, type Board } from '@/components/live/LiveSquads';
 import { SponsorBoards } from '@/components/sponsors/SponsorBoards';
 import { useSponsors } from '@/components/sponsors/SponsorsProvider';
-import { SponsorWall } from '@/components/sponsors/SponsorWall';
+import { SponsorSheet } from '@/components/sponsors/SponsorSheet';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { figureFit, nameFit, nameWidth } from '@/helpers/fit';
@@ -79,7 +79,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
         <p className="max-w-md text-lg text-white/85 lg:max-w-2xl lg:text-2xl">
           Bids show up here the moment they’re called.
         </p>
-        <SponsorWall className="mt-[3cqh] h-[min(56cqh,calc(var(--rows)*16cqh))] w-full max-w-5xl overflow-hidden rounded-2xl p-[3px] max-lg:hidden" />
+        <SponsorSheet className="mt-[2cqh] rounded-2xl px-[2em] py-[1.25em] text-[min(1.75rem,2.6cqh)] max-lg:hidden" />
       </section>
     );
   }

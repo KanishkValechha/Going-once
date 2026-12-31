@@ -5,7 +5,8 @@ import { Logo, LogoOne } from '@/components/brand/Logo';
 import { Place } from '@/components/matches/StandingsTable';
 import { QrCode } from '@/components/share/QrCode';
 import { useSponsors } from '@/components/sponsors/SponsorsProvider';
-import { SponsorWall } from '@/components/sponsors/SponsorWall';
+import { SponsorLogo } from '@/components/sponsors/SponsorLogo';
+import { SponsorSheet } from '@/components/sponsors/SponsorSheet';
 import { useSport } from '@/components/sport/SportProvider';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
@@ -23,8 +24,8 @@ import { setsWon } from '@/convex/lib/scoring';
 import type { Shareable } from '@/helpers/share';
 import { cn } from '@/lib/utils';
 
-/** A picture has room for this many scores. The link has the rest. */
-const MAX_SCORES = 3;
+/** A picture has room for this many scores, or fewer above the sponsors. The link has the rest. */
+const MAX_SCORES = { plain: 3, sponsored: 2 };
 
 /**
  * A share as a tall picture, for an Instagram story or a WhatsApp status. Those
@@ -37,14 +38,19 @@ const MAX_SCORES = 3;
 export function SharePoster({ share }: { share: Shareable }) {
   const { story, title, url } = share;
   const invited = story.kind === 'link';
+  const sponsors = useSponsors();
+  const sponsored = sponsors.length > 0;
+  const titleSponsor = sponsors.find((s) => s.isTitle);
+  const hasSheet = sponsors.some((s) => !s.isTitle);
+  const maxScores = sponsored ? MAX_SCORES.sponsored : MAX_SCORES.plain;
   return (
-    <div className="poster court flex h-240 w-135 flex-col px-10 pt-22 pb-24">
+    <div className={cn('poster court flex h-240 w-135 flex-col px-10 pt-22', !hasSheet && 'pb-24')}>
       {/* Chrome reports a different `display` for cut-off text than the one that cuts it off, and the picture copies that. */}
       <style>{'.poster [class*=line-clamp] { display: -webkit-box !important; }'}</style>
       {/* Turned over, so the corner of the court is at the top and the QR code sits on plain blue. */}
       <CourtLines className="top-0 bottom-auto size-72 -scale-y-100 max-lg:block xl:size-72" />
-      <Logo className="h-12 self-start" />
-      <div className="@container mt-7">
+      <Logo className={cn('self-start', sponsored ? 'h-9' : 'h-12')} />
+      <div className={cn('@container', sponsored ? 'mt-5' : 'mt-7')}>
         <p
           style={nameFit(title)}
           className={cn(
@@ -58,6 +64,12 @@ export function SharePoster({ share }: { share: Shareable }) {
           {title}
         </p>
       </div>
+      {titleSponsor && (
+        <div className="mt-4 flex items-center gap-4">
+          <p className="text-lg font-semibold text-white/90">Title sponsor</p>
+          <SponsorLogo sponsor={titleSponsor} box={[17, 6]} isCard />
+        </div>
+      )}
       {/* The champion's panel says all of it. */}
       {story.kind !== 'champion' && (
         <p className={cn('mt-3 font-semibold text-white/90', invited ? 'text-[1.75rem] leading-snug' : 'text-2xl')}>
@@ -72,36 +84,37 @@ export function SharePoster({ share }: { share: Shareable }) {
         {story.kind === 'table' && <Table groups={story.groups} />}
         {(story.kind === 'live' || story.kind === 'results') && (
           <ul className="flex flex-col gap-3">
-            {story.matches.slice(0, MAX_SCORES).map((m) => (
-              <Score key={m._id} match={m} all={story.matches} big={story.matches.length < 3} />
+            {story.matches.slice(0, maxScores).map((m) => (
+              <Score key={m._id} match={m} all={story.matches} big={story.matches.length < maxScores} />
             ))}
-            {story.matches.length > MAX_SCORES && (
-              <li className="text-xl font-semibold text-white/90">and {story.matches.length - MAX_SCORES} more</li>
+            {story.matches.length > maxScores && (
+              <li className="text-xl font-semibold text-white/90">and {story.matches.length - maxScores} more</li>
             )}
           </ul>
         )}
       </div>
-      {/* From edge to edge, where the court ends. A long table leaves it less room. */}
-      <SponsorWall
-        className={cn(
-          '-mx-10 mt-6 mb-8 shrink-0',
-          story.kind === 'table' ? 'h-[min(9rem,calc(var(--rows)*4rem))]' : 'h-[min(15rem,calc(var(--rows)*5rem))]',
-        )}
-      />
       {/* With no news to show, the code is the picture. It can go up on a wall too. */}
-      <div className={cn('flex', invited ? 'flex-col gap-6' : 'items-center gap-5')}>
-        <QrCode url={url} label="" className={cn('border-0', invited ? 'size-72 rounded-2xl p-3' : 'size-28')} />
+      <div className={cn('flex', invited && !sponsored ? 'flex-col gap-6' : 'items-center gap-5')}>
+        <QrCode url={url} label="" className={cn('border-0', qrSize(invited, sponsored))} />
         <div>
           <p className={cn('heading', invited ? 'text-4xl' : 'text-[1.75rem]')}>
             {share.invite.replace(/[:,].*$/, '')}
           </p>
-          <p className={cn('mt-1.5 leading-snug text-white/90', invited ? 'text-2xl' : 'text-xl')}>
-            Scan the code. No sign-in.
-          </p>
+          {(invited || !sponsored) && (
+            <p className={cn('mt-1.5 leading-snug text-white/90', invited ? 'text-2xl' : 'text-xl')}>
+              Scan the code. No sign-in.
+            </p>
+          )}
         </div>
       </div>
+      <SponsorSheet withoutTitle className="-mx-10 mt-7 px-6 pt-4 pb-22" />
     </div>
   );
+}
+
+function qrSize(invited: boolean, sponsored: boolean) {
+  if (invited) return sponsored ? 'size-44 rounded-2xl p-2' : 'size-72 rounded-2xl p-3';
+  return sponsored ? 'size-20' : 'size-28';
 }
 
 function Winner({ id, name, how, detail }: Champion) {
@@ -134,7 +147,10 @@ function Table({ groups }: { groups: StandingGroup[] }) {
   const one = groups.length === 1;
   // More than four groups can't all fit, and the link has the rest.
   const shown = groups.slice(0, 4);
-  const pairs = shown.length > 2;
+  const sponsored = useSponsors().length > 0;
+  const pairs = shown.length > 2 || (sponsored && !one);
+  // The sponsors take the room of the lower places, and the link has those too.
+  const most = sponsored ? (shown.length > 2 ? 3 : 7) : Infinity;
   const tight = !one || shown[0].rows.length > 6;
   return (
     <div className={cn('grid gap-3', pairs && 'grid-cols-2')}>
@@ -146,7 +162,7 @@ function Table({ groups }: { groups: StandingGroup[] }) {
         >
           {!one && <p className="heading pt-1.5 text-lg">{g.label}</p>}
           <ol className="divide-y divide-border">
-            {g.rows.map((r, i) => (
+            {g.rows.slice(0, most).map((r, i) => (
               <li key={r.teamId} className={cn('flex items-center gap-2.5', tight ? 'h-9' : 'h-14')}>
                 <Place n={i + 1} first={i === 0} />
                 {!pairs && <TeamBib id={r.teamId} name={r.name} size={tight ? 'xs' : 'sm'} />}
@@ -156,6 +172,9 @@ function Table({ groups }: { groups: StandingGroup[] }) {
                 <span className={cn('figure font-black!', tight ? 'text-2xl' : 'text-3xl')}>{r.points}</span>
               </li>
             ))}
+            {g.rows.length > most && (
+              <li className="py-1 font-semibold text-muted-foreground">and {g.rows.length - most} more</li>
+            )}
           </ol>
         </div>
       ))}

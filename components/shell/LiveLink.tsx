@@ -1,26 +1,31 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery } from 'convex/react';
 import { Check, ExternalLink, Pause } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import { useBusy } from '@/components/auction/useBusy';
+import { FitSquads } from '@/components/setup/FitSquads';
 import { ShareOptions } from '@/components/share/ShareOptions';
 import { FinishOneFirst } from '@/components/tournaments/FinishOneFirst';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { squadSizeThatFits } from '@/convex/lib/budget';
 import { MAX_ON_AIR } from '@/convex/lib/limits';
+import { whyNotOnAir } from '@/convex/lib/onAir';
 import { attempt } from '@/helpers/errors';
 import { shareTournament } from '@/helpers/share';
-import { derivePhase } from '@/helpers/tournament';
+import { derivePhase, isSettingUp } from '@/helpers/tournament';
 import { cn } from '@/lib/utils';
 import { useTournament } from './TournamentContext';
 
@@ -68,13 +73,8 @@ function LiveLinkPanel() {
   const places = useQuery(api.tournaments.onAir, onAir ? 'skip' : {});
   // Finished tournaments keep showing their final table on the same link.
   const viewable = onAir || tournament.status === 'completed';
-  const needed = tournament.rosterSize * progress.teamCount;
-  const blocker =
-    progress.teamCount < 2
-      ? 'Add at least two teams first.'
-      : progress.playerCount < needed
-        ? `Add ${needed - progress.playerCount} more players first, so ${progress.teamCount} teams can fill squads of ${tournament.rosterSize}. You can also lower the squad size in Settings.`
-        : null;
+  const blocker = whyNotOnAir(progress);
+  const isPlayerUp = useQuery(api.auction.isPlayerUp, { tournamentId: id });
 
   async function goOnAir() {
     const ok = await run(() => setLive({ tournamentId: id }), 'Could not go on air');
@@ -110,8 +110,12 @@ function LiveLinkPanel() {
           <Button variant="ball" size="lg" disabled={busy || !!blocker || !places} onClick={() => void goOnAir()}>
             {busy ? 'Going on air…' : 'Go on air'}
           </Button>
+          {!blocker && isPlayerUp !== undefined && isSettingUp(progress, isPlayerUp) && <ShortSquads />}
           {blocker ? (
-            <p className="text-warning">{blocker}</p>
+            <>
+              <p className="text-warning">{blocker}.</p>
+              <MissingLinks />
+            </>
           ) : (
             <p className="text-muted-foreground">Up to {MAX_ON_AIR} tournaments can be on air at once.</p>
           )}
@@ -123,6 +127,49 @@ function LiveLinkPanel() {
         </Button>
       )}
     </>
+  );
+}
+
+/** Not a reason to wait, but worth knowing before the auction, because the last team to buy ends up short. */
+function ShortSquads() {
+  const { tournament, progress } = useTournament();
+  const { teamCount, playerCount } = progress;
+  const size = tournament.rosterSize;
+  if (playerCount === 0 || playerCount >= teamCount * size) return null;
+  const fits = squadSizeThatFits(size, progress);
+  return (
+    <>
+      <p>
+        {playerCount} {playerCount === 1 ? 'player' : 'players'} can’t fill {teamCount} squads of {size}. You can go on
+        air anyway and add more later{fits && ', or make the squads smaller'}.
+      </p>
+      {fits && <FitSquads variant="secondary" squadSize={fits} />}
+    </>
+  );
+}
+
+/** Straight to what is missing. These close the panel, which is in a header that stays when the page under it changes. */
+function MissingLinks() {
+  const { id, progress } = useTournament();
+  const links =
+    progress.teamCount < 2
+      ? [{ label: 'Add teams', to: 'squads' }]
+      : [
+          { label: 'Add players', to: 'squads?view=players' },
+          { label: 'Draw matches', to: 'matches' },
+        ];
+  return (
+    <div className="flex gap-2 *:flex-1">
+      {links.map(({ label, to }) => (
+        <DialogClose key={to} asChild>
+          <Button variant="secondary" asChild>
+            <Link href={`/admin/${id}/${to}`} prefetch>
+              {label}
+            </Link>
+          </Button>
+        </DialogClose>
+      ))}
+    </div>
   );
 }
 

@@ -67,11 +67,17 @@ export function cleanBackground({ data, width, height }: Pixels, color: number[]
 
 const hex = (color: number[]) => `#${color.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 
+/** Whether white words are easier to read on this colour than dark ones. */
+export function isDark(color: string) {
+  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return red * 0.299 + green * 0.587 + blue * 0.114 < 150;
+}
+
 /**
  * Turns whatever file a sponsor sent into a JPEG without the empty space around the logo, and says which colour the
- * rest of their board should be.
+ * rest of their board should be and what shape the logo is.
  */
-export async function prepareLogo(file: File): Promise<{ file: File; color: string }> {
+export async function prepareLogo(file: File): Promise<{ file: File; color: string; ratio: number }> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -103,7 +109,11 @@ export async function prepareLogo(file: File): Promise<{ file: File; color: stri
     trimmed.getContext('2d')!.drawImage(canvas, -box.x, -box.y);
     const blob = await new Promise<Blob | null>((resolve) => trimmed.toBlob(resolve, 'image/jpeg', 0.92));
     if (!blob || blob.size > LOGO_BYTES) throw new Error('The logo is too large');
-    return { file: new File([blob], 'logo.jpg', { type: 'image/jpeg' }), color: hex(color) };
+    return {
+      file: new File([blob], 'logo.jpg', { type: 'image/jpeg' }),
+      color: hex(color),
+      ratio: box.width / box.height,
+    };
   } finally {
     URL.revokeObjectURL(url);
   }

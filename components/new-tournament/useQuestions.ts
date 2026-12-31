@@ -69,7 +69,6 @@ export function useQuestions(answers: Answers) {
   return {
     steps,
     index,
-    firstProblem,
     isTooSoon: () => performance.now() - shownAt.current < DOUBLE_ENTER_MS,
     goTo(next: number) {
       if (next < index) return window.history.go(next - index);

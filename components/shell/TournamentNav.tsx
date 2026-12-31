@@ -46,7 +46,9 @@ export function WorkspaceShell({ children, ...header }: HeaderProps & { children
     // The tab row makes this header taller from `md` up.
     <div className="[--header:calc(4rem+env(safe-area-inset-top))] md:[--header:calc(7rem+env(safe-area-inset-top))]">
       <TournamentHeader {...header} />
-      <main className="pb-28 md:pb-16">{children}</main>
+      <main tabIndex={-1} className="pb-28 outline-none md:pb-16">
+        {children}
+      </main>
       <TournamentTabBar id={header.id} live={header.live} />
     </div>
   );

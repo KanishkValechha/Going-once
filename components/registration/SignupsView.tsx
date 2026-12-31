@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import {
@@ -8,10 +9,9 @@ import {
   Check,
   ClipboardList,
   Copy,
-  ExternalLink,
   Pencil,
   Phone,
-  RefreshCw,
+  QrCode,
   RotateCcw,
   Share2,
   Trash2,
@@ -20,11 +20,11 @@ import {
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Doc } from '@/convex/_generated/dataModel';
-import { isFull, LIMITS } from '@/convex/lib/registration';
 import { FormEditor } from '@/components/registration/FormEditor';
+import { isExpired, signupProblem } from '@/helpers/signupProblem';
+import { SignupShare } from '@/components/registration/SignupShare';
 import { loadUnsavedEdits } from '@/components/registration/unsavedEdits';
-import { ShareMessage } from '@/components/share/ShareButton';
-import { ShareOptions } from '@/components/share/ShareOptions';
+import { useSignupQr } from '@/components/registration/useSignupQr';
 import { LoadingNote } from '@/components/shell/LoadingNote';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { AvatarImage } from '@/components/ui/avatar-image';
@@ -32,19 +32,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Segmented } from '@/components/ui/segmented';
 import { attempt } from '@/helpers/errors';
 import { formatDateTime, formatRupees } from '@/helpers/format';
-import { shareRegistration } from '@/helpers/share';
 import { useNow } from '@/helpers/useNow';
 
 type Form = Doc<'registrationForms'>;
@@ -62,51 +54,66 @@ export function SignupsView({ form }: { form: Form | null | undefined }) {
   const { id } = useTournament();
   const create = useMutation(api.registrationForms.create);
   const [status, setStatus] = useState<Status>('pending');
+  const asked = useSearchParams().get('edit');
   // Back to the form if it still has changes to save, so they aren't forgotten.
-  const [editing, setEditing] = useState(() => loadUnsavedEdits(id) !== null);
+  const [editing, setEditing] = useState(() => asked === 'form' || loadUnsavedEdits(id) !== null);
+  const { showQr, qr } = useSignupQr(() => setEditing(true));
 
   if (form === undefined) return <LoadingNote label="Loading sign-ups" />;
   if (form === null) {
     return (
-      <EmptyState
-        icon={ClipboardList}
-        title="Let players sign themselves up"
-        body="Share one link. Players fill in their details and pay the entry fee, and you approve who joins the pool."
-        action={
-          <Button
-            onClick={() => {
-              setEditing(true);
-              void attempt(() => create({ tournamentId: id }), 'Could not set up the form');
-            }}
-          >
-            Set up the form
-          </Button>
-        }
-      />
+      <>
+        {qr}
+        <EmptyState
+          icon={ClipboardList}
+          title="Let players sign themselves up"
+          body="Share a QR code or a link. Players fill in their details, and you approve who joins the pool. Charging an entry fee? Set up the form first."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={showQr}>
+                <QrCode /> Show the QR code
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setEditing(true);
+                  void attempt(() => create({ tournamentId: id }), 'Could not set up the form');
+                }}
+              >
+                Set up the form
+              </Button>
+            </div>
+          }
+        />
+      </>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <FormStatus form={form} editing={editing} onEdit={setEditing} />
-      {editing ? (
-        <FormEditor key={form._id} form={form} />
-      ) : (
-        <>
-          <Segmented
-            label="Show sign-ups"
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: 'pending', label: 'To review', count: form.pendingCount },
-              { value: 'approved', label: 'Approved', count: form.approvedCount },
-              { value: 'rejected', label: 'Rejected' },
-            ]}
-          />
-          <SignupList key={status} status={status} />
-        </>
-      )}
-    </div>
+    <>
+      {/* In the same place as above, so the dialog stays open while the form is made. */}
+      {qr}
+      <div className="flex flex-col gap-6">
+        <FormStatus form={form} editing={editing} onEdit={setEditing} />
+        {editing ? (
+          <FormEditor key={form._id} form={form} />
+        ) : (
+          <>
+            <Segmented
+              label="Show sign-ups"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: 'pending', label: 'To review', count: form.pendingCount },
+                { value: 'approved', label: 'Approved', count: form.approvedCount },
+                { value: 'rejected', label: 'Rejected' },
+              ]}
+            />
+            <SignupList key={status} status={status} />
+          </>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -118,19 +125,8 @@ function FormStatus({ form, editing, onEdit }: { form: Form; editing: boolean; o
   const now = useNow();
 
   const over = tournament.status === 'completed';
-  const expired = form.closesAt !== undefined && form.closesAt < now;
   const signedUp = form.pendingCount + form.approvedCount;
-  const problem = over
-    ? 'This tournament is finished, so the form is closed.'
-    : !form.isOpen
-      ? 'Check the form, then open it to start taking players.'
-      : expired
-        ? 'The closing time has passed. Change it in the form to take more players.'
-        : form.pendingCount >= LIMITS.pending
-          ? 'Too many sign-ups are waiting. Review some to take more players.'
-          : isFull(form)
-            ? 'All spots are taken. Raise the player limit in the form to take more.'
-            : null;
+  const problem = signupProblem(form, over, now);
 
   async function toggle() {
     // Opening uses the saved settings, so a fee that isn't saved yet would let players in for free.
@@ -165,7 +161,7 @@ function FormStatus({ form, editing, onEdit }: { form: Form; editing: boolean; o
             {busy ? 'Opening…' : 'Open registration'}
           </Button>
         )}
-        {!over && form.isOpen && !expired && <ShareForm form={form} />}
+        {!over && form.isOpen && !isExpired(form, now) && <ShareForm form={form} />}
         <Button variant="secondary" onClick={() => onEdit(!editing)}>
           {editing ? <ArrowLeft /> : <Pencil />} {editing ? 'Back to sign-ups' : 'Edit form'}
         </Button>
@@ -180,27 +176,6 @@ function FormStatus({ form, editing, onEdit }: { form: Form; editing: boolean; o
 }
 
 function ShareForm({ form }: { form: Form }) {
-  const { id, tournament } = useTournament();
-  const regenerate = useMutation(api.registrationForms.regenerateToken);
-  const share = shareRegistration({ ...form, name: tournament.name });
-  const confirm = useConfirm();
-  const [busy, setBusy] = useState(false);
-
-  async function reset() {
-    const ok = await confirm({
-      title: 'Reset the registration link?',
-      body: 'The current link and QR code stop working straight away. You’ll need to share the new one.',
-      action: 'Reset link',
-      destructive: true,
-    });
-    if (!ok) return;
-    setBusy(true);
-    if (await attempt(() => regenerate({ tournamentId: id }), 'Could not reset the link')) {
-      toast.success('Link reset. Share the new one.');
-    }
-    setBusy(false);
-  }
-
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -209,22 +184,7 @@ function ShareForm({ form }: { form: Form }) {
         </Button>
       </DialogTrigger>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Registration link</DialogTitle>
-          <DialogDescription>Players sign up here. They don’t need an account.</DialogDescription>
-        </DialogHeader>
-        <ShareMessage share={share} />
-        {/* Keyed by the link, so a picture made with one that has been reset can't be sent. */}
-        <ShareOptions key={form.token} share={share}>
-          <Button variant="secondary" asChild>
-            <a href={share.url} target="_blank" rel="noreferrer">
-              <ExternalLink /> Open the form
-            </a>
-          </Button>
-        </ShareOptions>
-        <Button variant="ghost" disabled={busy} onClick={() => void reset()} className="self-start">
-          <RefreshCw /> {busy ? 'Resetting…' : 'Reset link'}
-        </Button>
+        <SignupShare form={form} />
       </DialogContent>
     </Dialog>
   );

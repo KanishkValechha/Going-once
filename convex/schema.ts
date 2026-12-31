@@ -2,7 +2,6 @@ import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 import { formConfigFields, storedAnswerValidator } from './lib/registration';
 import { cricketValidator, setValidator, sideValidator } from './lib/scoring';
-import { sponsorSizeValidator } from './lib/sponsors';
 import { rulesValidator, sportValidator } from './lib/sports';
 
 // Going Once — offline sports-auction backend.
@@ -87,9 +86,10 @@ export default defineSchema({
     logoStorageId: v.optional(v.id('_storage')),
     // The logo's own background, as #rrggbb. It fills the rest of the sponsor's board.
     logoColor: v.optional(v.string()),
-    size: sponsorSizeValidator,
-    sortOrder: v.number(),
-  }).index('by_tournament_and_sortOrder', ['tournamentId', 'sortOrder']),
+    // Its width divided by its height, so it can be sized before it loads.
+    logoRatio: v.optional(v.number()),
+    isTitle: v.boolean(),
+  }).index('by_tournament', ['tournamentId']),
 
   // Players are the auction lots.
   players: defineTable({

@@ -146,6 +146,11 @@ async function describeLot(ctx: MutationCtx, player: Doc<'players'>, now: Shown)
  * Bids are entered by hand, so there are only ever a few per player.
  */
 async function startLot(ctx: MutationCtx, state: AuctionState, playerId: Id<'players'>) {
+  const team = await ctx.db
+    .query('teams')
+    .withIndex('by_tournament', (q) => q.eq('tournamentId', state.tournamentId))
+    .first();
+  if (!team) throw new ConvexError('Add the teams that will bid first');
   for await (const bid of ctx.db.query('bids').withIndex('by_player_and_seq', (q) => q.eq('playerId', playerId))) {
     await ctx.db.delete('bids', bid._id);
   }
@@ -628,6 +633,19 @@ export const consoleState = query({
         roster: rosterByTeam.get(t._id) ?? [],
       })),
     };
+  },
+});
+
+/**
+ * Whether a player is up, or their result is still on screen. Home needs to know, but its counts are too heavy to run
+ * again with every bid, so this is a query of its own.
+ */
+export const isPlayerUp = query({
+  args: { tournamentId: v.id('tournaments') },
+  handler: async (ctx, args) => {
+    await requireTournamentAccess(ctx, args.tournamentId);
+    const state = await getState(ctx, args.tournamentId);
+    return state !== null && (await displayedLot(ctx, state)) !== null;
   },
 });
 

@@ -21,7 +21,7 @@ const HINT: Record<Step, string> = {
   sport: 'It sets the scoring and the size of a squad.',
   rules: 'The usual rules. Change what’s different.',
   format: 'Not sure? Keep League. You can switch later.',
-  auction: 'Not running an auction? Leave this as it is.',
+  auction: 'No auction, or not sure yet? Skip this. You can set it later.',
 };
 
 function titleOf(step: Step, { sport }: Answers): string {
