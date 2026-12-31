@@ -4,17 +4,9 @@ import { action, internalMutation, internalQuery, mutation, query, MutationCtx, 
 import { internal } from './_generated/api';
 import { Doc, Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
-import { isJpeg } from './lib/images';
+import { IMAGE_BYTES, isJpeg } from './lib/images';
 import { insertPlayer } from './lib/players';
-import {
-  answerInputValidator,
-  cleanSubmission,
-  fail,
-  imagesAsked,
-  isFull,
-  LIMITS,
-  type FieldKey,
-} from './lib/registration';
+import { answerInputValidator, cleanSubmission, fail, imagesAsked, isFull, type FieldKey } from './lib/registration';
 import { moveCount } from './lib/registrationStore';
 
 // The form is public, so cap how fast a script could fill it.
@@ -203,7 +195,7 @@ export const receivedAs = query({
 
 function requireJpeg(bytes: ArrayBuffer, field: FieldKey) {
   if (!isJpeg(bytes)) fail("That image couldn't be read. Try another one.", field);
-  if (bytes.byteLength > LIMITS.imageBytes) fail('That image is too large. Try another one.', field);
+  if (bytes.byteLength > IMAGE_BYTES) fail('That image is too large. Try another one.', field);
 }
 
 /**

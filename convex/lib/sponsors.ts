@@ -4,8 +4,6 @@ import type { MutationCtx, QueryCtx } from '../_generated/server';
 /** As many as a shared picture has room for, the title sponsor included. */
 export const MAX_SPONSORS = 8;
 export const SPONSOR_NAME_LENGTH = 40;
-/** Convex caps a bytes value at 1MB. The browser shrinks logos to fit. */
-export const LOGO_BYTES = 900_000;
 
 /** Every sponsor, in the order they were added. */
 export async function sponsorRows(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tournaments'>) {

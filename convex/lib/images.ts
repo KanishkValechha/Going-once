@@ -1,3 +1,6 @@
+/** Convex caps a bytes value at 1MB. The browser shrinks images to fit. */
+export const IMAGE_BYTES = 900_000;
+
 /** The browser turns every image people send into a JPEG, so anything else didn't come from our forms. */
 export function isJpeg(bytes: ArrayBuffer): boolean {
   const head = new Uint8Array(bytes.slice(0, 3));

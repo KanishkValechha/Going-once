@@ -1,5 +1,5 @@
 import type { Sponsor } from '@/components/sponsors/SponsorsProvider';
-import { LOGO_BYTES } from '@/convex/lib/sponsors';
+import { IMAGE_BYTES } from '@/convex/lib/images';
 
 /** Big enough to stay sharp on a projector. */
 const MAX_SIDE = 1000;
@@ -93,8 +93,8 @@ const hex = (color: number[]) => `#${color.map((channel) => channel.toString(16)
 
 /** Whether white words are easier to read on this colour than dark ones. */
 export function isDark(color: string) {
-  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  return red * 0.299 + green * 0.587 + blue * 0.114 < 150;
+  // Where white and ink stand out equally.
+  return luminance([1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))) < 0.2;
 }
 
 /** The space around a logo that brings its own background colour, in `em`. */
@@ -153,7 +153,7 @@ export async function prepareLogo(file: File): Promise<{ file: File; color: stri
     trimmed.height = box.height;
     trimmed.getContext('2d')!.drawImage(canvas, -box.x, -box.y);
     const blob = await new Promise<Blob | null>((resolve) => trimmed.toBlob(resolve, 'image/jpeg', 0.92));
-    if (!blob || blob.size > LOGO_BYTES) throw new Error('The logo is too large');
+    if (!blob || blob.size > IMAGE_BYTES) throw new Error('The logo is too large');
     return {
       file: new File([blob], 'logo.jpg', { type: 'image/jpeg' }),
       color: hex(color),

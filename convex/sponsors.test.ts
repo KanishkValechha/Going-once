@@ -4,7 +4,8 @@ import type { FunctionArgs } from 'convex/server';
 import { beforeEach, expect, test } from 'vitest';
 import { api } from './_generated/api';
 import { Id } from './_generated/dataModel';
-import { LOGO_BYTES, MAX_SPONSORS } from './lib/sponsors';
+import { IMAGE_BYTES } from './lib/images';
+import { MAX_SPONSORS } from './lib/sponsors';
 import schema from './schema';
 
 const modules = import.meta.glob('./**/*.ts');
@@ -107,7 +108,7 @@ test('a logo is deleted when it is replaced and when its sponsor is removed', as
 
 test('refuses a bad name and anything that is not a small JPEG', async () => {
   const svg = new TextEncoder().encode('<svg onload="alert(1)"/>').buffer;
-  const large = new Uint8Array(LOGO_BYTES + 1);
+  const large = new Uint8Array(IMAGE_BYTES + 1);
   large.set(new Uint8Array(JPEG));
   await expect(save({ name: '  ' })).rejects.toThrow('Enter');
   await expect(save({ name: undefined })).rejects.toThrow('Enter');

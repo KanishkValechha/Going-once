@@ -125,7 +125,7 @@ function SponsorForm({
   );
   const [logo, setLogo] = useState<(PickedPhoto & { color: string; ratio: number }) | null>(null);
   const otherTitle = useSponsors().find((s) => s.isTitle && s._id !== sponsor?._id);
-  const [busy, setBusy] = useState<'logo' | 'saving' | null>(null);
+  const [busy, setBusy] = useState<'logo' | 'saving' | 'removing' | null>(null);
   const newLabel = addAsTitle ? 'Add title sponsor' : 'Add sponsor';
   const isChanged = Object.keys(changed).length > 0 || logo !== null;
 
@@ -169,7 +169,10 @@ function SponsorForm({
       action: 'Remove sponsor',
       destructive: true,
     });
-    if (sure) await attempt(() => remove({ sponsorId: sponsor._id }), `Could not remove ${sponsor.name}`);
+    if (!sure) return;
+    setBusy('removing');
+    await attempt(() => remove({ sponsorId: sponsor._id }), `Could not remove ${sponsor.name}`);
+    setBusy(null);
   }
 
   return (
@@ -240,7 +243,7 @@ function SponsorForm({
           onClick={() => void removeSponsor()}
           className="-ml-4 self-start"
         >
-          <Trash2 /> Remove sponsor
+          <Trash2 /> {busy === 'removing' ? 'Removing…' : 'Remove sponsor'}
         </Button>
       )}
       <DialogFooter>

@@ -2,8 +2,8 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import { action, internalMutation, internalQuery, mutation, query } from './_generated/server';
 import { requireTournamentAccess } from './lib/auth';
-import { isJpeg } from './lib/images';
-import { listSponsors, LOGO_BYTES, MAX_SPONSORS, SPONSOR_NAME_LENGTH, sponsorRows } from './lib/sponsors';
+import { IMAGE_BYTES, isJpeg } from './lib/images';
+import { listSponsors, MAX_SPONSORS, SPONSOR_NAME_LENGTH, sponsorRows } from './lib/sponsors';
 import { resolveViewer } from './lib/viewer';
 
 const sponsorFields = {
@@ -43,7 +43,7 @@ export const precheck = internalQuery({
 function requireLogo({ bytes, color, ratio }: { bytes: ArrayBuffer; color: string; ratio: number }) {
   if (!isJpeg(bytes) || !/^#[0-9a-f]{6}$/.test(color) || !(ratio > 0 && ratio < Infinity))
     throw new ConvexError("That logo couldn't be read. Try another picture.");
-  if (bytes.byteLength > LOGO_BYTES) throw new ConvexError('That logo is too large. Try another picture.');
+  if (bytes.byteLength > IMAGE_BYTES) throw new ConvexError('That logo is too large. Try another picture.');
 }
 
 /** Add a sponsor, or change what is sent of one. */

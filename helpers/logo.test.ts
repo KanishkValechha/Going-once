@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { backing, cleanBackground, edgeColor, fitLogo } from '@/helpers/logo';
+import { backing, cleanBackground, edgeColor, fitLogo, isDark } from '@/helpers/logo';
 
 const WHITE = [255, 255, 255];
 const INK = [10, 27, 61];
@@ -65,6 +65,11 @@ describe('a see-through logo with white in it', () => {
     ];
     expect(row([CLEAR, 4], ...word, ...word)).toEqual(WHITE);
   });
+});
+
+test('words on a board are white only where white is easier to read than ink', () => {
+  expect(['#0a1b3d', '#113d2c', '#d90429'].map(isDark)).toEqual([true, true, true]);
+  expect(['#ffffff', '#ffb800', '#ff6600', '#00a651'].map(isDark)).toEqual([false, false, false, false]);
 });
 
 test('the board takes the colour around the logo, and the empty space goes', () => {
