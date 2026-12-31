@@ -26,6 +26,7 @@ export function Standings({
   onSheet?: boolean;
   stage?: boolean;
 }) {
+  const hasBoards = useSponsors().length > 0;
   const groups = data.standings.filter((g) => g.rows.length > 0);
   const qualify = data.bracket.format === 'groups_knockout' ? (data.bracket.advancePerGroup ?? 0) : 0;
   if (groups.length === 0) return null;
@@ -33,7 +34,6 @@ export function Standings({
   const split = stage && groups.length === 1 && rows > PROJECTOR_ROWS;
   const half = Math.ceil(rows / 2);
   // Several scores leave a projector less room underneath, and so does one with the sponsors' boards below it.
-  const hasBoards = useSponsors().length > 0;
   const dense = stage && data.matches.filter((m) => m.isLive).length > (hasBoards ? 0 : 1);
   return (
     <div className="@container flex flex-col gap-6">

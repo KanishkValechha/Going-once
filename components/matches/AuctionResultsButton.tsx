@@ -5,7 +5,7 @@ import { useConvex } from 'convex/react';
 import { FileDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
-import { useSponsors } from '@/components/sponsors/SponsorsProvider';
+import { useSponsors, useSponsorsLoaded } from '@/components/sponsors/SponsorsProvider';
 import { Button } from '@/components/ui/button';
 import { attempt } from '@/helpers/errors';
 import type { Id } from '@/types';
@@ -14,6 +14,7 @@ import type { Id } from '@/types';
 export function AuctionResultsButton({ tournamentId }: { tournamentId: Id<'tournaments'> }) {
   const convex = useConvex();
   const sponsors = useSponsors();
+  const isReady = useSponsorsLoaded();
   const [busy, setBusy] = useState(false);
 
   async function download() {
@@ -31,7 +32,7 @@ export function AuctionResultsButton({ tournamentId }: { tournamentId: Id<'tourn
   }
 
   return (
-    <Button variant="secondary" disabled={busy} onClick={() => void download()}>
+    <Button variant="secondary" disabled={busy || !isReady} onClick={() => void download()}>
       <FileDown /> {busy ? 'Saving…' : 'Save squads as PDF'}
     </Button>
   );

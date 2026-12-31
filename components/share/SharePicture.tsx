@@ -6,7 +6,7 @@ import { ImageDown, Share2 } from 'lucide-react';
 import { CopyLinkButton } from '@/components/share/CopyLinkButton';
 import { SharePoster } from '@/components/share/SharePoster';
 import { SponsoredPoster } from '@/components/share/SponsoredPoster';
-import { useSponsors } from '@/components/sponsors/SponsorsProvider';
+import { useSponsors, useSponsorsLoaded } from '@/components/sponsors/SponsorsProvider';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
@@ -37,6 +37,7 @@ export function SharePictureDialog({
   const [still] = useState(share);
   const [picture, setPicture] = useState<Picture | null>(null);
   const [failed, setFailed] = useState(false);
+  const isReady = useSponsorsLoaded();
   const canShare = !!picture && !!navigator.canShare?.({ files: [picture.file] });
 
   useEffect(() => () => void (picture && URL.revokeObjectURL(picture.src)), [picture]);
@@ -86,7 +87,7 @@ export function SharePictureDialog({
           </div>
         </div>
       </DialogContent>
-      {!picture && !failed && (
+      {isReady && !picture && !failed && (
         <OffScreenPoster
           share={still}
           onDone={(file) => (file ? setPicture({ file, src: URL.createObjectURL(file) }) : setFailed(true))}

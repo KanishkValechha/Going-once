@@ -7,7 +7,7 @@ import type { api } from '@/convex/_generated/api';
 export type Sponsor = FunctionReturnType<typeof api.sponsors.live>[number];
 
 const NONE: Sponsor[] = [];
-const SponsorsContext = createContext<Sponsor[] | undefined>(undefined);
+const SponsorsContext = createContext<Sponsor[] | undefined>(NONE);
 
 /** Gives the live page, the saved pictures and the posters below it the tournament's sponsors, largest first. */
 export function SponsorsProvider({ sponsors, children }: { sponsors?: Sponsor[]; children: ReactNode }) {
@@ -16,5 +16,5 @@ export function SponsorsProvider({ sponsors, children }: { sponsors?: Sponsor[];
 
 export const useSponsors = () => useContext(SponsorsContext) ?? NONE;
 
-/** For a screen that says there are none, which it can't know before they are here. */
+/** For what says there are none, or saves a picture of them: it can't know before they are here. */
 export const useSponsorsLoaded = () => useContext(SponsorsContext) !== undefined;

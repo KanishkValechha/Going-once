@@ -7,6 +7,8 @@ const MAX_SIDE = 1000;
 const NOISE = 16;
 const WHITE = [255, 255, 255];
 const INK = [10, 27, 61];
+/** White and dark both stand out on this one. */
+const SLATE = [113, 125, 148];
 
 type Pixels = { data: Uint8ClampedArray; width: number; height: number };
 
@@ -16,8 +18,8 @@ const isNear = (data: Uint8ClampedArray, i: number, color: number[]) =>
 const brightness = ([red, green, blue]: number[]) => red * 0.299 + green * 0.587 + blue * 0.114;
 
 /**
- * What to put behind a see-through logo: white, or ink when it has white parts that would disappear on white. Null if
- * it isn't see-through. Only the parts next to the empty space count, because white words on a red badge are safe.
+ * What to put behind a see-through logo: white, unless it has white parts that would disappear on it. Null if it isn't
+ * see-through. Only the parts next to the empty space count, because white words on a red badge are safe.
  */
 export function backing({ data }: Pixels) {
   const isClear = (i: number) => data[i + 3] < 32;
@@ -28,13 +30,14 @@ export function backing({ data }: Pixels) {
   for (let i = 0; i < data.length; i += 4) {
     if (isClear(i)) hasClear = true;
     // Three pixels away, past the soft edge of a shape.
-    if (data[i + 3] < 200 || !(isClear(i - 12) || isClear(i + 12))) continue;
+    if (data[i + 3] < 128 || !(isClear(i - 12) || isClear(i + 12))) continue;
     outline++;
     if (isNear(data, i, WHITE)) white++;
     if (brightness([...data.slice(i, i + 3)]) < 60) dark++;
   }
   if (!hasClear) return null;
-  return white > dark && white / outline > 0.05 ? INK : WHITE;
+  if (white <= outline * 0.05) return WHITE;
+  return dark > outline * 0.05 ? SLATE : INK;
 }
 
 /**

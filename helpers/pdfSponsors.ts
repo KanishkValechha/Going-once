@@ -51,12 +51,24 @@ export async function drawSponsors(doc: jsPDF, label: string, sponsors: Sponsor[
 
 type Place = { x: number; y: number; width: number; height: number; padding: number };
 
+/** The name in the middle of its place, smaller when it takes too many lines. */
+function drawName(doc: jsPDF, name: string, { x, y, width, height }: Omit<Place, 'padding'>) {
+  let size = 12;
+  let lines: string[];
+  do {
+    doc.setFontSize(size);
+    lines = doc.splitTextToSize(name, width);
+    size--;
+  } while (lines.length * doc.getLineHeight() > height);
+  doc.setTextColor('#0a1b3d');
+  const top = y + (height - (lines.length - 1) * doc.getLineHeight()) / 2;
+  doc.text(lines, x + width / 2, top, { align: 'center', baseline: 'middle' });
+}
+
 async function drawSponsor(doc: jsPDF, sponsor: Sponsor, { x, y, width, height, padding }: Place) {
   const { name, logoUrl, logoColor = '#ffffff' } = sponsor;
   if (!logoUrl) {
-    doc.setFontSize(12);
-    doc.setTextColor('#0a1b3d');
-    doc.text(name, x + width / 2, y + height / 2, { align: 'center', baseline: 'middle', maxWidth: width });
+    drawName(doc, name, { x, y, width, height });
     return;
   }
   if (padding > 0) {

@@ -6,6 +6,7 @@ import { ImageDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { Logo } from '@/components/brand/Logo';
 import { SponsorSheet } from '@/components/sponsors/SponsorSheet';
+import { useSponsorsLoaded } from '@/components/sponsors/SponsorsProvider';
 import { Button } from '@/components/ui/button';
 import { downloadNodeAsPng } from '@/helpers/exportImage';
 import { nameFit } from '@/helpers/fit';
@@ -30,12 +31,13 @@ type Sheet = {
  */
 export function SaveImageButton({ title, detail, filename, top, narrow, children }: Sheet) {
   const [busy, setBusy] = useState(false);
+  const isReady = useSponsorsLoaded();
   return (
     <>
       <Button variant="secondary" disabled={busy} onClick={() => setBusy(true)}>
         <ImageDown /> {busy ? 'Saving…' : 'Save as image'}
       </Button>
-      {busy && (
+      {busy && isReady && (
         <ExportSheet
           title={title}
           detail={detail}

@@ -24,7 +24,7 @@ test('a white logo on nothing gets a dark board, any other one a white board', (
   expect(backing(picture(WHITE, RED))).toBeNull();
 });
 
-test('white words get a dark board beside a coloured mark, but not inside one', () => {
+test('white words get a darker board beside a mark, but not inside one', () => {
   const row = (...parts: [color: number[], width: number][]) => {
     const pixels = parts.flatMap(([[red, green, blue, alpha = 255], width]) =>
       Array.from({ length: width }, () => [red, green, blue, alpha]),
@@ -33,7 +33,10 @@ test('white words get a dark board beside a coloured mark, but not inside one', 
   };
   expect(row([RED, 6], [CLEAR, 4], [WHITE, 3], [CLEAR, 4])).toEqual(INK);
   expect(row([CLEAR, 4], [RED, 5], [WHITE, 6], [RED, 5], [CLEAR, 4])).toEqual(WHITE);
-  expect(row([INK, 9], [CLEAR, 4], [WHITE, 2], [CLEAR, 4])).toEqual(WHITE);
+  expect(row([RED, 6], [CLEAR, 4], [[...WHITE, 190], 3], [CLEAR, 4])).toEqual(INK);
+  const between = row([INK, 9], [CLEAR, 4], [WHITE, 2], [CLEAR, 4]);
+  expect(between).not.toEqual(WHITE);
+  expect(between).not.toEqual(INK);
 });
 
 test('the board takes the colour around the logo, and the empty space goes', () => {
