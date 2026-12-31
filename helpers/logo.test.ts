@@ -24,23 +24,47 @@ test('a white logo on nothing gets a dark board, any other one a white board', (
   expect(backing(picture(WHITE, RED))).toBeNull();
 });
 
-test('white words get a darker board beside a mark, but not inside one', () => {
-  const row = (...parts: [color: number[], width: number][]) => {
+describe('a see-through logo with white in it', () => {
+  type Part = [color: number[], width: number];
+  const CHARCOAL = [68, 68, 68];
+  const BROWN = [92, 64, 51];
+  /** One row of pixels, which is enough to have edges. */
+  const row = (...parts: Part[]) => {
     const pixels = parts.flatMap(([[red, green, blue, alpha = 255], width]) =>
       Array.from({ length: width }, () => [red, green, blue, alpha]),
     );
     return backing({ data: new Uint8ClampedArray(pixels.flat()), width: pixels.length, height: 1 });
   };
-  expect(row([RED, 6], [CLEAR, 4], [WHITE, 3], [CLEAR, 4])).toEqual(INK);
-  expect(row([CLEAR, 4], [RED, 5], [WHITE, 6], [RED, 5], [CLEAR, 4])).toEqual(WHITE);
-  expect(row([RED, 6], [CLEAR, 4], [[...WHITE, 190], 3], [CLEAR, 4])).toEqual(INK);
-  const bars = Array.from({ length: 25 }, (): [number[], number][] => [
-    [INK, 2],
-    [CLEAR, 4],
-  ]).flat();
-  const between = row(...bars, [WHITE, 2], [CLEAR, 4]);
-  expect(between).not.toEqual(WHITE);
-  expect(between).not.toEqual(INK);
+  const bars = (color: number[]) =>
+    Array.from({ length: 25 }, (): Part[] => [
+      [color, 2],
+      [CLEAR, 4],
+    ]).flat();
+
+  test('white words get a dark board beside a coloured mark, but not inside one', () => {
+    expect(row([RED, 6], [CLEAR, 4], [WHITE, 3], [CLEAR, 4])).toEqual(INK);
+    expect(row([RED, 6], [CLEAR, 4], [[...WHITE, 190], 3], [CLEAR, 4])).toEqual(INK);
+    expect(row([CLEAR, 4], [RED, 5], [WHITE, 6], [RED, 5], [CLEAR, 4])).toEqual(WHITE);
+  });
+
+  test.each([INK, CHARCOAL, BROWN])(
+    'small white words beside a dark mark don’t cost the mark its contrast',
+    (...dark) => {
+      const board = row(...bars(dark), [WHITE, 2], [CLEAR, 4]);
+      expect(board).not.toEqual(WHITE);
+      expect(board).not.toEqual(INK);
+    },
+  );
+
+  test('the pale rim of a white background that was cut away is not a white part', () => {
+    const word: Part[] = [
+      [[250, 246, 247], 1],
+      [RED, 8],
+      [[250, 246, 247], 1],
+      [CLEAR, 4],
+    ];
+    expect(row([CLEAR, 4], ...word, ...word)).toEqual(WHITE);
+  });
 });
 
 test('the board takes the colour around the logo, and the empty space goes', () => {

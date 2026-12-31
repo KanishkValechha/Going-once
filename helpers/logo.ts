@@ -15,7 +15,14 @@ type Pixels = { data: Uint8ClampedArray; width: number; height: number };
 const isNear = (data: Uint8ClampedArray, i: number, color: number[]) =>
   color.every((channel, c) => Math.abs(data[i + c] - channel) <= NOISE);
 
-const brightness = ([red, green, blue]: number[]) => red * 0.299 + green * 0.587 + blue * 0.114;
+/** How bright a colour looks, from 0 to 1, as contrast between colours is measured. */
+function luminance([red, green, blue]: Iterable<number>) {
+  const [r, g, b] = [red, green, blue].map((channel) => (channel / 255) ** 2.2);
+  return r * 0.2126 + g * 0.7152 + b * 0.0722;
+}
+
+/** Anything darker than this has a contrast below 2 on ink, so it is hard to make out there. */
+const LOST_ON_INK = 0.07;
 
 /**
  * What to put behind a see-through logo: white, unless it has white parts that would disappear on it. Null if it isn't
@@ -23,6 +30,7 @@ const brightness = ([red, green, blue]: number[]) => red * 0.299 + green * 0.587
  */
 export function backing({ data }: Pixels) {
   const isClear = (i: number) => data[i + 3] < 32;
+  const isWhite = (i: number) => data[i + 3] >= 128 && isNear(data, i, WHITE);
   let outline = 0;
   let white = 0;
   let dark = 0;
@@ -32,8 +40,9 @@ export function backing({ data }: Pixels) {
     // Three pixels away, past the soft edge of a shape.
     if (data[i + 3] < 128 || !(isClear(i - 12) || isClear(i + 12))) continue;
     outline++;
-    if (isNear(data, i, WHITE)) white++;
-    if (brightness([...data.slice(i, i + 3)]) < 60) dark++;
+    // One white pixel by itself is what is left of a white background that somebody cut away.
+    if (isWhite(i) && (isWhite(i - 4) || isWhite(i + 4))) white++;
+    if (luminance(data.subarray(i, i + 3)) < LOST_ON_INK) dark++;
   }
   if (!hasClear) return null;
   // Small words beside a big mark are a small share of the outline. Less than this is a stray pixel.
@@ -84,7 +93,8 @@ const hex = (color: number[]) => `#${color.map((channel) => channel.toString(16)
 
 /** Whether white words are easier to read on this colour than dark ones. */
 export function isDark(color: string) {
-  return brightness([1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))) < 150;
+  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return red * 0.299 + green * 0.587 + blue * 0.114 < 150;
 }
 
 /** The space around a logo that brings its own background colour, in `em`. */
