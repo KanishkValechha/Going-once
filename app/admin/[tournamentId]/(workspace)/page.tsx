@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery } from 'convex/react';
-import { ArrowRight, Check, ChevronRight, QrCode } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
-import { useSignupQr } from '@/components/registration/useSignupQr';
+import { InvitePlayers, ShareFormDialog, SignupForm } from '@/components/registration/SignupForm';
 import { FitSquads } from '@/components/setup/FitSquads';
 import { SetupOptions } from '@/components/setup/SetupOptions';
 import { Band, PageBody } from '@/components/shell/Band';
@@ -23,40 +24,46 @@ import { cn } from '@/lib/utils';
 
 export default function TournamentHome() {
   const { tournament, progress } = useTournament();
-  const { showQr, qr } = useSignupQr();
   const form = useTournamentQuery(api.registrationForms.get);
   const isPlayerUp = useQuery(api.auction.isPlayerUp, { tournamentId: tournament._id });
   const now = useNow();
+  const router = useRouter();
   const isOver = tournament.status === 'completed';
+  const isFormOpen = !!form && signupProblem(form, isOver, now) === null;
   const next = nextStep(progress, tournament, {
     isPlayerUp: isPlayerUp ?? false,
     pendingCount: form?.pendingCount ?? 0,
-    isClosed: isOver || (!!form && signupProblem(form, isOver, now) !== null),
+    isFormOpen,
   });
   const allPlayed = derivePhase(progress) === 'completed';
 
   const isStillSettingUp = isSettingUp(progress, isPlayerUp ?? false);
+  const editForm = () => router.push(`/admin/${tournament._id}/squads?view=signups&edit=form`);
 
   // These can change the suggestion, so wait for them instead of changing it on screen.
   if (isStillSettingUp && (form === undefined || isPlayerUp === undefined))
     return <HomeBand label="Opening tournament" art="lines" />;
 
   return (
-    <>
+    <ShareFormDialog form={form}>
       <Band className="pt-6 pb-9 sm:pt-12 sm:pb-16">
         <h1 className="display text-4xl sm:text-6xl">{next.title}</h1>
         {progress.liveMatchCount > 0 && <LiveMatches />}
         <p className="mt-3 max-w-md text-lg text-white/90">{next.detail}</p>
-        <div className="mt-6 flex gap-2 max-sm:flex-col">
-          <ActionButton variant="ball" action={next.action} onShowQr={showQr} />
-          {next.second && <ActionButton variant="on-court" action={next.second} onShowQr={showQr} />}
+        <div className="mt-6 flex flex-wrap gap-2 max-sm:flex-col">
+          {next.action !== 'signups' ? (
+            <ActionButton variant="ball" action={next.action} />
+          ) : (
+            form && <InvitePlayers form={form} onEdit={editForm} />
+          )}
+          {next.second && <ActionButton variant="on-court" action={next.second} />}
         </div>
       </Band>
-      {qr}
 
       {isStillSettingUp && (
-        <PageBody className="pb-4">
-          <SetupOptions suggested={next.action} onShowQr={showQr} />
+        <PageBody className="flex flex-col gap-10 pb-4">
+          {form && next.action !== 'signups' && <SignupForm form={form} onEdit={editForm} />}
+          <SetupOptions suggested={next.action} canMakeForm={!form && !isOver} />
         </PageBody>
       )}
       <PageBody className="grid items-start gap-10 pt-2 sm:pt-6 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
@@ -71,26 +78,11 @@ export default function TournamentHome() {
           )}
         </div>
       </PageBody>
-    </>
+    </ShareFormDialog>
   );
 }
 
-function ActionButton({
-  action,
-  variant,
-  onShowQr,
-}: {
-  action: Action;
-  variant: 'ball' | 'on-court';
-  onShowQr: () => void;
-}) {
-  if (action === 'signups') {
-    return (
-      <Button variant={variant} size="lg" onClick={onShowQr}>
-        <QrCode /> Show the QR code
-      </Button>
-    );
-  }
+function ActionButton({ action, variant }: { action: Exclude<Action, 'signups'>; variant: 'ball' | 'on-court' }) {
   if ('squadSize' in action) return <FitSquads variant={variant} size="lg" squadSize={action.squadSize} />;
   return (
     <Button variant={variant} size="lg" asChild>

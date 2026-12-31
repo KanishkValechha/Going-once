@@ -31,6 +31,9 @@ const customFieldValidator = v.object({
 });
 export type CustomField = Infer<typeof customFieldValidator>;
 
+/** Whether players answer from a list of choices. */
+export const hasOptions = (type: CustomField['type']) => type === 'select' || type === 'multiselect';
+
 const roleFieldValidator = v.object({
   mode: fieldModeValidator,
   // Empty means the player types their role freely.
@@ -132,6 +135,12 @@ export function normalizeUtr(value: string): string | null {
   return /^\d{12}$/.test(digits) ? digits : null;
 }
 
+/** An entry fee UPI can take, in whole paise. */
+export function isFee(amount: number): boolean {
+  const isWholePaise = Math.abs(amount * 100 - Math.round(amount * 100)) < 1e-6;
+  return amount >= 1 && amount <= LIMITS.fee && isWholePaise;
+}
+
 function isUpiId(value: string): boolean {
   return /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/.test(value);
 }
@@ -172,8 +181,7 @@ export function cleanConfig(config: FormConfig): FormConfig {
   if (upiId && !isUpiId(upiId)) fail("That UPI ID doesn't look right. It should look like name@bank.");
   if (payeeName) checkLength(payeeName, LIMITS.name, 'The payee name');
   if (feeAmount !== undefined) {
-    const isWholePaise = Math.abs(feeAmount * 100 - Math.round(feeAmount * 100)) < 1e-6;
-    if (!(feeAmount >= 1 && feeAmount <= LIMITS.fee && isWholePaise)) {
+    if (!isFee(feeAmount)) {
       fail('The entry fee must be from ₹1 to ₹1,00,000. Leave it empty if entry is free.');
     }
     if (!upiId) fail('Add the UPI ID players should pay the entry fee to.');
@@ -192,8 +200,7 @@ export function cleanConfig(config: FormConfig): FormConfig {
     ids.add(field.id);
     const helpText = field.helpText?.trim() || undefined;
     if (helpText) checkLength(helpText, LIMITS.helpText, 'A help text');
-    const hasOptions = field.type === 'select' || field.type === 'multiselect';
-    const options = hasOptions ? cleanOptions(field.options ?? [], `"${label}"`) : undefined;
+    const options = hasOptions(field.type) ? cleanOptions(field.options ?? [], `"${label}"`) : undefined;
     if (options && options.length === 0) fail(`Add at least one option to "${label}".`);
     return { id: field.id, label, type: field.type, required: field.required, helpText, options };
   });
@@ -213,15 +220,16 @@ export function cleanConfig(config: FormConfig): FormConfig {
   };
 }
 
+function howToAnswer(type: CustomField['type']): string {
+  if (type === 'checkbox') return 'tick';
+  return hasOptions(type) ? 'pick an option for' : 'fill in';
+}
+
 /** Check one custom answer and return its display text, or null if it was left blank. */
 function cleanAnswer(field: CustomField, input: string[]): string | null {
   const values = input.map((value) => value.trim()).filter(Boolean);
   if (values.length === 0) {
-    if (field.required) {
-      const isChoice = field.type === 'select' || field.type === 'multiselect';
-      const act = field.type === 'checkbox' ? 'tick' : isChoice ? 'pick an option for' : 'fill in';
-      fail(`Please ${act} "${field.label}".`);
-    }
+    if (field.required) fail(`Please ${howToAnswer(field.type)} "${field.label}".`);
     return null;
   }
   if (field.type === 'multiselect') {

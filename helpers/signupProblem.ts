@@ -2,8 +2,7 @@ import type { Doc } from '@/convex/_generated/dataModel';
 import { isFull, LIMITS } from '@/convex/lib/registration';
 
 /** The closing time has passed, whatever the switch says. */
-export const isExpired = (form: Doc<'registrationForms'>, now: number) =>
-  form.closesAt !== undefined && form.closesAt < now;
+const isExpired = (form: Doc<'registrationForms'>, now: number) => form.closesAt !== undefined && form.closesAt < now;
 
 /** Why nobody can sign up right now, and what to do about it. Null while the form takes players. */
 export function signupProblem(form: Doc<'registrationForms'>, isOver: boolean, now: number): string | null {

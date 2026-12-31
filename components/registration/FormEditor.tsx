@@ -5,14 +5,22 @@ import { useMutation } from 'convex/react';
 import { ArrowDown, ArrowUp, Eye, Lock, Plus, Trash2 } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import type { Doc } from '@/convex/_generated/dataModel';
-import { cleanConfig, LIMITS, type CustomField, type FieldMode, type FormConfig } from '@/convex/lib/registration';
+import { cleanConfig, LIMITS, type FieldMode, type FormConfig } from '@/convex/lib/registration';
+import { ChoiceList } from '@/components/registration/ChoiceList';
+import {
+  newQuestion,
+  toOptions,
+  toQuestion,
+  toQuestionDraft,
+  type QuestionDraft,
+} from '@/components/registration/questionDraft';
+import { QuestionFields, RequiredBox } from '@/components/registration/QuestionFields';
 import { RegistrationForm } from '@/components/registration/RegistrationForm';
 import { loadUnsavedEdits, storeUnsavedEdits } from '@/components/registration/unsavedEdits';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { useSport } from '@/components/sport/SportProvider';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -25,20 +33,9 @@ import { errorMessage } from '@/helpers/errors';
 import { same } from '@/helpers/useEdits';
 import { cn } from '@/lib/utils';
 
-const TYPE_LABEL: Record<CustomField['type'], string> = {
-  text: 'Short answer',
-  textarea: 'Long answer',
-  number: 'Number',
-  date: 'Date',
-  select: 'Pick one',
-  multiselect: 'Pick several',
-  checkbox: 'Tick box',
-};
 const MODE_LABEL: Record<FieldMode, string> = { required: 'Required', optional: 'Optional', off: 'Don’t ask' };
 
-// Inputs hold text while being edited, so numbers, dates and option lists stay
-// as typed until the form is saved.
-type QuestionDraft = Omit<CustomField, 'options' | 'helpText'> & { helpText: string; options: string };
+// Inputs hold text while being edited, so numbers and dates stay as typed until the form is saved.
 export type FormDraft = {
   description: string;
   closesAt: string;
@@ -73,14 +70,7 @@ function toDraft(form: FormConfig): FormDraft {
     photoMode: form.photoMode,
     roleMode: form.roleField.mode,
     roleOptions: form.roleField.options.join('\n'),
-    questions: form.customFields.map((field) => ({
-      id: field.id,
-      label: field.label,
-      type: field.type,
-      required: field.required,
-      helpText: field.helpText ?? '',
-      options: field.options?.join('\n') ?? '',
-    })),
+    questions: form.customFields.map(toQuestionDraft),
   };
 }
 
@@ -97,8 +87,8 @@ function toConfig(draft: FormDraft): FormConfig {
     utrMode: draft.utrMode,
     screenshotMode: draft.screenshotMode,
     photoMode: draft.photoMode,
-    roleField: { mode: draft.roleMode, options: draft.roleOptions.split('\n') },
-    customFields: draft.questions.map((question) => ({ ...question, options: question.options.split('\n') })),
+    roleField: { mode: draft.roleMode, options: toOptions(draft.roleOptions) },
+    customFields: draft.questions.map(toQuestion),
   });
 }
 
@@ -144,11 +134,10 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
     [questions[index], questions[index + by]] = [questions[index + by], questions[index]];
     change({ questions });
   }
-  function addQuestion() {
-    const id = `q_${crypto.randomUUID()}`;
-    change({
-      questions: [...draft.questions, { id, label: '', type: 'text', required: false, helpText: '', options: '' }],
-    });
+  function changeRoleMode(roleMode: FieldMode) {
+    // Asking for a role starts with the sport's own, as on a new form.
+    const isNew = draft.roleMode === 'off' && !draft.roleOptions;
+    change({ roleMode, ...(isNew && { roleOptions: roles.join('\n') }) });
   }
 
   async function handleSave() {
@@ -303,21 +292,16 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
             <QuestionRow label="Full name" />
             <QuestionRow label="Mobile number" />
             <QuestionRow label="Photo" mode={draft.photoMode} onChange={(photoMode) => change({ photoMode })} />
-            <QuestionRow label="Playing role" mode={draft.roleMode} onChange={(roleMode) => change({ roleMode })} />
+            <QuestionRow label="Playing role" mode={draft.roleMode} onChange={changeRoleMode} />
           </div>
           {draft.roleMode !== 'off' && (
             <Field
-              label="Role choices, one per line"
+              label="Role choices"
               htmlFor="f-roles"
-              hint="Leave empty to let players type their own."
+              hint="With no choices, players type their own role."
               className="mt-5"
             >
-              <Textarea
-                id="f-roles"
-                value={draft.roleOptions}
-                onChange={(e) => change({ roleOptions: e.target.value })}
-                placeholder={(roles.length > 0 ? roles : ['Attacker', 'Defender', 'All-rounder']).join('\n')}
-              />
+              <ChoiceList id="f-roles" value={draft.roleOptions} onChange={(roleOptions) => change({ roleOptions })} />
             </Field>
           )}
         </FormSection>
@@ -326,43 +310,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
           <div className="flex flex-col gap-4">
             {draft.questions.map((question, index) => (
               <Card key={question.id} className="flex flex-col gap-5 p-4">
-                <div className="grid gap-5 sm:grid-cols-[1fr_11rem]">
-                  <Field label="Question" htmlFor={`${question.id}-label`}>
-                    <Input
-                      id={`${question.id}-label`}
-                      value={question.label}
-                      onChange={(e) => changeQuestion(question.id, { label: e.target.value })}
-                      placeholder="T-shirt size"
-                    />
-                  </Field>
-                  <Field label="Answer type" htmlFor={`${question.id}-type`}>
-                    <Select
-                      value={question.type}
-                      onValueChange={(type) => changeQuestion(question.id, { type: type as CustomField['type'] })}
-                    >
-                      <SelectTrigger id={`${question.id}-type`}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(TYPE_LABEL).map(([type, label]) => (
-                          <SelectItem key={type} value={type}>
-                            {label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                </div>
-                {(question.type === 'select' || question.type === 'multiselect') && (
-                  <Field label="Choices, one per line" htmlFor={`${question.id}-options`}>
-                    <Textarea
-                      id={`${question.id}-options`}
-                      value={question.options}
-                      onChange={(e) => changeQuestion(question.id, { options: e.target.value })}
-                      placeholder={'S\nM\nL\nXL'}
-                    />
-                  </Field>
-                )}
+                <QuestionFields question={question} onChange={(patch) => changeQuestion(question.id, patch)} />
                 <Field label="Help text" htmlFor={`${question.id}-help`}>
                   <Input
                     id={`${question.id}-help`}
@@ -372,13 +320,10 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
                   />
                 </Field>
                 <div className="flex items-center justify-between gap-2">
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
-                    <Checkbox
-                      checked={question.required}
-                      onCheckedChange={(on) => changeQuestion(question.id, { required: on === true })}
-                    />
-                    Required
-                  </label>
+                  <RequiredBox
+                    checked={question.required}
+                    onChange={(required) => changeQuestion(question.id, { required })}
+                  />
                   <div className="-mr-2 flex">
                     <Button
                       variant="ghost"
@@ -411,7 +356,11 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
               </Card>
             ))}
             {draft.questions.length < LIMITS.customFields && (
-              <Button variant="secondary" className="self-start" onClick={addQuestion}>
+              <Button
+                variant="secondary"
+                className="self-start"
+                onClick={() => change({ questions: [...draft.questions, newQuestion()] })}
+              >
                 <Plus /> Add question
               </Button>
             )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useMutation } from 'convex/react';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -11,24 +11,20 @@ import { ShareOptions } from '@/components/share/ShareOptions';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
-import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { attempt } from '@/helpers/errors';
 import { shareRegistration } from '@/helpers/share';
+import { signupProblem } from '@/helpers/signupProblem';
+import { useNow } from '@/helpers/useNow';
 
-/** Inside a dialog: the QR code players sign up with, and every way to send the link. */
-export function SignupShare({
-  form,
-  children,
-}: {
-  form: Doc<'registrationForms'>;
-  /** Goes under Copy link. Without it there is a button to open the form. */
-  children?: ReactNode;
-}) {
+/** Inside a dialog: the QR code players sign up with, and every way to send the link. The form can close while it is up. */
+export function SignupShare({ form }: { form: Doc<'registrationForms'> }) {
   const { id, tournament } = useTournament();
   const regenerate = useMutation(api.registrationForms.regenerateToken);
   const share = shareRegistration({ ...form, name: tournament.name });
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
+  const problem = signupProblem(form, tournament.status === 'completed', useNow());
 
   async function reset() {
     const ok = await confirm({
@@ -45,6 +41,19 @@ export function SignupShare({
     setBusy(false);
   }
 
+  if (problem) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Sign-ups are closed</DialogTitle>
+          <DialogDescription>{problem}</DialogDescription>
+        </DialogHeader>
+        <DialogClose asChild>
+          <Button>Done</Button>
+        </DialogClose>
+      </>
+    );
+  }
   return (
     <>
       <DialogHeader>
@@ -54,13 +63,11 @@ export function SignupShare({
       <ShareMessage share={share} />
       {/* Keyed by the link, so a picture made with one that has been reset can't be sent. */}
       <ShareOptions key={form.token} share={share}>
-        {children ?? (
-          <Button variant="secondary" asChild>
-            <a href={share.url} target="_blank" rel="noreferrer">
-              <ExternalLink /> Open the form
-            </a>
-          </Button>
-        )}
+        <Button variant="secondary" asChild>
+          <a href={share.url} target="_blank" rel="noreferrer">
+            <ExternalLink /> Open the form
+          </a>
+        </Button>
       </ShareOptions>
       <Button variant="ghost" disabled={busy} onClick={() => void reset()} className="-ml-4 self-start">
         <RefreshCw /> {busy ? 'Resetting…' : 'Reset link'}

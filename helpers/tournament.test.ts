@@ -21,10 +21,10 @@ const cup = { _id: 'cup', rosterSize: 11 } as Tournament;
 /** Where the yellow button goes, and what the one beside it does. */
 function next(
   counts: Partial<Progress>,
-  { tournament = cup, isPlayerUp = false, pendingCount = 0, isClosed = false } = {},
+  { tournament = cup, isPlayerUp = false, pendingCount = 0, isFormOpen = true } = {},
 ) {
   const progress = { ...NOTHING, poolCount: counts.playerCount ?? 0, ...counts };
-  const { action, second } = nextStep(progress, tournament, { isPlayerUp, pendingCount, isClosed });
+  const { action, second } = nextStep(progress, tournament, { isPlayerUp, pendingCount, isFormOpen });
   const main = typeof action === 'object' && 'href' in action ? action.href : action;
   return second ? [main, second] : [main];
 }
@@ -51,8 +51,8 @@ describe('the next step while setting up', () => {
   });
 
   test('a form that takes nobody is not suggested', () => {
-    expect(next({}, { isClosed: true })).toEqual([PLAYERS]);
-    expect(next({ teamCount: 4, playerCount: 12 }, { isClosed: true })).toEqual([PLAYERS]);
+    expect(next({}, { isFormOpen: false })).toEqual([PLAYERS]);
+    expect(next({ teamCount: 4, playerCount: 12 }, { isFormOpen: false })).toEqual([PLAYERS]);
   });
 
   test('uneven numbers offer a squad size that every team can fill, beside the main step', () => {

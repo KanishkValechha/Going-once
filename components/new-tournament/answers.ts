@@ -1,5 +1,5 @@
-import type { TournamentFormat } from '@/types';
 import { draftOf, readDraft, type RulesDraft } from '@/components/sport/RulesFields';
+import { feeProblem, NAME_AND_NUMBER, type SignupChoices } from '@/components/registration/signupChoices';
 import type { Id } from '@/convex/_generated/dataModel';
 import { amountProblem } from '@/convex/lib/amounts';
 import { SPORTS, rulesProblem, type Sport } from '@/convex/lib/sports';
@@ -10,13 +10,13 @@ export type Answers = {
   name: string;
   sport: Sport | null;
   rules: RulesDraft;
-  format: TournamentFormat;
   purse: string;
   squad: string;
   bidStep: string;
+  signup: SignupChoices;
 };
 
-export type Step = 'name' | 'sport' | 'rules' | 'format' | 'auction';
+export type Step = 'name' | 'sport' | 'rules' | 'auction' | 'signup' | 'fee';
 
 /** What a new tournament opens every player at. */
 export const OPENING_BID = 100;
@@ -25,16 +25,24 @@ export const BLANK: Answers = {
   name: '',
   sport: null,
   rules: draftOf(SPORTS.other.rules),
-  format: 'round_robin',
   purse: '10000',
   squad: String(SPORTS.other.squad),
   bidStep: '100',
+  signup: NAME_AND_NUMBER,
 };
 
-/** The questions in order. Football and the like have no match rules to set. */
-export function stepsFor(sport: Sport | null): Step[] {
+/** The questions in order. Football and the like have no match rules to set, and most tournaments no entry fee. */
+export function stepsFor({ sport, signup }: Answers): Step[] {
   const hasRules = sport === 'other' || (sport !== null && SPORTS[sport].rules.kind !== 'points');
-  return hasRules ? ['name', 'sport', 'rules', 'format', 'auction'] : ['name', 'sport', 'format', 'auction'];
+  const hasFee = signup.asks.includes('fee');
+  return [
+    'name',
+    'sport',
+    ...(hasRules ? (['rules'] as const) : []),
+    'auction',
+    'signup',
+    ...(hasFee ? (['fee'] as const) : []),
+  ];
 }
 
 /** Picking a sport fills in its usual rules and squad size. */
@@ -42,10 +50,9 @@ export function sportDefaults(sport: Sport): Partial<Answers> {
   return { sport, rules: draftOf(SPORTS[sport].rules), squad: String(SPORTS[sport].squad) };
 }
 
-/** The answer a question starts with, or null for the name and the sport, which have none. */
+/** The answer a question starts with, or null for one that somebody has to answer themselves. */
 export function usualAnswer(step: Step, { sport }: Answers): Partial<Answers> | null {
-  if (step === 'format') return { format: BLANK.format };
-  if (sport === null || step === 'name' || step === 'sport') return null;
+  if (sport === null || (step !== 'rules' && step !== 'auction')) return null;
   const { rules, squad } = sportDefaults(sport);
   return step === 'rules' ? { rules } : { purse: BLANK.purse, squad, bidStep: BLANK.bidStep };
 }
@@ -59,6 +66,7 @@ export function problemWith(step: Step, answers: Answers): string | null {
     return problem && `${problem}.`;
   }
   if (step === 'auction') return auctionProblem(answers)?.text ?? null;
+  if (step === 'fee') return feeProblem(answers.signup)?.text ?? null;
   return null;
 }
 
@@ -126,7 +134,8 @@ export function storeAnswers(userId: Id<'users'>, answers: Answers) {
 function readCopy(userId: Id<'users'>): Answers {
   try {
     const copy = sessionStorage.getItem(PREFIX + userId);
-    return copy === null ? BLANK : (JSON.parse(copy) as Answers);
+    // One from before a deploy may not have every answer.
+    return copy === null ? BLANK : { ...BLANK, ...(JSON.parse(copy) as Partial<Answers>) };
   } catch {
     return BLANK;
   }
