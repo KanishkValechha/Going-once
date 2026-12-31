@@ -244,8 +244,9 @@ results of the latest knockout round, the table, or an invitation when nothing h
 `shareRegistration()` invites players to sign up, with the entry fee and the closing time.
 
 - WhatsApp comes first, because that is where most of our tournaments are organized. Then the link by
-  itself, then the other apps in one row. "More" is the phone's own share sheet, and only shows where
+  itself, then the other apps, in one row where they fit. "More" is the phone's own share sheet, and only shows where
   there is one.
+- Beside the QR code, every button keeps the width its words need and the code takes what is left, up to its full size.
 - The menu shows the message before it goes. The live link panel only sends an invitation, or the
   champion once there is one.
 - Instagram takes pictures, not links, so it gets `<SharePoster>`: a 9 by 16 picture with a QR code,

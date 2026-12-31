@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Every way to send something, the likeliest first: WhatsApp, then the link by
- * itself, then the other apps in one row.
+ * itself, then the other apps, in one row where they fit.
  */
 export function ShareOptions({
   share,
@@ -36,13 +36,17 @@ export function ShareOptions({
         <QrCode
           url={share.url}
           label={`QR code for ${share.title}`}
-          className={cn('mx-auto size-44 sm:mx-0 short:size-36 tv:size-72', qr === 'wide' && 'max-sm:hidden')}
+          className={cn(
+            'mx-auto aspect-square w-44 max-w-full sm:mx-0 sm:shrink short:w-36 tv:w-72',
+            qr === 'wide' && 'max-sm:hidden',
+          )}
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        {/* The QR code gives way so every label fits on one line. In a box too narrow for that, the label wraps. */}
+        <div className="flex flex-1 flex-col gap-2 sm:min-w-fit *:data-[slot=button]:h-auto *:data-[slot=button]:min-h-11 *:data-[slot=button]:py-2 *:data-[slot=button]:text-center *:data-[slot=button]:whitespace-normal">
           <p className={cn('text-muted-foreground max-sm:text-center', qr === 'wide' && 'max-sm:hidden')}>
             Scan it, or send it to a group.
           </p>
-          <Button asChild className="bg-whatsapp text-ink hover:bg-whatsapp-deep max-sm:h-13 max-sm:text-lg">
+          <Button asChild className="bg-whatsapp text-ink hover:bg-whatsapp-deep max-sm:min-h-13! max-sm:text-lg">
             <a href={links.whatsapp} target="_blank" rel="noreferrer">
               <BrandIcon name="whatsapp" className="size-[1.35em]" /> Send on WhatsApp
             </a>
@@ -51,7 +55,7 @@ export function ShareOptions({
           {children}
         </div>
       </div>
-      <ul aria-label="Other apps" className="flex justify-between gap-1 sm:justify-around">
+      <ul aria-label="Other apps" className="flex flex-wrap justify-between gap-x-0.5 gap-y-1 sm:justify-around">
         <App ref={instagram} label="Instagram" onClick={() => setPicture(true)} className="bg-instagram text-white">
           <BrandIcon name="instagram" />
         </App>
@@ -109,7 +113,7 @@ function App({
   const tile =
     'flex w-full flex-col items-center gap-1.5 rounded-xl py-1.5 text-[0.8125rem] font-semibold transition-colors hover:bg-court-tint';
   return (
-    <li className="min-w-0 flex-1 sm:max-w-20">
+    <li className="min-w-fit flex-1 sm:max-w-20">
       {href ? (
         <a href={href} target="_blank" rel="noreferrer" className={tile}>
           {body}

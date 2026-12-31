@@ -72,7 +72,7 @@ export function SharePictureDialog({
               <Share2 /> Share picture
             </Button>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-2">
             <Button
               variant={canShare ? 'secondary' : 'default'}
               disabled={!picture}
