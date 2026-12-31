@@ -8,14 +8,16 @@ import { FeePicture, FormPicture } from '@/components/registration/FormPicture';
 import { feeProblem, NAME_AND_NUMBER, toFormConfig } from '@/components/registration/signupChoices';
 import { SignupQuestions } from '@/components/registration/SignupQuestions';
 import { useTournament } from '@/components/shell/TournamentContext';
+import { useSport } from '@/components/sport/SportProvider';
 import { Button } from '@/components/ui/button';
+import { SPORTS } from '@/convex/lib/sports';
 import { attempt } from '@/helpers/errors';
 
 /** For a tournament without a sign-up form: the same questions as when it was created. */
 export function MakeForm() {
   const { id, tournament } = useTournament();
   const create = useMutation(api.registrationForms.create);
-  const [choices, setChoices] = useState(NAME_AND_NUMBER);
+  const [choices, setChoices] = useState({ ...NAME_AND_NUMBER, roles: SPORTS[useSport()].roles });
   const [showProblem, setShowProblem] = useState(false);
   const [busy, setBusy] = useState(false);
   const hasFee = choices.asks.includes('fee');
@@ -33,7 +35,7 @@ export function MakeForm() {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-12">
       <div className="flex flex-col gap-4 rounded-2xl bg-court p-4 order-last lg:p-8">
-        <FormPicture name={tournament.name} asks={choices.asks} />
+        <FormPicture name={tournament.name} choices={choices} />
         {hasFee && <FeePicture name={tournament.name} choices={choices} hasTitle={false} />}
       </div>
       <form

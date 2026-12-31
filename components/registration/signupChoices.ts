@@ -1,5 +1,5 @@
 import { ConvexError } from 'convex/values';
-import { cleanConfig, isFee, type CustomField, type FormConfig } from '@/convex/lib/registration';
+import { cleanConfig, isFee, LIMITS, type CustomField, type FormConfig } from '@/convex/lib/registration';
 
 /** What a new form can ask with one tap. The full editor has the rest. */
 export const CHOICES = [
@@ -12,13 +12,29 @@ export const CHOICES = [
 export type ChoiceKey = (typeof CHOICES)[number]['key'];
 
 /** The form as it is being put together. The fee stays as typed until the form is made. */
-export type SignupChoices = { asks: ChoiceKey[]; feeAmount: string; upiId: string; payeeName: string };
+export type SignupChoices = {
+  asks: ChoiceKey[];
+  /** What players pick their role from. Without any they type it. */
+  roles: string[];
+  /** The organizer's own questions. */
+  questions: CustomField[];
+  feeAmount: string;
+  upiId: string;
+  payeeName: string;
+};
 
 /** Where every form starts: only what the server needs to list and reach a player. */
-export const NAME_AND_NUMBER: SignupChoices = { asks: [], feeAmount: '', upiId: '', payeeName: '' };
+export const NAME_AND_NUMBER: SignupChoices = {
+  asks: [],
+  roles: [],
+  questions: [],
+  feeAmount: '',
+  upiId: '',
+  payeeName: '',
+};
 
 const AGE: CustomField = { id: 'age', label: 'Age', type: 'number', required: true };
-const SHIRT: CustomField = {
+export const SHIRT: CustomField = {
   id: 'shirt',
   label: 'T-shirt size',
   type: 'select',
@@ -26,13 +42,16 @@ const SHIRT: CustomField = {
   options: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
 };
 
-/** The form behind the choices. Whatever was tapped on, players have to answer. */
-export function toFormConfig({ asks, feeAmount, upiId, payeeName }: SignupChoices): FormConfig {
+/** How many of their own questions fit beside these two. */
+export const MAX_QUESTIONS = LIMITS.customFields - 2;
+
+/** The form behind the choices. Whatever was ticked, players have to answer. */
+export function toFormConfig({ asks, roles, questions, feeAmount, upiId, payeeName }: SignupChoices): FormConfig {
   const has = (key: ChoiceKey) => asks.includes(key);
   return {
     photoMode: has('photo') ? 'required' : 'off',
-    roleField: { mode: has('role') ? 'required' : 'off', options: [] },
-    customFields: [...(has('age') ? [AGE] : []), ...(has('shirt') ? [SHIRT] : [])],
+    roleField: { mode: has('role') ? 'required' : 'off', options: roles },
+    customFields: [...(has('age') ? [AGE] : []), ...(has('shirt') ? [SHIRT] : []), ...questions],
     utrMode: 'optional',
     screenshotMode: 'required',
     ...(has('fee') && { feeAmount: Number(feeAmount), upiId, payeeName }),

@@ -1,42 +1,87 @@
 import type { ReactNode } from 'react';
-import { Camera, ChevronDown, IndianRupee } from 'lucide-react';
-import { CHOICES, feeProblem, type ChoiceKey, type SignupChoices } from '@/components/registration/signupChoices';
+import { Calendar, Camera, ChevronDown, IndianRupee } from 'lucide-react';
+import {
+  CHOICES,
+  feeProblem,
+  SHIRT,
+  type ChoiceKey,
+  type SignupChoices,
+} from '@/components/registration/signupChoices';
 import { QrCode } from '@/components/share/QrCode';
+import type { CustomField } from '@/convex/lib/registration';
 import { formatRupees } from '@/helpers/format';
 import { buildUpiUri } from '@/helpers/upi';
 import { cn } from '@/lib/utils';
 
-const ICON: Partial<Record<ChoiceKey, ReactNode>> = {
-  photo: <Camera />,
-  shirt: <ChevronDown className="lg:ml-auto" />,
-  fee: <IndianRupee />,
+type PictureField = { key: string; label: string; icon?: ReactNode; options?: string[]; isAsked: boolean };
+
+const TYPE_ICON: Partial<Record<CustomField['type'], ReactNode>> = {
+  select: <ChevronDown />,
+  multiselect: <ChevronDown />,
+  date: <Calendar />,
 };
 
+/** Everything the form can ask, in the order players see it. */
+function fieldsOf({ asks, roles, questions }: SignupChoices): PictureField[] {
+  const picture: Record<ChoiceKey, { icon?: ReactNode; options?: string[] }> = {
+    role: { icon: roles.length > 0 && <ChevronDown />, options: roles },
+    photo: { icon: <Camera /> },
+    age: {},
+    shirt: { icon: <ChevronDown />, options: SHIRT.options },
+    fee: { icon: <IndianRupee /> },
+  };
+  const fields = CHOICES.map(({ key, label }) => ({ key, label, ...picture[key], isAsked: asks.includes(key) }));
+  const own = questions.map(({ id, label, type, options }) => ({
+    key: id,
+    label,
+    icon: TYPE_ICON[type],
+    options,
+    isAsked: true,
+  }));
+  return [...fields.filter(({ key }) => key !== 'fee'), ...own, ...fields.filter(({ key }) => key === 'fee')];
+}
+
 /** The form as players will see it, with each question landing on it as it is picked. */
-export function FormPicture({ name, asks }: { name: string; asks: ChoiceKey[] }) {
-  const asked = CHOICES.filter(({ key }) => asks.includes(key));
+export function FormPicture({ name, choices }: { name: string; choices: SignupChoices }) {
+  const fields = fieldsOf(choices);
+  const asked = fields.filter(({ isAsked }) => isAsked);
   // They keep their room, so the choices below the picture never move away from the finger.
-  const free = CHOICES.filter(({ key }) => !asks.includes(key));
+  const free = fields.filter(({ isAsked }) => !isAsked);
   const labels = ['Name', 'Mobile number', ...asked.map(({ label }) => label)];
   return (
     <PlayersPhone name={name} label={`The form players see. It asks for: ${labels.join(', ')}.`}>
       <div className="grid grid-cols-2 gap-1.5 short:grid-cols-3 short:gap-1 lg:gap-x-4 lg:gap-y-5">
         <Row label="Full name" />
         <Row label="Mobile number" />
-        {[...asked, ...free].map(({ key, label }) => (
-          <Row key={key} label={label} icon={ICON[key]} isOff={!asks.includes(key)} />
+        {[...asked, ...free].map(({ key, label, icon, options, isAsked }) => (
+          <Row key={key} label={label} icon={icon} options={options} isOff={!isAsked} />
         ))}
       </div>
     </PlayersPhone>
   );
 }
 
-function Row({ label, icon, isOff }: { label: string; icon?: ReactNode; isOff?: boolean }) {
+function Row({
+  label,
+  icon,
+  options = [],
+  isOff,
+}: {
+  label: string;
+  icon?: ReactNode;
+  options?: string[];
+  isOff?: boolean;
+}) {
   return (
     <div key={String(isOff)} className={cn('min-w-0', isOff ? 'invisible' : 'animate-rise')}>
-      <p className="mb-1.5 hidden font-semibold lg:block">{label}</p>
-      <p className="flex h-8 items-center gap-1.5 rounded-md border border-input px-2 short:px-1.5 text-[0.8125rem] font-semibold short:h-6 lg:h-11 lg:rounded-lg lg:px-3 [&>svg]:size-3.5 [&>svg]:text-muted-foreground short:[&>svg]:hidden lg:[&>svg]:size-5">
+      <p className="mb-1.5 hidden truncate font-semibold lg:block">{label}</p>
+      <p className="flex h-8 items-center gap-1.5 rounded-md border border-input px-2 short:px-1.5 text-[0.8125rem] font-semibold short:h-6 lg:h-11 lg:rounded-lg lg:px-3 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-muted-foreground short:[&>svg]:hidden lg:[&>svg]:size-5">
         <span className="flex-1 truncate lg:hidden">{label}</span>
+        {options.length > 0 && (
+          <span className="hidden flex-1 truncate text-base font-normal text-muted-foreground lg:block">
+            {options.join(', ')}
+          </span>
+        )}
         {icon}
       </p>
     </div>

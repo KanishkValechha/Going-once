@@ -31,6 +31,9 @@ const customFieldValidator = v.object({
 });
 export type CustomField = Infer<typeof customFieldValidator>;
 
+/** Whether players answer from a list of choices. */
+export const hasOptions = (type: CustomField['type']) => type === 'select' || type === 'multiselect';
+
 const roleFieldValidator = v.object({
   mode: fieldModeValidator,
   // Empty means the player types their role freely.
@@ -197,8 +200,7 @@ export function cleanConfig(config: FormConfig): FormConfig {
     ids.add(field.id);
     const helpText = field.helpText?.trim() || undefined;
     if (helpText) checkLength(helpText, LIMITS.helpText, 'A help text');
-    const hasOptions = field.type === 'select' || field.type === 'multiselect';
-    const options = hasOptions ? cleanOptions(field.options ?? [], `"${label}"`) : undefined;
+    const options = hasOptions(field.type) ? cleanOptions(field.options ?? [], `"${label}"`) : undefined;
     if (options && options.length === 0) fail(`Add at least one option to "${label}".`);
     return { id: field.id, label, type: field.type, required: field.required, helpText, options };
   });
@@ -223,8 +225,7 @@ function cleanAnswer(field: CustomField, input: string[]): string | null {
   const values = input.map((value) => value.trim()).filter(Boolean);
   if (values.length === 0) {
     if (field.required) {
-      const isChoice = field.type === 'select' || field.type === 'multiselect';
-      const act = field.type === 'checkbox' ? 'tick' : isChoice ? 'pick an option for' : 'fill in';
+      const act = field.type === 'checkbox' ? 'tick' : hasOptions(field.type) ? 'pick an option for' : 'fill in';
       fail(`Please ${act} "${field.label}".`);
     }
     return null;

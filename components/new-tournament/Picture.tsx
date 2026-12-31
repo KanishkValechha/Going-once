@@ -19,7 +19,7 @@ export function Picture({ step, answers }: { step: Step; answers: Answers }) {
   if (step === 'auction') {
     return <AuctionPicture purse={Number(purse)} squad={Number(squad)} bidStep={Number(bidStep)} />;
   }
-  if (step === 'signup') return <FormPicture name={answers.name.trim()} asks={answers.signup.asks} />;
+  if (step === 'signup') return <FormPicture name={answers.name.trim()} choices={answers.signup} />;
   if (step === 'fee') return <FeePicture name={answers.name.trim()} choices={answers.signup} />;
   return <NamePicture name={answers.name.trim()} asksSport={step === 'sport'} sport={answers.sport} />;
 }
