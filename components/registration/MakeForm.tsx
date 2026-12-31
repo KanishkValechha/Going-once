@@ -71,7 +71,7 @@ export function MakeForm() {
               showProblem={showProblem}
             />
           )}
-          <Button type="submit" size="lg" disabled={hasFee && isReading} className="sm:self-start">
+          <Button type="submit" size="lg" disabled={isReading} className="sm:self-start">
             {busy ? 'Making the form…' : 'Make the form and get the link'}
           </Button>
         </fieldset>

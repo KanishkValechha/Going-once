@@ -37,7 +37,6 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   const step = steps[index];
   const isLast = index === steps.length - 1;
   const usual = usualAnswer(step, answers);
-  const isWaiting = step === 'fee' && isReading;
   // An error is about the answer that was tried, so it is gone after a visit to another question.
   if (tried.times > 0 && tried.step !== step) setTried(NOT_TRIED);
   const tries = tried.step === step ? tried.times : 0;
@@ -73,7 +72,7 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   }
 
   function goOn() {
-    if (busy || isWaiting || isTooSoon()) return;
+    if (busy || isReading || isTooSoon()) return;
     if (problemWith(step, answers)) return setTried({ step, times: tries + 1 });
     if (isLast) void finish(toFormConfig(answers.signup, answers.sport ?? 'other'));
     else goTo(index + 1);
@@ -149,7 +148,7 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
         />
         <QuestionButtons
           busy={busy}
-          isWaiting={isWaiting}
+          isReading={isReading}
           isLast={isLast}
           onBack={index > 0 ? () => goTo(index - 1) : undefined}
           onSkip={usual ? () => skip(usual) : undefined}

@@ -37,15 +37,22 @@ export function PayTo({
   const [failure, setFailure] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const uploadButton = useRef<HTMLButtonElement>(null);
-  const latest = useRef<{ value: PayToDraft; onChange: typeof onChange } | null>(null);
+  /** The picture being read. Another one, typing an ID, or leaving makes its result useless. */
+  const picture = useRef<File | null>(null);
+  const latest = useRef({ value, onChange });
 
-  // Reading takes a moment. The fee may be typed meanwhile, or the question left.
+  // Reading takes a moment, and the fee or the name may be typed meanwhile.
   useEffect(() => {
     latest.current = { value, onChange };
-    return () => {
-      latest.current = null;
-    };
   }, [value, onChange]);
+
+  useEffect(
+    () => () => {
+      picture.current = null;
+      setIsReading(false);
+    },
+    [setIsReading],
+  );
 
   const hasUpiId = opened.upiId || value.upiId !== '';
   const hasPhone = opened.upiPhone || value.upiPhone !== '';
@@ -54,10 +61,12 @@ export function PayTo({
 
   async function pick(file: File | undefined) {
     if (!file) return;
+    picture.current = file;
     setIsReading(true);
     setFailure(null);
     try {
       const payee = readUpiCode(await readQrCodes(file));
+      if (picture.current !== file) return;
       flushSync(() => {
         fillIn(payee);
         // A disabled button can't get the focus.
@@ -66,15 +75,14 @@ export function PayTo({
       // The button that was pressed is gone, so a keyboard would start again at the top of the page.
       if (document.activeElement === document.body) uploadButton.current?.focus({ preventScroll: true });
     } catch (e) {
+      if (picture.current !== file) return;
       setIsReading(false);
-      if (latest.current?.value.upiId !== value.upiId) return;
       setFailure(errorMessage(e, 'Could not read the picture. Check your connection and try again.'));
     }
   }
 
-  /** What was typed while the picture was being read stays. */
+  /** A name typed while the picture was being read stays. */
   function fillIn(payee: { upiId: string; payeeName: string }) {
-    if (latest.current?.value.upiId !== value.upiId) return;
     const hasNewName = latest.current.value.payeeName !== value.payeeName;
     latest.current.onChange(hasNewName ? { upiId: payee.upiId } : payee);
     setReadId(payee.upiId);
@@ -119,6 +127,7 @@ export function PayTo({
             id="pay-upiId"
             value={value.upiId}
             onChange={(e) => {
+              picture.current = null;
               setIsReading(false);
               change({ upiId: e.target.value });
             }}

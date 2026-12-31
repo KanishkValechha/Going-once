@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 /** Under the question, or stuck to the bottom of a screen too low for both. On a phone they stay above the keyboard. */
 export function QuestionButtons({
   busy,
-  isWaiting,
+  isReading,
   isLast,
   onBack,
   onSkip,
@@ -15,7 +15,7 @@ export function QuestionButtons({
 }: {
   busy: boolean;
   /** The answer isn't complete until its QR code has been read. */
-  isWaiting: boolean;
+  isReading: boolean;
   isLast: boolean;
   /** Left out on the first question. */
   onBack?: () => void;
@@ -40,7 +40,7 @@ export function QuestionButtons({
         type="submit"
         variant="ball"
         size="lg"
-        disabled={busy || isWaiting}
+        disabled={busy || isReading}
         className={cn('max-lg:flex-1', onSkip && 'max-lg:order-last')}
       >
         {submitLabel(isLast, busy)}
