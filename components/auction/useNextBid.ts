@@ -24,9 +24,10 @@ export function useNextBid({
   }
 
   const auto = nextBid(currentBid ?? undefined, minBid, minIncrement);
-  // The lowest amount the backend will take: the opening bid, or above the current one.
-  const floor = currentBid === null ? minBid : currentBid + 1;
-  const amount = typed === null ? auto : Math.round(Number(typed));
+  // The lowest whole amount the backend will take: the opening bid, or above the current one.
+  // Only an older tournament, with a fraction in its settings, needs the rounding here and below.
+  const floor = currentBid === null ? Math.ceil(minBid) : Math.floor(currentBid) + 1;
+  const amount = typed === null ? auto : Number(typed);
   const valid = typed === null || (typed.trim() !== '' && Number.isFinite(amount) && amount >= floor);
 
   const base = valid ? amount : auto;
@@ -39,8 +40,8 @@ export function useNextBid({
     isAuto: typed === null || amount === auto,
     text: typed ?? String(auto),
     setText: setTyped,
-    raise: () => setTyped(String(base + computeStep(base, minIncrement))),
-    lower: () => setTyped(String(down)),
+    raise: () => setTyped(String(Math.ceil(base + computeStep(base, minIncrement)))),
+    lower: () => setTyped(String(Math.floor(down))),
     canLower: down >= floor,
     reset: () => setTyped(null),
   };

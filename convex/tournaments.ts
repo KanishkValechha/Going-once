@@ -1,6 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, query, MutationCtx, QueryCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
+import { checkAmount } from './lib/amounts';
 import { hasTournamentAccess, requireTournamentAccess, requireUser } from './lib/auth';
 import { fillKnockout, type KnockoutChange } from './lib/knockout';
 import { MAX_ON_AIR } from './lib/limits';
@@ -199,6 +200,15 @@ function checkScoring(rules: Rules | undefined, winPoints: number | undefined) {
   }
 }
 
+type AuctionSettings = Partial<Pick<Doc<'tournaments'>, 'defaultBudget' | 'rosterSize' | 'minBid' | 'minBidIncrement'>>;
+
+function checkAuctionSettings(next: AuctionSettings, saved: AuctionSettings = {}) {
+  checkAmount('purse', next.defaultBudget, saved.defaultBudget);
+  checkAmount('squad', next.rosterSize, saved.rosterSize);
+  checkAmount('minBid', next.minBid, saved.minBid);
+  checkAmount('step', next.minBidIncrement, saved.minBidIncrement);
+}
+
 const formatValidator = v.union(
   v.literal('single_elimination'),
   v.literal('round_robin'),
@@ -220,6 +230,7 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     checkScoring(args.rules, undefined);
+    checkAuctionSettings(args);
     await requirePlaceOnAir(ctx);
     const sport = args.sport ?? 'other';
     const tournamentId = await ctx.db.insert('tournaments', {
@@ -270,6 +281,7 @@ export const update = mutation({
     const fields = Object.fromEntries(Object.entries(patch).filter(([, val]) => val !== undefined));
 
     checkScoring(args.rules, args.winPoints);
+    checkAuctionSettings(args, tournament);
     // Sets can't be turned into goals, so the kind of scoring is fixed once a
     // match has started. Limits such as overs or best-of can still change.
     const { rules } = rulesOf(tournament);

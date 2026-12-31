@@ -102,7 +102,7 @@ describe('assigning by hand', () => {
   });
 
   test.each([-1, NaN, Infinity, -Infinity])('is refused at a price of %s', async (price) => {
-    await expect(assign(a, price)).rejects.toThrow('Enter a price of 0 or more');
+    await expect(assign(a, price)).rejects.toThrow('The price');
     expect(await money()).toEqual(untouched);
   });
 

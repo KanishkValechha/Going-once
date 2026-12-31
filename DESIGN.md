@@ -277,6 +277,9 @@ Convex hides the text of a plain `Error` in production. Throw `ConvexError` for 
 should read, in the browser too. `errorMessage()` and `attempt()` show only that text. For any other
 error they show the fallback you pass, so say what to do next if there is something to do.
 
+Check amounts and squad sizes with `amountProblem()` from `convex/lib/amounts.ts`, in the form and on the server. Give the
+field `step="any"`, or the browser refuses to save an older tournament's fraction that nobody touched.
+
 ### Closing a form
 
 A form in a dialog asks "Discard your changes?" when it is closed with something unsaved in it, by a tap outside, Escape,

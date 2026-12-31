@@ -1,6 +1,7 @@
 import { ConvexError, v, type Infer } from 'convex/values';
 import { mutation, query, QueryCtx, MutationCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
+import { checkAmount } from './lib/amounts';
 import { requireTournamentAccess } from './lib/auth';
 import { budgetStatus, canTeamAfford, isSquadFull, maxAffordableBid, playerMinBid } from './lib/budget';
 import { captainInTheWay, listCaptains, otherCaptain } from './lib/captains';
@@ -266,7 +267,8 @@ export const placeBid = mutation({
     if (!tournament) throw new ConvexError('Tournament missing');
 
     const openingBid = playerMinBid(tournament, player);
-    let amount: number;
+    const automatic = nextBid(state.currentBid, openingBid, tournament.minBidIncrement);
+    const amount = args.overrideAmount ?? automatic;
     if (args.overrideAmount !== undefined) {
       if (state.currentBid === undefined && args.overrideAmount < openingBid) {
         throw notCounted(`Bids on ${player.name} now open at ${openingBid.toLocaleString('en-US')}`);
@@ -274,9 +276,8 @@ export const placeBid = mutation({
       if (state.currentBid !== undefined && args.overrideAmount <= state.currentBid) {
         throw new ConvexError('Override must exceed the current bid');
       }
-      amount = args.overrideAmount;
-    } else {
-      amount = nextBid(state.currentBid, openingBid, tournament.minBidIncrement);
+      // An older tournament can still have a fraction as its bid step, and that is what the console sends.
+      checkAmount('bid', args.overrideAmount, automatic);
     }
 
     // Hard limit: a team may not bid past what it can pay while still affording
