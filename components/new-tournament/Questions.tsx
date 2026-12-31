@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useMutation } from 'convex/react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
+import type { Id } from '@/convex/_generated/dataModel';
 import { useShortcuts } from '@/components/auction/useShortcuts';
 import { readDraft } from '@/components/sport/RulesFields';
 import { NewTournamentFrame } from '@/components/shell/Frames';
@@ -20,12 +21,12 @@ import { useQuestions } from './useQuestions';
 const NOT_TRIED = { step: '', times: 0 };
 
 /** Asks for a new tournament one question at a time, then creates it. */
-export function Questions() {
+export function Questions({ userId }: { userId: Id<'users'> }) {
   const create = useMutation(api.tournaments.create);
   const confirm = useConfirm();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
-  const [answers, setAnswers] = useState(loadAnswers);
+  const [answers, setAnswers] = useState(() => loadAnswers(userId));
   const [busy, setBusy] = useState(false);
   /** The question somebody tried to pass with a wrong answer, and how often. */
   const [tried, setTried] = useState(NOT_TRIED);
@@ -58,7 +59,7 @@ export function Questions() {
     if (busy) return;
     const next = { ...answers, ...patch };
     setAnswers(next);
-    storeAnswers(next);
+    storeAnswers(userId, next);
   }
 
   function goOn() {
@@ -75,7 +76,7 @@ export function Questions() {
       return;
     }
     setBusy(true);
-    const endSending = startSending(answers);
+    const endSending = startSending(userId, answers);
     const ok = await attempt(async () => {
       const id = await create({
         name: answers.name.trim(),
@@ -106,7 +107,7 @@ export function Questions() {
       destructive: true,
     });
     if (!discard) return;
-    storeAnswers(BLANK);
+    storeAnswers(userId, BLANK);
     if (await rewind()) router.replace('/admin');
   }
 
