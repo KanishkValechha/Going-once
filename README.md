@@ -30,6 +30,23 @@ npx convex run users:grantRole '{"email":"you@example.com","role":"admin"}'
 
 You get admin access when you sign in with that email. After that, admins add people at `/internal`.
 
+### Sign in on previews
+
+Every pull request gets its own site on Vercel, with its own empty Convex backend. All previews share one WorkOS
+environment, separate from production, so you create your account there once. Open a preview by its branch link, the one
+in Vercel's comment on the pull request. Sign-in always returns to that address.
+
+This is set up once:
+
+1. In Convex, open any deployment, then Settings, Integrations, WorkOS. Create a shared AuthKit environment.
+2. In Convex, under Project Settings, add these default environment variables for **Preview only**:
+   `WORKOS_CLIENT_ID` and `WORKOS_API_KEY` from that environment, and `PREVIEW_ADMIN_EMAIL`, the one email that becomes
+   an admin on new previews.
+3. In Vercel, give `WORKOS_CLIENT_ID` and `WORKOS_API_KEY` the same two values for **Preview only**. Production keeps
+   its own.
+
+A preview made before this keeps its old settings. Delete its deployment in Convex, then redeploy it in Vercel.
+
 ## Commands
 
 | Command          | What it does                                                                     |

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { api } from './_generated/api';
+import { api, internal } from './_generated/api';
 import schema from './schema';
 
 const modules = import.meta.glob('./**/*.ts');
@@ -69,5 +69,23 @@ describe('syncUser', () => {
     await vi.waitFor(() => expect(workos).toHaveBeenCalled());
     giveUp.abort(new Error('too slow'));
     await failed;
+  });
+});
+
+describe('grantPreviewAdmin', () => {
+  test('makes only the email set for previews an admin', async () => {
+    vi.stubEnv('PREVIEW_ADMIN_EMAIL', 'Sam@example.com');
+    await t.mutation(internal.users.grantPreviewAdmin, {});
+    workos.mockImplementationOnce(async () => Response.json({ email: 'someone@example.com' }));
+    expect(
+      await t.withIdentity({ tokenIdentifier: 'else', subject: 'user_else' }).action(api.users.syncUser, {}),
+    ).toBeNull();
+    await sam().action(api.users.syncUser, {});
+    expect(await sam().query(api.users.currentUser, {})).toMatchObject({ role: 'admin' });
+  });
+
+  test('changes nothing where that email is not set, as in production', async () => {
+    await t.mutation(internal.users.grantPreviewAdmin, {});
+    expect(await people()).toHaveLength(1);
   });
 });

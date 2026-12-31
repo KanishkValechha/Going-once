@@ -168,6 +168,19 @@ export const grantRole = internalMutation({
 });
 
 /**
+ * Lets the owner into a new preview, which starts with no users. `vercel.json` runs it, and Convex skips it for
+ * production. Only previews have `PREVIEW_ADMIN_EMAIL`, so anywhere else this does nothing.
+ */
+export const grantPreviewAdmin = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const email = process.env.PREVIEW_ADMIN_EMAIL;
+    if (email) await upsertUserByEmail(ctx, email, 'admin');
+    return null;
+  },
+});
+
+/**
  * Shared upsert: find a `users` row by (lowercased) email and set its role, or
  * create a pending invite row. Used by `invite`, `grantRole`, and tournament
  * member additions.
