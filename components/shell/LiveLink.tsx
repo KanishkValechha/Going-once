@@ -122,7 +122,7 @@ function LiveLinkPanel() {
         </div>
       )}
       {onAir && (
-        <Button variant="ghost" disabled={closing} onClick={() => void goOffAir()} className="self-start">
+        <Button variant="ghost" disabled={closing} onClick={() => void goOffAir()} className="-ml-4 self-start">
           <Pause /> {closing ? 'Going off air…' : 'Go off air'}
         </Button>
       )}

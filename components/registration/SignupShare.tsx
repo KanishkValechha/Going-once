@@ -53,7 +53,7 @@ export function SignupShare({ form }: { form: Doc<'registrationForms'> }) {
           </a>
         </Button>
       </ShareOptions>
-      <Button variant="ghost" disabled={busy} onClick={() => void reset()} className="self-start">
+      <Button variant="ghost" disabled={busy} onClick={() => void reset()} className="-ml-4 self-start">
         <RefreshCw /> {busy ? 'Resetting…' : 'Reset link'}
       </Button>
     </>
