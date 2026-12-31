@@ -34,7 +34,11 @@ test('white words get a darker board beside a mark, but not inside one', () => {
   expect(row([RED, 6], [CLEAR, 4], [WHITE, 3], [CLEAR, 4])).toEqual(INK);
   expect(row([CLEAR, 4], [RED, 5], [WHITE, 6], [RED, 5], [CLEAR, 4])).toEqual(WHITE);
   expect(row([RED, 6], [CLEAR, 4], [[...WHITE, 190], 3], [CLEAR, 4])).toEqual(INK);
-  const between = row([INK, 9], [CLEAR, 4], [WHITE, 2], [CLEAR, 4]);
+  const bars = Array.from({ length: 25 }, (): [number[], number][] => [
+    [INK, 2],
+    [CLEAR, 4],
+  ]).flat();
+  const between = row(...bars, [WHITE, 2], [CLEAR, 4]);
   expect(between).not.toEqual(WHITE);
   expect(between).not.toEqual(INK);
 });

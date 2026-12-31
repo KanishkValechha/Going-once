@@ -36,8 +36,10 @@ export function backing({ data }: Pixels) {
     if (brightness([...data.slice(i, i + 3)]) < 60) dark++;
   }
   if (!hasClear) return null;
-  if (white <= outline * 0.05) return WHITE;
-  return dark > outline * 0.05 ? SLATE : INK;
+  // Small words beside a big mark are a small share of the outline. Less than this is a stray pixel.
+  const few = outline * 0.01;
+  if (white <= few) return WHITE;
+  return dark > few ? SLATE : INK;
 }
 
 /**
