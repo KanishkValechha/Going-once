@@ -137,6 +137,23 @@ top of the page goes out alone, on blue. While it is open it follows the auction
 the auction stays up until the matches can replace it in one step. When you add something to it, load it in
 `app/live/page.tsx` and in `LiveScreen` instead of further down, or the room gets a spinner.
 
+## Sponsors
+
+A tournament has up to eight sponsors, and one of them can be the title sponsor. They are added in Settings, and Home links
+there. Without any, every screen is as it was before they existed.
+
+- The title sponsor is named above their logo and gets the most room. The others share one size.
+- On the live page and the sign-up page, `<SponsorBoards>` stand where the blue ends, like the boards along a pitch. The words
+  "Title sponsor" are on a tab that stands on their board. The boards take their height from `--sponsors`, so the player, the
+  bid and the score make room for them and never sit under them.
+- When the others don't fit in one row, the rows take turns every eight seconds. The title sponsor stays. With reduced motion
+  they change without rolling.
+- Between players on the big screen, and in anything saved, `<SponsorSheet>` shows everyone at once on white. In a
+  saved table or the squads PDF the title sponsor is at the top and the others at the end.
+- Never crop, stretch or recolour a logo. `prepareLogo()` cuts away the empty space around it and finds its background colour,
+  which fills the rest of the board. `fitLogo()` gives wide and tall logos the same area.
+- Every logo is stored as a JPEG made in the browser, because an SVG can carry scripts.
+
 ## Landing page
 
 One 3D court from top to bottom, with a ball that follows the scroll. Each `data-stop` section is one stop, and its height
@@ -232,8 +249,8 @@ landing page and the page for a wrong link go without, since nothing on them is 
    to that. A question that replaces what was on the screen calls `ignoreSecondTap()`.
 7. **Motion marks a change, or explains a choice.** The bid pops, the SOLD stamp lands, the live dot blinks. A picture
    that explains a choice, like the formats for a new tournament, plays once when it is picked, takes about five seconds
-   and stops on a frame that says it all. Reduced motion shows only that frame. Nothing else
-   moves. A number is never faded out, not even for a frame, and reduced-motion settings turn it all off.
+   and stops on a frame that says it all. Reduced motion shows only that frame. Sponsors' boards take turns, below
+   everything people came to read. Nothing else moves. A number is never faded out, not even for a frame, and reduced-motion settings turn it all off.
 
 ## Sharing
 
@@ -250,7 +267,7 @@ results of the latest knockout round, the table, or an invitation when nothing h
 - The menu shows the message before it goes. The live link panel only sends an invitation, or the
   champion once there is one.
 - Instagram takes pictures, not links, so it gets `<SharePoster>`: a 9 by 16 picture with a QR code,
-  which also works as a WhatsApp status.
+  which also works as a WhatsApp status. With sponsors it is `<SponsoredPoster>`, where they get the lower part.
 - App colours stay on the buttons that open those apps. WhatsApp green carries ink text, because white
   on it is too faint to read.
 - A closed link isn't offered. While a tournament is off air the Table page only saves an image.
@@ -316,6 +333,8 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Squad size that fits the numbers  | `<FitSquads>`                         |
 | Still loading                     | `<LoadingNote>`, under a real band    |
 | Share a tournament                | `<ShareButton>`, `<ShareOptions>`     |
+| Sponsors on a page                | `<SponsorBoards>`                     |
+| Sponsors in a saved picture       | `<SponsorSheet>`                      |
 | Dialog, or bottom sheet on phones | `<Dialog>`                            |
 | Form in a dialog                  | `<FormDialog>`, with `data-unsaved`   |
 
@@ -360,5 +379,6 @@ Follow it when another form gets that long.
 - **Stages**: Setting up, Auction, Matches, Finished.
 - **Places**: Home, Squads, Auction, Matches, Table.
 - **Captain**: who leads a team. Each team has one, so there are never more captains than teams.
+- **Title sponsor**: the one sponsor who comes first. Everyone else is just a sponsor, with no other levels.
 - **Sign-ups**: people who filled in the registration form. They become players once approved.
 - Use sentence case. Say points, not credits. Say sold and unsold, not won and passed.

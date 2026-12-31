@@ -1,3 +1,4 @@
+import type { Sponsor } from '@/components/sponsors/SponsorsProvider';
 import { LOGO_BYTES } from '@/convex/lib/sponsors';
 
 /** Big enough to stay sharp on a projector. */
@@ -71,6 +72,24 @@ const hex = (color: number[]) => `#${color.map((channel) => channel.toString(16)
 export function isDark(color: string) {
   const [red, green, blue] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
   return red * 0.299 + green * 0.587 + blue * 0.114 < 150;
+}
+
+/** The space around a logo that brings its own background colour, in `em`. */
+const PADDING = 0.6;
+
+/**
+ * How large to draw a logo on white, in `em`. Wide and tall logos get about the same area, so no sponsor looks bigger
+ * than another. One with its own background colour keeps it, as a card. `box` is the most room it may take.
+ */
+export function fitLogo(
+  { logoUrl, logoColor = '#ffffff', logoRatio = 1 }: Pick<Sponsor, 'logoUrl' | 'logoColor' | 'logoRatio'>,
+  box: [width: number, height: number],
+) {
+  if (!logoUrl) return { width: box[0], height: box[1], padding: 0 };
+  const padding = logoColor === '#ffffff' ? 0 : PADDING;
+  const [most, tallest] = box.map((side) => side - padding * 2);
+  const width = Math.min(Math.sqrt(most * tallest * 0.55 * logoRatio), most, tallest * logoRatio);
+  return { width: width + padding * 2, height: width / logoRatio + padding * 2, padding };
 }
 
 /**

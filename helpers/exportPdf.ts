@@ -1,7 +1,9 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { G, LOGO_BOX, LOGO_RATIO, ONE, WORDS } from '@/components/brand/paths';
+import type { Sponsor } from '@/components/sponsors/SponsorsProvider';
 import { formatAmount } from './format';
+import { drawSponsors } from './pdfSponsors';
 
 /** Shape returned by `api.exports.auctionSummary`. */
 type AuctionSummary = {
@@ -37,12 +39,15 @@ async function logoPng(): Promise<string> {
   return canvas.toDataURL('image/png');
 }
 
+/** jspdf-autotable records where the last table ended. */
+const tableEnd = (doc: jsPDF) => (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
+
 /**
- * Build and download the auction-results PDF: a blue heading, then one block per
- * team (captain, spend, remaining budget, full roster table), then any unsold
- * players. Text is drawn natively so it stays crisp and selectable.
+ * Build and download the auction-results PDF: a blue heading, the title sponsor,
+ * then one block per team (captain, spend, remaining budget, full roster table),
+ * any unsold players and the other sponsors. Text is drawn natively so it stays crisp and selectable.
  */
-export async function downloadAuctionPdf(summary: AuctionSummary) {
+export async function downloadAuctionPdf(summary: AuctionSummary, sponsors: Sponsor[]) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 40;
@@ -65,7 +70,12 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
     bandHeight - 20,
   );
 
-  let cursorY = bandHeight + 36;
+  let cursorY = await drawSponsors(
+    doc,
+    'Title sponsor',
+    sponsors.filter((s) => s.isTitle),
+    bandHeight + 36,
+  );
 
   for (const team of summary.teams) {
     // Keep a team's heading with at least its first rows on the same page.
@@ -119,8 +129,7 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
       theme: 'striped',
     });
 
-    // jspdf-autotable records where the last table ended.
-    cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 26;
+    cursorY = tableEnd(doc) + 26;
   }
 
   if (summary.unsold.length > 0) {
@@ -141,7 +150,11 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
       headStyles: { fillColor: [77, 92, 120], textColor: '#ffffff', fontStyle: 'bold' },
       theme: 'striped',
     });
+    cursorY = tableEnd(doc) + 26;
   }
+
+  const others = sponsors.filter((s) => !s.isTitle);
+  await drawSponsors(doc, others.length === 1 ? 'Sponsor' : 'Sponsors', others, cursorY + 10);
 
   // Footer page numbers.
   const pageCount = doc.getNumberOfPages();
