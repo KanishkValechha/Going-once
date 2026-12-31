@@ -50,28 +50,28 @@ export function ChoiceList({
   return (
     <>
       <ul className="flex flex-col gap-2">
-        {boxes.map((choice, i) => (
-          <li key={i} className="relative">
+        {boxes.map((choice, index) => (
+          <li key={index} className="relative">
             <Input
-              id={i === 0 ? id : undefined}
-              aria-label={`Choice ${i + 1}`}
-              {...(i === 0 && invalid)}
+              id={index === 0 ? id : undefined}
+              aria-label={`Choice ${index + 1}`}
+              {...(index === 0 && invalid)}
               value={choice}
               maxLength={LIMITS.option}
               autoComplete="off"
               enterKeyHint="next"
-              placeholder={i === 0 ? 'First choice' : 'Add another'}
-              onChange={(event) => replace(i, event.target.value)}
-              onPaste={(event) => paste(event, i)}
-              onKeyDown={(event) => goToNext(event, i)}
+              placeholder={index === 0 ? 'First choice' : 'Add another'}
+              onChange={(event) => replace(index, event.target.value)}
+              onPaste={(event) => paste(event, index)}
+              onKeyDown={(event) => goToNext(event, index)}
               className="pr-12"
             />
-            {i < choices.length && (
+            {index < choices.length && (
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Remove ${choice || `choice ${i + 1}`}`}
-                onClick={() => replace(i)}
+                aria-label={`Remove ${choice || `choice ${index + 1}`}`}
+                onClick={() => replace(index)}
                 className="absolute top-0 right-0"
               >
                 <X />

@@ -220,14 +220,16 @@ export function cleanConfig(config: FormConfig): FormConfig {
   };
 }
 
+function howToAnswer(type: CustomField['type']): string {
+  if (type === 'checkbox') return 'tick';
+  return hasOptions(type) ? 'pick an option for' : 'fill in';
+}
+
 /** Check one custom answer and return its display text, or null if it was left blank. */
 function cleanAnswer(field: CustomField, input: string[]): string | null {
   const values = input.map((value) => value.trim()).filter(Boolean);
   if (values.length === 0) {
-    if (field.required) {
-      const act = field.type === 'checkbox' ? 'tick' : hasOptions(field.type) ? 'pick an option for' : 'fill in';
-      fail(`Please ${act} "${field.label}".`);
-    }
+    if (field.required) fail(`Please ${howToAnswer(field.type)} "${field.label}".`);
     return null;
   }
   if (field.type === 'multiselect') {

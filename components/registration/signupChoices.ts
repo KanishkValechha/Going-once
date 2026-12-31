@@ -80,8 +80,8 @@ export function feeProblem({
   try {
     cleanConfig({ ...DEFAULT_CONFIG, feeAmount: Number(feeAmount), upiId, payeeName });
     return null;
-  } catch (e) {
-    if (e instanceof ConvexError) return { field: 'upiId', text: String(e.data) };
-    throw e;
+  } catch (error) {
+    if (error instanceof ConvexError) return { field: 'upiId', text: String(error.data) };
+    throw error;
   }
 }

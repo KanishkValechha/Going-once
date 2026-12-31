@@ -60,7 +60,7 @@ export function SignupQuestions({
     <fieldset>
       <legend>{question}</legend>
       <div className="grid grid-cols-2 gap-2">
-        {CHOICES.map(({ key, label }, i) => {
+        {CHOICES.map(({ key, label }, index) => {
           const isAsked = value.asks.includes(key);
           return (
             <div
@@ -79,7 +79,7 @@ export function SignupQuestions({
                   className="size-5 shrink-0 accent-court outline-none"
                 />
                 <span className="flex-1">{label}</span>
-                {hasKeys && <Kbd>{i + 1}</Kbd>}
+                {hasKeys && <Kbd>{index + 1}</Kbd>}
               </label>
               {key === 'role' && isAsked && (
                 <RolesDialog
