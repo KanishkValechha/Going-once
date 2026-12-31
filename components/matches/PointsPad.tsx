@@ -258,6 +258,7 @@ function ScorePanel({
       ) : (
         <input
           autoFocus
+          data-own-escape
           inputMode="numeric"
           pattern="[0-9]*"
           maxLength={4}
@@ -268,10 +269,7 @@ function ScorePanel({
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setDraft(null);
-            }
+            if (e.key === 'Escape') setDraft(null);
           }}
           className="figure h-20 w-full rounded-lg border-2 short:h-16 border-court bg-surface text-center text-6xl focus-visible:outline-none"
         />

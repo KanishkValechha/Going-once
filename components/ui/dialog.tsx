@@ -36,6 +36,11 @@ function keepOpenUnderOthers(e: { detail: { originalEvent: Event }; preventDefau
   if (target instanceof Element && target.closest(others)) e.preventDefault();
 }
 
+/** Radix hears Escape before the field does, so the field can't stop it. It says `data-own-escape` instead. */
+function leaveEscapeToField(e: KeyboardEvent) {
+  if (e.target instanceof Element && e.target.closest('[data-own-escape]')) e.preventDefault();
+}
+
 /**
  * A sheet that slides up from the bottom on phones and a centred dialog from
  * `sm` up. Put actions in <DialogFooter>, which sticks to the bottom edge so
@@ -48,6 +53,7 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
       <DialogPrimitive.Content
         data-slot="dialog-content"
         onInteractOutside={keepOpenUnderOthers}
+        onEscapeKeyDown={leaveEscapeToField}
         className={cn(
           'fixed z-50 flex flex-col gap-5 overflow-y-auto overscroll-contain bg-popover p-5 shadow-float duration-200',
           'inset-x-0 bottom-0 max-h-[92dvh] rounded-t-3xl pb-[max(1.25rem,env(safe-area-inset-bottom))]',
