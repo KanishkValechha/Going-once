@@ -46,6 +46,11 @@ html:has(.page) {
   padding: 22px var(--gutter);
   pointer-events: none;
 }
+/* What the footer covers stays out of sight when the page is pulled up past its end. */
+.header[inert],
+.nav[inert] {
+  visibility: hidden;
+}
 /* The top button only shows while the big ones on the first and last screens are out of sight. */
 .corner {
   visibility: hidden;
@@ -690,8 +695,9 @@ html:has(.page) {
     text-underline-offset: 4px;
   }
 }
+/* As tall as the last stop reaches behind it. Any shorter, and that stop shows below it once the address bar is away. */
 .footer {
-  min-height: 100svh;
+  min-height: 100vh;
   position: relative;
   z-index: 2;
   overflow: hidden;

@@ -3,7 +3,7 @@ import { clamp, ease, lerp, span } from '@/components/landing/kit';
 import { BEATS, FINAL_BEATS, OWN, beatAt, gameAt, hasScored, pose, type Spot } from '@/components/landing/story';
 import type { Room } from '@/components/landing/court/frame';
 import { followScroll, type Asked, type Court } from '@/components/landing/followScroll';
-import { LEAVE, arriveAt, coveredBy, fromLine, keep, stopsOf, topOf } from '@/components/landing/scroll';
+import { LEAVE, arriveAt, coveredBy, fromLine, keep, stopsOf, topOf, topOfLogo } from '@/components/landing/scroll';
 
 /** Seconds words take to fade. It runs on a clock, so wherever the page stops they are never left half there. */
 const FADE = 0.2;
@@ -241,7 +241,7 @@ export function runCourt(
       scored: hasScored(through(2)),
       chase: FINAL_BEATS.findLastIndex((b) => through(3) >= b),
       between: spot.leg > 0 ? { at: spot.at, back } : null,
-      covered: coveredBy(end, ceiling, chapters),
+      covered: coveredBy(end, topOfLogo(bar), chapters.getBoundingClientRect().top),
       midway: words[0].hasAttribute('data-gone') && end > window.innerHeight * 0.7,
       scrolled,
     });

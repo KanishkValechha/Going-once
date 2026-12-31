@@ -14,20 +14,19 @@ export const CODE = 0.24;
 /** How far through a sport its score is in and everything rests. */
 export const SCORED = 0.76;
 
+export const topOfLogo = (bar: HTMLElement) => bar.querySelector('button')!.getBoundingClientRect().top;
 export const stopsOf = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[data-stop]')];
 
 /** How much of a section plays its stop, in pixels. The rest is the way to the next one: `data-leg`, in screens. */
 export const dwellOf = (el: HTMLElement) => el.offsetHeight - window.innerHeight * Number(el.dataset.leg ?? 1);
 
-/** Half covered, a link can no longer be read, so that is when it stops working. */
-const middleOf = (el: HTMLElement) => {
-  const { top, height } = el.getBoundingClientRect();
-  return top + height / 2;
-};
-/** What the footer has slid over, with its top at `end`: nothing, the chapters, or the top bar too. */
-export function coveredBy(end: number, barHeight: number, chapters: HTMLElement) {
-  if (end < barHeight) return 2;
-  return end < middleOf(chapters) ? 1 : 0;
+/**
+ * What the footer has slid over, with its top at `end`: nothing, the chapters, or the logo too. Only what is out of
+ * sight altogether stops working, so nobody taps a button that is there and does nothing.
+ */
+export function coveredBy(end: number, logoTop: number, chaptersTop: number) {
+  if (end <= logoTop) return 2;
+  return end <= chaptersTop ? 1 : 0;
 }
 
 /** Reads the scroll position as a stop on the court, and how far through it we are. */

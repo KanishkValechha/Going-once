@@ -3,7 +3,7 @@ import { siteCode } from '@/components/landing/kit';
 import { BEATS, FINAL_BEATS, GAMES } from '@/components/landing/story';
 import type { Asked, Court } from '@/components/landing/followScroll';
 import { runCourt, type Showing } from '@/components/landing/runCourt';
-import { SCORED, coveredBy, dwellOf, stopsOf } from '@/components/landing/scroll';
+import { SCORED, coveredBy, dwellOf, stopsOf, topOfLogo } from '@/components/landing/scroll';
 import { useMedia, useReducedMotion } from '@/helpers/useMedia';
 
 /** Too small to hold a scene and its words at once, as a phone-size page is at high zoom. It gets the plain page. */
@@ -136,7 +136,7 @@ export function useCourt() {
       const end = footer.getBoundingClientRect().top;
       const at = sections.findLastIndex((el) => el.getBoundingClientRect().top < barHeight + 12);
       setStop(Math.max(0, at));
-      setCovered(coveredBy(end, barHeight, chapters.current!));
+      setCovered(coveredBy(end, topOfLogo(bar.current!), chapters.current!.getBoundingClientRect().top));
       setMidway(at > 0 && end > window.innerHeight * 0.7);
     };
     follow();
