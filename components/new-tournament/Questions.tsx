@@ -168,7 +168,7 @@ function focusAnswer(form: HTMLFormElement) {
 function focusProblem(form: HTMLFormElement) {
   const inputs = [...form.querySelectorAll('input')];
   const wrong =
-    inputs.find((input) => input.ariaInvalid === 'true') ??
+    form.querySelector<HTMLElement>('[aria-invalid="true"]') ??
     inputs.find((input) => !input.value || !input.checkValidity());
   (wrong ?? inputs[0]).focus();
   // The buttons at the bottom of a small phone would cover it.

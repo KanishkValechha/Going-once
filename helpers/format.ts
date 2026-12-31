@@ -55,6 +55,11 @@ export function formatDateTimeZone(ms: number): string {
   });
 }
 
+/** A 10-digit mobile number the way people read it out, e.g. "98765 43210". */
+export function formatPhone(phone: string): string {
+  return `${phone.slice(0, 5)} ${phone.slice(5)}`;
+}
+
 /** Format real money, as opposed to auction points, e.g. "₹1,500". */
 export function formatRupees(n: number): string {
   return new Intl.NumberFormat('en-IN', {

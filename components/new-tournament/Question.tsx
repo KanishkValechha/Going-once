@@ -23,7 +23,7 @@ const HINT: Record<Step, string> = {
   rules: 'The usual rules. Change what’s different.',
   auction: 'No auction, or not sure yet? Skip this. You can set it later.',
   signup: 'They sign up from a link you share. Name and mobile number are always asked.',
-  fee: 'Players pay you by UPI. Your UPI ID is in Google Pay, PhonePe or Paytm, under your profile.',
+  fee: 'Players pay you by UPI. Your QR code is in Google Pay, PhonePe or Paytm.',
 };
 
 function titleOf(step: Step, { sport }: Answers): string {
@@ -31,7 +31,7 @@ function titleOf(step: Step, { sport }: Answers): string {
   if (step === 'sport') return 'What are you playing?';
   if (step === 'rules') return sport === 'other' ? 'How do you keep score?' : 'How long is a match?';
   if (step === 'auction') return 'How much can each team spend?';
-  return step === 'signup' ? 'What should players fill in?' : 'How much is the entry fee?';
+  return step === 'signup' ? 'What should players fill in?' : 'What’s the entry fee?';
 }
 
 /** One question, with where it comes in the row of them. */

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Calendar, Camera, ChevronDown, IndianRupee } from 'lucide-react';
+import { Calendar, Camera, ChevronDown, IndianRupee, Smartphone } from 'lucide-react';
 import {
   CHOICES,
   feeProblem,
@@ -9,9 +9,9 @@ import {
   type SignupChoices,
 } from '@/components/registration/signupChoices';
 import { QrCode } from '@/components/share/QrCode';
-import type { CustomField } from '@/convex/lib/registration';
+import { normalizePhone, type CustomField } from '@/convex/lib/registration';
 import type { Sport } from '@/convex/lib/sports';
-import { formatRupees } from '@/helpers/format';
+import { formatPhone, formatRupees } from '@/helpers/format';
 import { buildUpiUri } from '@/helpers/upi';
 import { cn } from '@/lib/utils';
 
@@ -103,13 +103,14 @@ export function FeePicture({
   /** Off right under a picture that has the name already. */
   hasTitle?: boolean;
 }) {
-  const { upiId, payeeName } = choices;
+  const { upiId, upiPhone, payeeName } = choices;
+  const phone = normalizePhone(upiPhone);
   const amount = Number(choices.feeAmount);
   const isReady = feeProblem(choices) === null;
   return (
     <PlayersPhone name={hasTitle ? name : undefined}>
       <div className="flex items-center gap-4 lg:gap-6">
-        {isReady ? (
+        {isReady && upiId.trim() ? (
           <QrCode
             url={buildUpiUri({
               upiId: upiId.trim(),
@@ -122,7 +123,11 @@ export function FeePicture({
           />
         ) : (
           <div className="flex size-24 short:size-16 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-input text-muted-foreground lg:size-44">
-            <IndianRupee className="size-8 lg:size-12" aria-hidden />
+            {phone ? (
+              <Smartphone className="size-8 lg:size-12" aria-hidden />
+            ) : (
+              <IndianRupee className="size-8 lg:size-12" aria-hidden />
+            )}
           </div>
         )}
         <div className="min-w-0">
@@ -132,13 +137,17 @@ export function FeePicture({
           <p className="truncate text-[0.9375rem] text-muted-foreground lg:text-lg">
             to {payeeName.trim() || 'your name'}
           </p>
-          <p className={cn('font-semibold break-all lg:text-lg', !upiId && 'text-muted-foreground')}>
-            {upiId || 'name@bank'}
-          </p>
+          {(upiId || !phone) && (
+            <p className={cn('font-semibold break-all lg:text-lg', !upiId && 'text-muted-foreground')}>
+              {upiId || 'name@bank'}
+            </p>
+          )}
+          {phone && <p className="font-semibold tabular-nums lg:text-lg">{formatPhone(phone)}</p>}
         </div>
       </div>
       <p className="mt-3 border-t border-border pt-2.5 short:mt-2 short:pt-2 text-[0.9375rem] lg:mt-6 lg:pt-5 lg:text-lg">
-        Check the UPI ID letter by letter. Players add a screenshot of the payment.
+        {phone && !upiId ? 'Check every digit.' : 'Check the UPI ID letter by letter.'}{' '}
+        <span className="short:hidden">Players add a screenshot of the payment.</span>
       </p>
     </PlayersPhone>
   );

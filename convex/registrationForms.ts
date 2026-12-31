@@ -102,6 +102,7 @@ export const publicForm = query({
       description: form.description,
       feeAmount: form.feeAmount,
       upiId: form.upiId,
+      upiPhone: form.upiPhone,
       payeeName: form.payeeName,
       utrMode: form.utrMode,
       screenshotMode: form.screenshotMode,

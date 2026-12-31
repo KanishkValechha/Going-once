@@ -1,12 +1,4 @@
-import { ConvexError } from 'convex/values';
-import {
-  cleanConfig,
-  DEFAULT_CONFIG,
-  isFee,
-  LIMITS,
-  type CustomField,
-  type FormConfig,
-} from '@/convex/lib/registration';
+import { isFee, LIMITS, payToProblem, type CustomField, type FormConfig } from '@/convex/lib/registration';
 import { SPORTS, type Sport } from '@/convex/lib/sports';
 
 /** What a new form can ask with one tap. The full editor has the rest. */
@@ -28,6 +20,7 @@ export type SignupChoices = {
   questions: CustomField[];
   feeAmount: string;
   upiId: string;
+  upiPhone: string;
   payeeName: string;
 };
 
@@ -38,6 +31,7 @@ export const NAME_AND_NUMBER: SignupChoices = {
   questions: [],
   feeAmount: '',
   upiId: '',
+  upiPhone: '',
   payeeName: '',
 };
 
@@ -58,7 +52,7 @@ export const rolesOf = ({ roles }: SignupChoices, sport: Sport) => roles ?? SPOR
 
 /** The form behind the choices. Whatever was ticked, players have to answer. */
 export function toFormConfig(choices: SignupChoices, sport: Sport): FormConfig {
-  const { asks, questions, feeAmount, upiId, payeeName } = choices;
+  const { asks, questions, feeAmount, upiId, upiPhone, payeeName } = choices;
   const has = (key: ChoiceKey) => asks.includes(key);
   return {
     photoMode: has('photo') ? 'required' : 'off',
@@ -66,22 +60,14 @@ export function toFormConfig(choices: SignupChoices, sport: Sport): FormConfig {
     customFields: [...(has('age') ? [AGE] : []), ...(has('shirt') ? [SHIRT] : []), ...questions],
     utrMode: 'optional',
     screenshotMode: 'required',
-    ...(has('fee') && { feeAmount: Number(feeAmount), upiId, payeeName }),
+    ...(has('fee') && { feeAmount: Number(feeAmount), upiId, upiPhone, payeeName }),
   };
 }
 
 /** What to change before players can be asked for money, and in which field. */
-export function feeProblem({
-  feeAmount,
-  upiId,
-  payeeName,
-}: SignupChoices): { field: 'feeAmount' | 'upiId'; text: string } | null {
-  if (!isFee(Number(feeAmount))) return { field: 'feeAmount', text: 'Enter a fee from ₹1 to ₹1,00,000.' };
-  try {
-    cleanConfig({ ...DEFAULT_CONFIG, feeAmount: Number(feeAmount), upiId, payeeName });
-    return null;
-  } catch (error) {
-    if (error instanceof ConvexError) return { field: 'upiId', text: String(error.data) };
-    throw error;
+export function feeProblem(choices: SignupChoices) {
+  if (!isFee(Number(choices.feeAmount))) {
+    return { field: 'feeAmount', text: 'Enter a fee from ₹1 to ₹1,00,000.' } as const;
   }
+  return payToProblem(choices);
 }

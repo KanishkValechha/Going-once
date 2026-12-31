@@ -67,6 +67,9 @@ question. The files are in `components/new-tournament`: `answers.ts` has the ans
 - A playing role is picked from a dropdown that starts with the sport's own roles. "Add your own" adds any other question,
   starting as a dropdown with its choices in view. Both open in a dialog, so the question itself stays one screen.
 - The entry fee is a question of its own, so nobody shares a free form by mistake. Its picture has the real payment QR code.
+- `<PayTo>` asks where the fee goes, here and in "Edit the form". Uploading a QR code is the one big button. A UPI ID and a
+  phone number are links under it, and their fields only show once somebody wants them. We keep the ID and the name from the
+  code, never the picture. A phone number can't go in a QR code, so players copy it.
 - Show, don't explain. A picture uses the real rules: the highest bid from `convex/lib/budget.ts` and the next
   bid from `convex/lib/increment.ts`. When one of those changes, so does the picture.
 - Picking an answer never goes on by itself, because the picture shows what it means after the pick. It also never moves
@@ -320,6 +323,7 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Nothing here yet                  | `<EmptyState>`                        |
 | List of choices to edit           | `<ChoiceList>`                        |
 | Share or edit the sign-up form    | `<InvitePlayers>`, `<SignupForm>`     |
+| Where the entry fee goes          | `<PayTo>`                             |
 | Squad size that fits the numbers  | `<FitSquads>`                         |
 | Still loading                     | `<LoadingNote>`, under a real band    |
 | Share a tournament                | `<ShareButton>`, `<ShareOptions>`     |

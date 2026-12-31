@@ -47,7 +47,9 @@ export const formConfigFields = {
   maxPlayers: v.optional(v.number()),
   // In rupees. Absent means free. Unrelated to auction points.
   feeAmount: v.optional(v.number()),
+  // Where the fee goes. One of the two is enough.
   upiId: v.optional(v.string()),
+  upiPhone: v.optional(v.string()),
   payeeName: v.optional(v.string()),
   utrMode: fieldModeValidator,
   screenshotMode: fieldModeValidator,
@@ -141,8 +143,25 @@ export function isFee(amount: number): boolean {
   return amount >= 1 && amount <= LIMITS.fee && isWholePaise;
 }
 
-function isUpiId(value: string): boolean {
+export function isUpiId(value: string): boolean {
   return /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/.test(value);
+}
+
+/** What to put right about where the fee goes, or null. Nothing filled in is the problem of the QR code, the easiest way. */
+export function payToProblem({
+  upiId,
+  upiPhone,
+}: Pick<FormConfig, 'upiId' | 'upiPhone'>): { field: 'qr' | 'upiId' | 'upiPhone'; text: string } | null {
+  if (upiId?.trim() && !isUpiId(upiId.trim())) {
+    return { field: 'upiId', text: "That UPI ID doesn't look right. It should look like name@bank." };
+  }
+  if (upiPhone?.trim() && !normalizePhone(upiPhone)) {
+    return { field: 'upiPhone', text: 'The phone number for UPI must be a 10-digit Indian mobile number.' };
+  }
+  if (!upiId?.trim() && !upiPhone?.trim()) {
+    return { field: 'qr', text: 'Add your QR code, UPI ID or phone number, so players know where to pay.' };
+  }
+  return null;
 }
 
 function isRealDate(value: string): boolean {
@@ -178,13 +197,14 @@ export function cleanConfig(config: FormConfig): FormConfig {
 
   const upiId = config.upiId?.trim() || undefined;
   const payeeName = config.payeeName ? cleanText(config.payeeName) || undefined : undefined;
-  if (upiId && !isUpiId(upiId)) fail("That UPI ID doesn't look right. It should look like name@bank.");
+  const payTo = payToProblem(config);
+  // Without a fee there is nothing to pay, so nothing is missing.
+  if (payTo && (payTo.field !== 'qr' || feeAmount !== undefined)) fail(payTo.text);
   if (payeeName) checkLength(payeeName, LIMITS.name, 'The payee name');
   if (feeAmount !== undefined) {
     if (!isFee(feeAmount)) {
       fail('The entry fee must be from ₹1 to ₹1,00,000. Leave it empty if entry is free.');
     }
-    if (!upiId) fail('Add the UPI ID players should pay the entry fee to.');
   }
 
   if (config.customFields.length > LIMITS.customFields) {
@@ -211,6 +231,7 @@ export function cleanConfig(config: FormConfig): FormConfig {
     maxPlayers,
     feeAmount,
     upiId,
+    upiPhone: normalizePhone(config.upiPhone ?? '') ?? undefined,
     payeeName,
     utrMode: config.utrMode,
     screenshotMode: config.screenshotMode,
