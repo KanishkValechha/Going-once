@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ArrowLeftRight, Undo2 } from 'lucide-react';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { useTeamIdentity } from '@/components/teams/TeamsProvider';
@@ -221,10 +222,18 @@ function ScorePanel({
   const bib = useTeamIdentity(teamId, name)?.bib ?? NEUTRAL_BIB;
   // Somebody else may end the set while a score is being typed, so it remembers which set it is for.
   const [draft, setDraft] = useState<{ text: string; period?: number } | null>(null);
+  const scoreButton = useRef<HTMLButtonElement>(null);
 
   function commit() {
     if (draft?.text && Number(draft.text) !== score) onSet(clampScore(Number(draft.text)), draft.period);
     setDraft(null);
+  }
+
+  /** For the keyboard. After a tap elsewhere, focus belongs where the person tapped. */
+  function backToScore(leaveField: () => void) {
+    // The button is only back on the page once this has rendered.
+    flushSync(leaveField);
+    scoreButton.current?.focus();
   }
 
   const digits = String(score).length;
@@ -240,6 +249,7 @@ function ScorePanel({
       </div>
       {draft === null ? (
         <button
+          ref={scoreButton}
           type="button"
           onClick={() => setDraft({ text: String(score), period })}
           aria-label={`${name} score ${score}. Type a score`}
@@ -268,8 +278,12 @@ function ScorePanel({
           onChange={(e) => setDraft({ ...draft, text: e.target.value.replace(/\D/g, '') })}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape') setDraft(null);
+            if (e.key === 'Enter') {
+              // Or the same key press also presses the score button, which opens the field again.
+              e.preventDefault();
+              backToScore(commit);
+            }
+            if (e.key === 'Escape') backToScore(() => setDraft(null));
           }}
           className="figure h-20 w-full rounded-lg border-2 short:h-16 border-court bg-surface text-center text-6xl focus-visible:outline-none"
         />
