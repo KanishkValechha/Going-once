@@ -110,7 +110,7 @@ function LiveLinkPanel() {
           <Button variant="ball" size="lg" disabled={busy || !!blocker || !places} onClick={() => void goOnAir()}>
             {busy ? 'Going on air…' : 'Go on air'}
           </Button>
-          {!blocker && isPlayerUp === false && isSettingUp(progress, isPlayerUp) && <ShortSquads />}
+          {!blocker && isPlayerUp !== undefined && isSettingUp(progress, isPlayerUp) && <ShortSquads />}
           {blocker ? (
             <>
               <p className="text-warning">{blocker}.</p>

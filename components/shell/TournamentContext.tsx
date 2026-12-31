@@ -7,7 +7,7 @@ import { useConvex, useQuery } from 'convex/react';
 import { getFunctionName, type FunctionReference, type FunctionReturnType } from 'convex/server';
 import { api } from '@/convex/_generated/api';
 import type { Id, TeamWithLogo, Tournament } from '@/types';
-import type { Progress } from '@/helpers/tournament';
+import { isSettingUp, type Progress } from '@/helpers/tournament';
 import { TournamentFrame } from '@/components/shell/Frames';
 import { GateScreen } from '@/components/shell/Gate';
 import { useTournamentDetail } from '@/components/shell/useTournamentDetail';
@@ -75,18 +75,19 @@ function useKeep(id: Id<'tournaments'>) {
 
 /** Loads the tournament once for every screen under /admin/[tournamentId]. */
 export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; children: ReactNode }) {
-  const onHome = usePathname() === `/admin/${id}`;
   const known = useFromDashboard(id);
   const loaded = useQuery(api.tournaments.get, { tournamentId: id });
   const tournament = loaded === undefined ? known : loaded;
   const progress = useTournamentDetail(api.tournaments.progress, id, !!loaded) ?? known;
   const teams = useTournamentDetail(api.teams.listByTournament, id, !!loaded);
-  // Home waits for these while setting up, so they start loading with the rest. The second runs with every bid.
+  // Home waits for these while setting up. The second runs with every bid, so it stops once the auction has clearly begun.
   useTournamentDetail(api.registrationForms.get, id, !!loaded);
-  useTournamentDetail(api.auction.isPlayerUp, onHome ? id : 'skip', !!loaded);
+  const mayBeSettingUp = !progress || isSettingUp(progress, false);
+  useTournamentDetail(api.auction.isPlayerUp, mayBeSettingUp ? id : 'skip', !!loaded);
 
   const keep = useKeep(id);
 
+  const onHome = usePathname() === `/admin/${id}`;
   // Home is where the dashboard leads. It has no teams on it, only in the picture its share menu makes, so it doesn't
   // wait for them.
   const ready = !!tournament && !!progress && (!!teams || onHome);
