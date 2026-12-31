@@ -80,6 +80,8 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
   const tournament = loaded === undefined ? known : loaded;
   const progress = useTournamentDetail(api.tournaments.progress, id, !!loaded) ?? known;
   const teams = useTournamentDetail(api.teams.listByTournament, id, !!loaded);
+  // Home waits for this one while setting up, so it starts loading with the rest.
+  useTournamentDetail(api.registrationForms.get, id, !!loaded);
 
   const keep = useKeep(id);
 

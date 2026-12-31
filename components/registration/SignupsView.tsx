@@ -21,7 +21,7 @@ import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Doc } from '@/convex/_generated/dataModel';
 import { FormEditor } from '@/components/registration/FormEditor';
-import { isExpired, signupProblem } from '@/components/registration/signupProblem';
+import { isExpired, signupProblem } from '@/helpers/signupProblem';
 import { SignupShare } from '@/components/registration/SignupShare';
 import { loadUnsavedEdits } from '@/components/registration/unsavedEdits';
 import { useSignupQr } from '@/components/registration/useSignupQr';

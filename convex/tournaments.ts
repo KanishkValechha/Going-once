@@ -61,13 +61,19 @@ async function tournamentProgress(ctx: QueryCtx | MutationCtx, tournamentId: Id<
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
     .take(2000);
 
+  // Only the first, so later bids don't run this again.
+  const firstBid = await ctx.db
+    .query('bids')
+    .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
+    .first();
+
   const sold = players.filter((p) => p.status === 'sold');
   const playable = matches.filter((m) => m.teamAId && m.teamBId);
   return {
     teamCount: teams.length,
     playerCount: players.length,
     soldCount: sold.length,
-    soldCaptainCount: sold.filter((p) => p.isCaptain).length,
+    hasBids: firstBid !== null,
     poolCount: players.filter((p) => p.status === 'available').length,
     unsoldCount: players.filter((p) => p.status === 'unsold').length,
     spent: sold.reduce((s, p) => s + (p.soldPrice ?? 0), 0),

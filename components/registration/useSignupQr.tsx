@@ -6,7 +6,7 @@ import { useMutation } from 'convex/react';
 import { Pencil } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import { SignupShare } from '@/components/registration/SignupShare';
-import { signupProblem } from '@/components/registration/signupProblem';
+import { signupProblem } from '@/helpers/signupProblem';
 import { LoadingNote } from '@/components/shell/LoadingNote';
 import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';

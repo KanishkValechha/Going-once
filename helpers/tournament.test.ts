@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest';
-import type { Doc } from '@/convex/_generated/dataModel';
 import type { Tournament } from '@/types';
 import { isSettingUp, nextStep, type Progress } from './tournament';
 
@@ -7,7 +6,7 @@ const NOTHING: Progress = {
   teamCount: 0,
   playerCount: 0,
   soldCount: 0,
-  soldCaptainCount: 0,
+  hasBids: false,
   poolCount: 0,
   unsoldCount: 0,
   spent: 0,
@@ -18,14 +17,10 @@ const NOTHING: Progress = {
 };
 const cup = { _id: 'cup', rosterSize: 11, defaultBudget: 10_000, minBid: 100 } as Tournament;
 
-const formWith = (form: Partial<Doc<'registrationForms'>>) =>
-  ({ isOpen: true, pendingCount: 0, ...form }) as Doc<'registrationForms'>;
-const waiting = formWith({ pendingCount: 3 });
-
 /** Where the yellow button goes, and what the one beside it does. */
-function next(counts: Partial<Progress>, { tournament = cup, form = null as Doc<'registrationForms'> | null } = {}) {
+function next(counts: Partial<Progress>, { tournament = cup, pendingCount = 0, isClosed = false } = {}) {
   const progress = { ...NOTHING, poolCount: counts.playerCount ?? 0, ...counts };
-  const { action, second } = nextStep(progress, tournament, form);
+  const { action, second } = nextStep(progress, tournament, { pendingCount, isClosed });
   const main = typeof action === 'object' && 'href' in action ? action.href : action;
   return second ? [main, second] : [main];
 }
@@ -33,6 +28,7 @@ function next(counts: Partial<Progress>, { tournament = cup, form = null as Doc<
 const AUCTION = '/admin/cup/auction';
 const PLAYERS = '/admin/cup/squads?view=players';
 const REVIEW = '/admin/cup/squads?view=signups';
+const MATCHES = '/admin/cup/matches';
 
 describe('the next step while setting up', () => {
   test('teams and players can come in either order', () => {
@@ -44,16 +40,15 @@ describe('the next step while setting up', () => {
 
   test('people who signed up come first, until the auction or the matches begin', () => {
     const ready = { playerCount: 44, teamCount: 4 };
-    expect(next({}, { form: waiting })).toEqual([REVIEW]);
-    expect(next(ready, { form: waiting })).toEqual([REVIEW]);
-    expect(next({ ...ready, soldCount: 1 }, { form: waiting })).toEqual([AUCTION]);
-    expect(next({ teamCount: 4, matchCount: 6, playableCount: 6 }, { form: waiting })).toEqual(['/admin/cup/matches']);
+    expect(next({}, { pendingCount: 3 })).toEqual([REVIEW]);
+    expect(next(ready, { pendingCount: 3 })).toEqual([REVIEW]);
+    expect(next({ ...ready, soldCount: 1, hasBids: true }, { pendingCount: 3 })).toEqual([AUCTION]);
+    expect(next({ teamCount: 4, matchCount: 6, playableCount: 6 }, { pendingCount: 3 })).toEqual([MATCHES]);
   });
 
-  test('a form the organizer closed is not suggested again', () => {
-    const form = formWith({ isOpen: false });
-    expect(next({}, { form })).toEqual([PLAYERS]);
-    expect(next({ teamCount: 4, playerCount: 12 }, { form })).toEqual([PLAYERS]);
+  test('a form that takes nobody is not suggested', () => {
+    expect(next({}, { isClosed: true })).toEqual([PLAYERS]);
+    expect(next({ teamCount: 4, playerCount: 12 }, { isClosed: true })).toEqual([PLAYERS]);
   });
 
   test('uneven numbers offer a squad size that every team can fill, beside the main step', () => {
@@ -71,18 +66,27 @@ describe('the next step while setting up', () => {
   test('no squad is bigger than the purse can fill', () => {
     const tournament = { ...cup, defaultBudget: 1100 };
     expect(next({ teamCount: 4, playerCount: 56 }, { tournament })).toEqual([AUCTION]);
+    expect(next({ teamCount: 4, playerCount: 48 }, { tournament: { ...cup, defaultBudget: 1000 } })).toEqual([AUCTION]);
   });
 
   test('on air, when the first player may be up, nothing leads away from the auction', () => {
     const tournament = { ...cup, status: 'live' as const };
-    expect(next({ teamCount: 4, playerCount: 37 }, { tournament, form: waiting })).toEqual([AUCTION]);
+    expect(next({ teamCount: 4, playerCount: 37 }, { tournament, pendingCount: 3 })).toEqual([AUCTION]);
     expect(next({ teamCount: 4 }, { tournament })).toEqual(['signups']);
   });
 
-  test('captains given a team by hand are not the auction, but a sale or an unsold player is', () => {
-    const captains = { ...NOTHING, teamCount: 4, playerCount: 4, soldCount: 4, soldCaptainCount: 4 };
+  test('captains given a team by hand are not the auction, but a bid or an unsold player is', () => {
+    const captains = { teamCount: 4, playerCount: 4, soldCount: 4, poolCount: 0 };
+    const onAir = { ...cup, status: 'live' as const };
     expect(next(captains)).toEqual(['signups']);
-    expect(isSettingUp({ ...captains, playerCount: 44, soldCount: 5, poolCount: 39 })).toBe(false);
-    expect(isSettingUp({ ...NOTHING, teamCount: 4, playerCount: 44, poolCount: 43, unsoldCount: 1 })).toBe(false);
+    expect(next(captains, { tournament: onAir, pendingCount: 3 })).toEqual([REVIEW]);
+    const rest = { ...captains, playerCount: 37, poolCount: 33 };
+    expect(next(rest)).toEqual(['signups', { squadSize: 9 }]);
+    expect(next({ ...rest, hasBids: true })).toEqual([AUCTION]);
+    expect(isSettingUp({ ...NOTHING, ...rest, unsoldCount: 1 })).toBe(false);
+  });
+
+  test('when everybody got a team by hand, the matches are next', () => {
+    expect(next({ teamCount: 4, playerCount: 32, soldCount: 32, poolCount: 0 })).toEqual([MATCHES]);
   });
 });

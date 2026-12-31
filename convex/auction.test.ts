@@ -498,3 +498,13 @@ test('nobody comes up for bidding before there is a team to bid', async () => {
   await expect(act('revealNextPlayer')).rejects.toThrow('Add the teams');
   expect(await lot()).toMatchObject({ phase: 'idle' });
 });
+
+test('the auction counts as begun from the first bid, not when a team is given by hand', async () => {
+  const hasBids = async () => (await organizer().query(api.tournaments.progress, { tournamentId })).hasBids;
+  const captain = await addPlayer('Dev Patel');
+  await organizer().mutation(api.players.directAssign, { playerId: captain, teamId: a, price: 0 });
+  expect(await hasBids()).toBe(false);
+  await select();
+  await bid(b, 100);
+  expect(await hasBids()).toBe(true);
+});

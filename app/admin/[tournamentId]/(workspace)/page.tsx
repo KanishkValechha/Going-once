@@ -15,35 +15,40 @@ import { LiveBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatAmount } from '@/helpers/format';
 import { liveLine } from '@/helpers/matches';
+import { signupProblem } from '@/helpers/signupProblem';
 import { derivePhase, isAuctionDone, isSettingUp, nextStep, type Action, type Progress } from '@/helpers/tournament';
+import { useNow } from '@/helpers/useNow';
 import { cn } from '@/lib/utils';
 
 export default function TournamentHome() {
   const { tournament, progress } = useTournament();
   const { showQr, qr } = useSignupQr();
   const form = useTournamentQuery(api.registrationForms.get);
-  const next = nextStep(progress, tournament, form ?? null);
+  const now = useNow();
+  const isOver = tournament.status === 'completed';
+  const next = nextStep(progress, tournament, {
+    pendingCount: form?.pendingCount ?? 0,
+    isClosed: isOver || (!!form && signupProblem(form, isOver, now) !== null),
+  });
   const allPlayed = derivePhase(progress) === 'completed';
+
+  // Sign-ups can change the suggestion, so wait for them instead of changing it on screen.
+  if (form === undefined && isSettingUp(progress)) return <HomeBand label="Opening tournament" art="lines" />;
 
   return (
     <>
-      {isSettingUp(progress) && form === undefined ? (
-        // Sign-ups can change the suggestion, so wait for them instead of changing it on screen.
-        <HomeBand label="Opening tournament" art="lines" />
-      ) : (
-        <Band className="pt-6 pb-9 sm:pt-12 sm:pb-16">
-          <h1 className="display text-4xl sm:text-6xl">{next.title}</h1>
-          {progress.liveMatchCount > 0 && <LiveMatches />}
-          <p className="mt-3 max-w-md text-lg text-white/90">{next.detail}</p>
-          <div className="mt-6 flex gap-2 max-sm:flex-col">
-            <ActionButton variant="ball" action={next.action} onShowQr={showQr} />
-            {next.second && <ActionButton variant="on-court" action={next.second} onShowQr={showQr} />}
-          </div>
-        </Band>
-      )}
+      <Band className="pt-6 pb-9 sm:pt-12 sm:pb-16">
+        <h1 className="display text-4xl sm:text-6xl">{next.title}</h1>
+        {progress.liveMatchCount > 0 && <LiveMatches />}
+        <p className="mt-3 max-w-md text-lg text-white/90">{next.detail}</p>
+        <div className="mt-6 flex gap-2 max-sm:flex-col">
+          <ActionButton variant="ball" action={next.action} onShowQr={showQr} />
+          {next.second && <ActionButton variant="on-court" action={next.second} onShowQr={showQr} />}
+        </div>
+      </Band>
       {qr}
 
-      {isSettingUp(progress) && form !== undefined && (
+      {isSettingUp(progress) && (
         <PageBody className="pb-4">
           <SetupOptions suggested={next.action} onShowQr={showQr} />
         </PageBody>
@@ -52,7 +57,7 @@ export default function TournamentHome() {
         <RunOrder />
         <div className="flex flex-col gap-10 lg:pt-4">
           <LiveLinkCard />
-          {allPlayed && tournament.status !== 'completed' && (
+          {allPlayed && !isOver && (
             <section>
               <h2 className="heading mb-4 text-2xl">All matches played</h2>
               <FinishTournament />
@@ -124,7 +129,7 @@ function stages(p: Progress, base: string, rosterSize: number, signups: number):
           : `${p.teamCount} ${p.teamCount === 1 ? 'team' : 'teams'}, ${p.playerCount} ${p.playerCount === 1 ? 'player' : 'players'}`,
       note: signups > 0 ? `${signups} ${signups === 1 ? 'sign-up' : 'sign-ups'} to review` : undefined,
       href: signups > 0 ? `${base}/squads?view=signups` : `${base}/squads`,
-      done: p.teamCount >= 2 && (p.playerCount >= needed || auctionStarted || drawn),
+      done: p.teamCount >= 2 && (p.playerCount >= needed || !isSettingUp(p) || isAuctionDone(p, rosterSize)),
     },
     {
       title: 'Auction',
@@ -134,7 +139,7 @@ function stages(p: Progress, base: string, rosterSize: number, signups: number):
           ? 'Skipped'
           : 'Not started',
       href: `${base}/auction`,
-      done: !isSettingUp(p) && isAuctionDone(p, rosterSize),
+      done: isAuctionDone(p, rosterSize),
     },
     {
       title: 'Matches',
