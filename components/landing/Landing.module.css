@@ -4,15 +4,11 @@
  */
 /* Window sizes are in rem, so someone who has turned up their browser's text size gets the layout for a smaller window. */
 .page {
-  --edge: 50svh;
-  --soft: 22px;
-  --reach: -5vw;
-  --veil: 1;
-  --lid: 74px;
   --gutter: clamp(18px, 5vw, 110px);
+  --measure: min(39vw, 790px);
+  /* How far down the blue behind the logo is solid, and how soon it is gone after that. `runCourt.ts` reads both. */
   --bar: 70px;
   --haze: 36px;
-  --measure: min(39vw, 790px);
   position: relative;
   background: #0f4cd6;
   color: #fff;
@@ -22,17 +18,20 @@
 html:has(.page) {
   scroll-padding-block: 0;
 }
+/* As tall as the screen without the address bar, so it stays the same when that comes and goes. */
 .canvas {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: 100vh;
   opacity: 0;
-  transition: opacity 0.6s;
   touch-action: pan-y pinch-zoom;
 }
+/* It fades in, but goes at once, because the next court is put together on the same canvas. */
 .canvas[data-ready] {
   opacity: 1;
+  transition: opacity 0.6s;
 }
 .header {
   position: fixed;
@@ -157,21 +156,11 @@ html:has(.page) {
   align-items: center;
   padding: 90px var(--gutter);
 }
-/* The floor fades to plain blue behind the words, so no line crosses them. */
-.fade {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(#0f4cd6 var(--bar), rgb(15 76 214 / 0) calc(var(--bar) + var(--haze))),
-    linear-gradient(
-      90deg,
-      rgb(15 76 214 / var(--veil)) calc(var(--gutter) + var(--measure) + var(--reach)),
-      rgb(15 76 214 / 0) calc(var(--gutter) + var(--measure) + var(--reach) + 8vw)
-    );
-}
 .words {
   width: var(--measure);
+}
+.page[data-live] .words {
+  will-change: opacity;
 }
 .page h1,
 .page h2 {
@@ -743,6 +732,10 @@ html:has(.page) {
 /* ---------- tall windows, with the words below the court ---------- */
 /* The same line the camera uses to go from beside the words to above them. */
 @media (max-aspect-ratio: 1/1) {
+  .page {
+    --bar: 74px;
+    --haze: 26px;
+  }
   .footer {
     grid-template-rows: 0.55fr auto 1fr;
   }
@@ -792,11 +785,6 @@ html:has(.page) {
   .hero .pin {
     padding-top: 36svh;
     padding-bottom: 118px;
-  }
-  .fade {
-    background:
-      linear-gradient(#0f4cd6 var(--lid), rgb(15 76 214 / 0) calc(var(--lid) + 26px)),
-      linear-gradient(rgb(15 76 214 / 0) calc(var(--edge) - var(--soft)), #0f4cd6 calc(var(--edge) - 4px));
   }
   .words {
     width: 100%;
@@ -1071,7 +1059,7 @@ html:has(.page) {
 @media (max-height: 30rem) and (max-aspect-ratio: 1/1),
   (max-width: 31.25rem) and (max-height: 35rem) and (max-aspect-ratio: 1/1) {
   .page {
-    --lid: 32px;
+    --bar: 32px;
   }
   .header {
     padding-block: 6px;
@@ -1606,8 +1594,7 @@ html:has(.page[data-flat]) {
     min-height: 100svh;
   }
 }
-.page[data-flat] .canvas,
-.page[data-flat] .fade {
+.page[data-flat] .canvas {
   display: none;
 }
 .page[data-flat] .main section + section {

@@ -109,15 +109,14 @@ export function buildFinal(builder: Builder, stop: THREE.Group) {
   const { live, pads } = paintFinal(builder);
   // Both come up through the floor, so anything under it is cut away.
   const ground = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)];
-  const screen = box(INK, live[0]);
+  const screen = box(INK, { on: 'front', map: live[0] });
   screen.scale.set(SCREEN.w, SCREEN.h, 0.7);
   screen.position.z = SCREEN.z;
-  const screenSkins = screen.material as THREE.MeshBasicMaterial[];
-  screenSkins.forEach((skin) => {
+  screen.material.forEach((skin) => {
     skin.clippingPlanes = ground;
     skin.clipShadows = true;
   });
-  const phone = box(INK, undefined, pads[0]);
+  const phone = box(INK, { on: 'top', map: pads[0] });
   phone.position.z = PHONE.z;
   phone.scale.set(PHONE.w, PHONE.h, PHONE.d);
   stop.add(screen, phone);
@@ -152,9 +151,8 @@ export function buildFinal(builder: Builder, stop: THREE.Group) {
     screen.position.y = lerp(-SCREEN.h - 0.2, 0, rise);
     phone.scale.y = Math.max(0.001, PHONE.h * risen(0.5, 0.72));
     screen.visible = phone.visible = rise > 0;
-    if (screenSkins[4].map !== live[tap]) screenSkins[4].map = live[tap];
-    const face = (phone.material as THREE.MeshBasicMaterial[])[2];
-    if (face.map !== pads[tap]) face.map = pads[tap];
+    screen.wear(live[tap]);
+    phone.wear(pads[tap]);
     rings.forEach((m, i) => {
       const f = clamp((since - i * 0.14) / 0.75);
       m.visible = at === 3 && f > 0 && f < 1;

@@ -17,8 +17,24 @@ export const SCORED = 0.76;
 export const topOfLogo = (bar: HTMLElement) => bar.querySelector('button')!.getBoundingClientRect().top;
 export const stopsOf = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[data-stop]')];
 
-/** How much of a section plays its stop, in pixels. The rest is the way to the next one: `data-leg`, in screens. */
-export const dwellOf = (el: HTMLElement) => el.offsetHeight - window.innerHeight * Number(el.dataset.leg ?? 1);
+/** Where the stops are down the page, in pixels. */
+export type Layout = {
+  /** A screen as the stylesheet counts it in `vh`. On a phone it stays the same while the address bar comes and goes. */
+  screen: number;
+  /** `dwell` is how much of a stop's height plays it. The rest is the way to the next one: `data-leg`, in screens. */
+  stops: { top: number; height: number; dwell: number }[];
+  /** The top of the footer. */
+  end: number;
+};
+export function measure(root: HTMLElement): Layout {
+  // The canvas is a screen tall. The plain page hides it, but has nothing to play either.
+  const screen = root.querySelector('canvas')!.offsetHeight || window.innerHeight;
+  const stops = stopsOf(root).map((el) => {
+    const { top, height } = el.getBoundingClientRect();
+    return { top: window.scrollY + top, height, dwell: Math.max(0, height - screen * Number(el.dataset.leg ?? 1)) };
+  });
+  return { screen, stops, end: window.scrollY + root.querySelector('footer')!.getBoundingClientRect().top };
+}
 
 /**
  * What the footer has slid over, with its top at `end`: nothing, the chapters, or the logo too. Only what is out of
@@ -29,19 +45,21 @@ export function coveredBy(end: number, logoTop: number, chaptersTop: number) {
   return end <= chaptersTop ? 1 : 0;
 }
 
-/** Reads the scroll position as a stop on the court, and how far through it we are. */
-export function readSpot(sections: HTMLElement[]): Spot {
-  let spot: Spot = { at: 0, u: 0, leg: 0 };
-  sections.forEach((el, i) => {
-    const box = el.getBoundingClientRect();
-    if (box.top > 0) return;
-    const dwell = dwellOf(el);
-    const into = -box.top;
-    if (into <= dwell) spot = { at: i, u: dwell > 0 ? into / dwell : 1, leg: 0 };
-    else if (i < sections.length - 1) spot = { at: i, u: 1, leg: clamp((into - dwell) / (box.height - dwell)) };
-    else spot = { at: i, u: 1, leg: 0 };
-  });
-  return spot;
+/** The stop at a scroll position, and how many pixels into it that is. */
+function stopAt({ stops }: Layout, y: number) {
+  const at = Math.max(
+    0,
+    stops.findLastIndex(({ top }) => top <= y),
+  );
+  return { at, into: Math.max(0, y - stops[at].top), ...stops[at] };
+}
+
+/** Reads a scroll position as a stop on the court, and how far through it we are. */
+export function spotAt(layout: Layout, y: number): Spot {
+  const { at, into, height, dwell } = stopAt(layout, y);
+  if (into <= dwell) return { at, u: dwell > 0 ? into / dwell : 1, leg: 0 };
+  const last = at === layout.stops.length - 1;
+  return { at, u: 1, leg: last ? 0 : clamp((into - dwell) / (height - dwell)) };
 }
 
 /** A spot as one number that grows down the page: 2 for each stop, 1 for playing it and 1 for the way on. */
@@ -64,18 +82,12 @@ export function restOn(at: number, u: number, leg: number): number | null {
   return at === 4 && u < CODE ? 8 + CODE : null;
 }
 
-/** The scroll position as a stop, how far through it, and how many screens past its end. */
-export function keep(sections: HTMLElement[]) {
-  const at = Math.max(
-    0,
-    sections.findLastIndex((el) => el.getBoundingClientRect().top <= 0),
-  );
-  const { top } = sections[at].getBoundingClientRect();
-  const dwell = dwellOf(sections[at]);
-  return { at, u: dwell > 0 ? clamp(-top / dwell) : 0, past: Math.max(0, -top - dwell) / window.innerHeight };
+/** A scroll position as a stop, how far through it, and how many screens past its end. */
+export function keep(layout: Layout, y: number) {
+  const { at, into, dwell } = stopAt(layout, y);
+  return { at, u: dwell > 0 ? clamp(into / dwell) : 0, past: Math.max(0, into - dwell) / layout.screen };
 }
-/** The scroll position `keep` read, in a window that may have changed since. */
-export function topOf(sections: HTMLElement[], { at, u, past }: ReturnType<typeof keep>) {
-  const { top } = sections[at].getBoundingClientRect();
-  return Math.round(window.scrollY + top + Math.max(0, dwellOf(sections[at])) * u + past * window.innerHeight);
+/** The scroll position `keep` read, on a page that has changed since. */
+export function topOf({ stops, screen }: Layout, { at, u, past }: ReturnType<typeof keep>) {
+  return Math.round(stops[at].top + stops[at].dwell * u + past * screen);
 }

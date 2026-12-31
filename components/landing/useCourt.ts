@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { siteCode } from '@/components/landing/kit';
 import { BEATS, FINAL_BEATS, GAMES } from '@/components/landing/story';
 import type { Asked, Court } from '@/components/landing/followScroll';
 import { runCourt, type Showing } from '@/components/landing/runCourt';
-import { SCORED, coveredBy, dwellOf, stopsOf, topOfLogo } from '@/components/landing/scroll';
+import { SCORED, coveredBy, measure, stopsOf, topOfLogo } from '@/components/landing/scroll';
 import { useMedia, useReducedMotion } from '@/helpers/useMedia';
 
 /** Too small to hold a scene and its words at once, as a phone-size page is at high zoom. It gets the plain page. */
@@ -13,6 +13,19 @@ const WAY = {
   down: ['Friday, the auction', 'Saturday, we draw the matches', 'Sunday, the final', 'All weekend, the live link'],
   back: ['Back to the start', 'Back to Friday', 'Back to Saturday', 'Back to Sunday'],
 };
+const START: Showing = {
+  stop: 0,
+  beat: 0,
+  game: 0,
+  scored: false,
+  chase: 0,
+  way: 0,
+  back: false,
+  covered: 0,
+  midway: false,
+};
+/** The plain page has nothing to play, so it shows how each stop ends. */
+const ENDED = { beat: BEATS.length - 1, scored: true, chase: FINAL_BEATS.length - 1 };
 /** Nothing has been played with a button yet. */
 const NONE = { at: 0, step: 0 };
 
@@ -30,7 +43,7 @@ async function loadScene(root: HTMLElement) {
     load('900 condensed', display),
     ...[500, 800, 900].map((weight) => load(`${weight}`, body)),
   ]);
-  return (canvas: HTMLCanvasElement) => createScene(canvas, { display, body }, siteCode());
+  return (canvas: HTMLCanvasElement, signal: AbortSignal) => createScene(canvas, { display, body }, siteCode(), signal);
 }
 
 /** Runs the court behind the page, and keeps what the words need to know about it. */
@@ -41,7 +54,11 @@ export function useCourt() {
   const chapters = useRef<HTMLElement>(null);
   const caption = useRef<HTMLParagraphElement>(null);
 
-  const court = useRef<Court | null>(null);
+  const court = useRef<(Court & { wake: () => void }) | null>(null);
+  /** Settles once the last court is up or gone. They share a canvas, so the next one waits for it. */
+  const before = useRef(Promise.resolve());
+  /** Counts up when the court has to be built again. */
+  const [rebuilt, setRebuilt] = useState(0);
   const sport = useRef('');
   const jumped: Asked['jumped'] = useRef(0);
   const trail: Asked['trail'] = useRef(null);
@@ -53,20 +70,18 @@ export function useCourt() {
   const [broken, setBroken] = useState(false);
   const flat = broken || cramped;
 
-  const [stop, setStop] = useState(0);
-  const [beat, setBeat] = useState(0);
-  const [game, setGame] = useState(0);
-  const [scored, setScored] = useState(false);
-  const [chase, setChase] = useState(0);
-  const [way, setWay] = useState(WAY.down[0]);
+  const [showing, setShowing] = useState(START);
+  const { stop, game } = showing;
+  /** Renders the page again only if something in it is different. The drawing loop calls this on every frame. */
+  const change = useCallback((part: Partial<Showing>) => {
+    const keys = Object.keys(part) as (keyof Showing)[];
+    setShowing((was) => (keys.some((key) => was[key] !== part[key]) ? { ...was, ...part } : was));
+  }, []);
   /** The step last played from the keyboard, so it is read out, and only it. */
   const [played, setPlayed] = useState(NONE);
-  const [midway, setMidway] = useState(false);
-  /** The footer slides over the chapters first, then over the top bar. What is covered can't take focus. */
-  const [covered, setCovered] = useState(0);
 
   useEffect(() => {
-    if (cramped) return;
+    if (flat) return;
     const page = {
       root: root.current!,
       canvas: canvas.current!,
@@ -74,54 +89,61 @@ export function useCourt() {
       chapters: chapters.current!,
       caption: caption.current!,
     };
-    let stopped = false;
+    const wanted = new AbortController();
+    const { signal } = wanted;
     let clean = () => {};
-
-    function show({ between, scrolled, ...now }: Showing) {
-      setStop(now.stop);
-      setBeat(now.beat);
-      setGame(now.game);
-      setScored(now.scored);
-      setChase(now.chase);
-      setMidway(now.midway);
-      setCovered(now.covered);
-      if (between) setWay(WAY[between.back ? 'back' : 'down'][between.at]);
-      // What a button played is old news once the page is scrolled or shows another stop.
-      setPlayed((was) => (was !== NONE && (scrolled || was.at !== now.stop) ? NONE : was));
-    }
 
     async function start() {
       const createCourt = await loadScene(page.root);
-      if (stopped) return;
-      const created = createCourt(page.canvas);
+      const created = await createCourt(page.canvas, signal);
       created.setSport(sport.current);
       page.canvas.dataset.ready = '';
-      court.current = created;
-      const stopCourt = runCourt(created, page, { jumped, trail }, sport, reduced, show);
+      // What a button played is old news once the page is scrolled.
+      const { stop, wake } = runCourt(created, page, { jumped, trail }, sport, reduced, change, () => setPlayed(NONE));
+      court.current = { ...created, wake };
       clean = () => {
-        stopCourt();
+        stop();
         court.current = null;
         created.dispose();
       };
     }
     // A font or the scene that won't load is no different from having no WebGL.
-    start().catch(() => {
-      if (!stopped) setBroken(true);
+    before.current = before.current.then(start).catch(() => {
+      if (!signal.aborted) setBroken(true);
     });
     return () => {
-      stopped = true;
+      delete page.canvas.dataset.ready;
+      wanted.abort();
       clean();
     };
-  }, [reduced, cramped]);
+  }, [reduced, flat, rebuilt, change]);
+
+  // A phone short of memory takes the drawing away while the page is in the background, and gives an empty canvas back.
+  useEffect(() => {
+    const listening = new AbortController();
+    const { signal } = listening;
+    const lose = (event: Event) => {
+      // Or it never gives one back.
+      event.preventDefault();
+      // A court that is up goes on without a picture. One that isn't can't be finished.
+      if (!court.current) setBroken(true);
+    };
+    const restore = () => {
+      setBroken(false);
+      setRebuilt((times) => times + 1);
+    };
+    canvas.current!.addEventListener('webglcontextlost', lose, { signal });
+    canvas.current!.addEventListener('webglcontextrestored', restore, { signal });
+    return () => listening.abort();
+  }, []);
 
   // Going to the plain page or back changes every height, so stay at the same stop.
   useEffect(() => {
     if (wasCramped.current === cramped) return;
     wasCramped.current = cramped;
-    const el = stopsOf(root.current!)[stop];
-    const top = stop > 0 ? window.scrollY + el.getBoundingClientRect().top + 2 : 0;
+    const { top, dwell } = measure(root.current!).stops[stop];
     const through = cramped || stop !== 2 ? 0 : (game + SCORED) / GAMES.length;
-    window.scrollTo({ top: top + dwellOf(el) * through, behavior: 'instant' });
+    window.scrollTo({ top: stop > 0 ? top + 2 + dwell * through : 0, behavior: 'instant' });
   }, [cramped, stop, game]);
 
   // Without the court there is no drawing loop, so the top bar follows the scroll from here.
@@ -135,9 +157,11 @@ export function useCourt() {
       const barHeight = bar.current!.offsetHeight;
       const end = footer.getBoundingClientRect().top;
       const at = sections.findLastIndex((el) => el.getBoundingClientRect().top < barHeight + 12);
-      setStop(Math.max(0, at));
-      setCovered(coveredBy(end, topOfLogo(bar.current!), chapters.current!.getBoundingClientRect().top));
-      setMidway(at > 0 && end > window.innerHeight * 0.7);
+      change({
+        stop: Math.max(0, at),
+        covered: coveredBy(end, topOfLogo(bar.current!), chapters.current!.getBoundingClientRect().top),
+        midway: at > 0 && end > window.innerHeight * 0.7,
+      });
     };
     follow();
     window.addEventListener('scroll', follow, { passive: true });
@@ -146,14 +170,18 @@ export function useCourt() {
       window.removeEventListener('scroll', follow);
       window.removeEventListener('resize', follow);
     };
-  }, [flat, cramped]);
+  }, [flat, cramped, change]);
 
-  const kick = () => court.current?.kick();
+  function kick() {
+    court.current?.kick();
+    court.current?.wake();
+  }
   /** Paints what the visitor plays on the court. */
   function nameSport(name: string) {
     sport.current = name;
     court.current?.setSport(name);
-    if (!reduced) kick();
+    if (reduced) court.current?.wake();
+    else kick();
   }
 
   return {
@@ -167,18 +195,12 @@ export function useCourt() {
     reduced,
     broken,
     flat,
-    stop,
-    // The plain page has nothing to play, so it shows how each stop ends.
-    beat: flat ? BEATS.length - 1 : beat,
-    game,
-    setGame,
-    scored: flat || scored,
-    chase: flat ? FINAL_BEATS.length - 1 : chase,
-    way,
-    played,
+    ...showing,
+    ...(flat ? ENDED : {}),
+    setGame: (index: number) => change({ game: index }),
+    way: WAY[showing.back ? 'back' : 'down'][showing.way],
+    played: played.at === stop ? played : NONE,
     setPlayed,
-    midway,
-    covered,
     kick,
     nameSport,
   };
