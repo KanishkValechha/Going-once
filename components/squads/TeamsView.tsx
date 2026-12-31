@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useMutation } from 'convex/react';
 import { ChevronRight, Plus, Shirt, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -51,7 +52,18 @@ export function TeamsView({ players }: { players: PlayerWithImage[] }) {
     <div className="flex flex-col gap-5">
       <AddTeam />
       {teams.length === 0 ? (
-        <EmptyState icon={Shirt} title="No teams yet" body="Type a name above and press Add. You need at least two." />
+        <EmptyState
+          icon={Shirt}
+          title="No teams yet"
+          body="Type a name above and press Add. Don’t know the teams yet? Start with the players."
+          action={
+            <Button variant="secondary" asChild>
+              <Link href="?view=players" replace scroll={false} prefetch>
+                Go to players
+              </Link>
+            </Button>
+          }
+        />
       ) : (
         <div className="ruled">
           {teams.map((t) => (

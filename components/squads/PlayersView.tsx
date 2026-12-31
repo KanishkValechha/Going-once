@@ -1,11 +1,11 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
-import Link from 'next/link';
 import { useMutation } from 'convex/react';
-import { Plus, Search, Users } from 'lucide-react';
+import { Plus, QrCode, Search, Users } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import type { Id, PlayerStatus, PlayerWithImage } from '@/types';
+import { useSignupQr } from '@/components/registration/useSignupQr';
 import { PasteList } from '@/components/squads/PasteList';
 import { PlayerSheet } from '@/components/squads/PlayerSheet';
 import { useTournament } from '@/components/shell/TournamentContext';
@@ -27,6 +27,7 @@ export function PlayersView({ players }: { players: PlayerWithImage[] }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<Id<'players'> | null>(null);
+  const { showQr, qr } = useSignupQr();
 
   const count = (s: PlayerStatus) => players.filter((p) => p.status === s).length;
   const needle = search.trim().toLowerCase();
@@ -39,16 +40,15 @@ export function PlayersView({ players }: { players: PlayerWithImage[] }) {
   return (
     <div className="flex flex-col gap-5">
       <AddPlayer players={players} />
+      {qr}
       {players.length === 0 ? (
         <EmptyState
           icon={Users}
           title="No players yet"
-          body="Add them one by one above, paste a whole list, or share a form and let them sign up."
+          body="Add them one by one above, paste a whole list, or show a QR code and let them sign up. You don’t need any teams yet."
           action={
-            <Button variant="secondary" asChild>
-              <Link href="?view=signups" replace scroll={false} prefetch>
-                Let players sign up
-              </Link>
+            <Button variant="secondary" onClick={showQr}>
+              <QrCode /> Show the QR code
             </Button>
           }
         />

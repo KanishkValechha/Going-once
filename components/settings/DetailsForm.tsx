@@ -218,7 +218,7 @@ export function DetailsForm() {
           <Field
             label="Squad size"
             htmlFor="set-squad"
-            hint="Players each team must buy. A full team can’t bid any more."
+            hint="The most players a team can have. A full team can’t bid any more."
           >
             <Input id="set-squad" type="number" min={1} value={form.squad} onChange={type('squad')} />
           </Field>

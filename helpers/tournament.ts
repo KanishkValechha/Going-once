@@ -1,4 +1,5 @@
-import type { TournamentFormat, TournamentPhase } from '@/types';
+import { squadSizeThatFits } from '@/convex/lib/budget';
+import type { Tournament, TournamentFormat, TournamentPhase } from '@/types';
 
 export const FORMAT_LABEL: Record<TournamentFormat, string> = {
   single_elimination: 'Knockout',
@@ -36,6 +37,8 @@ export function countMatches(format: TournamentFormat, teams: number, groups: nu
 export type Progress = {
   teamCount: number;
   playerCount: number;
+  /** Waiting for an organizer to approve them. They aren't players yet. */
+  pendingSignups: number;
   soldCount: number;
   poolCount: number;
   unsoldCount: number;
@@ -72,13 +75,22 @@ export function isAuctionDone(p: Progress, rosterSize: number): boolean {
   return squadsFull || p.poolCount + p.unsoldCount === 0;
 }
 
-type NextStep = { title: string; detail: string; cta: string; href: string };
+/** What a button on Home does: open another page, show the sign-up QR code, or set the squad size. */
+export type Action = { cta: string; href: string } | 'signups' | { squadSize: number };
+
+type NextStep = { title: string; detail: string; action: Action; second?: Action };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** Still bringing people together: nobody has been sold and no matches are drawn. */
+export function isSettingUp(p: Progress): boolean {
+  return p.matchCount === 0 && (p.teamCount < 2 || p.soldCount === 0);
+}
+
 /** The one thing the organizer should do next, and where to do it. */
-export function nextStep(p: Progress, tournamentId: string, rosterSize: number): NextStep {
-  const base = `/admin/${tournamentId}`;
+export function nextStep(p: Progress, tournament: Tournament): NextStep {
+  if (isSettingUp(p)) return setupStep(p, tournament);
+  const base = `/admin/${tournament._id}`;
   // Once matches are drawn they come first, even if the auction was skipped.
   if (p.matchCount > 0) {
     const left = p.playableCount - p.finalsCount;
@@ -86,46 +98,79 @@ export function nextStep(p: Progress, tournamentId: string, rosterSize: number):
       return {
         title: p.liveMatchCount > 0 ? 'Keep the score' : 'Play the matches',
         detail: `${plural(left, 'match', 'matches')} still to ${p.liveMatchCount > 0 ? 'finish' : 'play'}.`,
-        cta: 'Open matches',
-        href: `${base}/matches`,
+        action: { cta: 'Open matches', href: `${base}/matches` },
       };
     }
     return {
       title: 'That’s a wrap',
       detail: 'Every match is in. The final table is ready to share.',
-      cta: 'See the final table',
-      href: `${base}/table`,
+      action: { cta: 'See the final table', href: `${base}/table` },
     };
   }
-  if (p.teamCount < 2) {
+  if (!isAuctionDone(p, tournament.rosterSize)) {
     return {
-      title: 'Add your teams',
-      detail: p.teamCount === 0 ? 'You need at least two to get going.' : 'One more team and you can start.',
-      cta: 'Add teams',
-      href: `${base}/squads`,
-    };
-  }
-  const needed = p.teamCount * rosterSize;
-  if (p.soldCount === 0 && p.playerCount < needed) {
-    return {
-      title: 'Add your players',
-      detail: `${p.playerCount} of ${needed} needed to fill ${plural(p.teamCount, 'squad')} of ${rosterSize}.`,
-      cta: 'Add players',
-      href: `${base}/squads?view=players`,
-    };
-  }
-  if (!isAuctionDone(p, rosterSize)) {
-    return {
-      title: p.soldCount > 0 ? 'Carry on with the auction' : 'Start the auction',
+      title: 'Carry on with the auction',
       detail: `${plural(p.poolCount + p.unsoldCount, 'player')} still to go under the hammer.`,
-      cta: 'Open the auction',
-      href: `${base}/auction`,
+      action: { cta: 'Open the auction', href: `${base}/auction` },
     };
   }
   return {
     title: 'Draw the matches',
     detail: 'The auction is done. Pick a format and we’ll make the fixtures.',
-    cta: 'Draw matches',
-    href: `${base}/matches`,
+    action: { cta: 'Draw matches', href: `${base}/matches` },
+  };
+}
+
+/** Teams and players can come in any order, so this only suggests one. Home keeps the other ways beside it. */
+function setupStep(p: Progress, tournament: Tournament): NextStep {
+  const base = `/admin/${tournament._id}`;
+  const size = tournament.rosterSize;
+  const teams = plural(p.teamCount, 'team');
+  const players = plural(p.playerCount, 'player');
+  if (p.pendingSignups > 0) {
+    return {
+      title: `${plural(p.pendingSignups, 'sign-up')} to review`,
+      detail: 'Approve them and they join your players.',
+      action: { cta: 'Review sign-ups', href: `${base}/squads?view=signups` },
+    };
+  }
+  if (p.playerCount === 0) {
+    const share = 'Share a QR code and players sign up themselves. You approve who joins.';
+    return {
+      title: p.teamCount === 0 ? 'Who’s playing?' : 'Now the players',
+      detail: p.teamCount === 0 ? share : `${teams} added. ${share}`,
+      action: 'signups',
+    };
+  }
+  if (p.teamCount < 2) {
+    return {
+      title: 'Add your teams',
+      detail: `${players} added. ${p.teamCount === 0 ? 'Now you need at least two teams.' : 'One more team and you can start.'}`,
+      action: { cta: 'Add teams', href: `${base}/squads` },
+    };
+  }
+
+  const auction = { cta: 'Open the auction', href: `${base}/auction` };
+  const fits = squadSizeThatFits(tournament, p);
+  if (fits) {
+    const left = p.playerCount - p.teamCount * fits;
+    return {
+      title: `${players}, ${teams}`,
+      detail: `That’s ${fits} in each squad${left > 0 ? `, with ${left} left over` : ''}. Squads are set to ${size}, so ${fits < size ? 'some teams could end up short' : 'more players would miss out'}.`,
+      action: { squadSize: fits },
+      second: auction,
+    };
+  }
+  if (p.playerCount < p.teamCount * size) {
+    return {
+      title: `${players} so far`,
+      detail: `${teams} of ${size} have room for ${p.teamCount * size}. Share the QR code to get more.`,
+      action: 'signups',
+    };
+  }
+  return {
+    title: 'Start the auction',
+    detail: `${plural(p.poolCount + p.unsoldCount, 'player')} still to go under the hammer.`,
+    action: auction,
   };
 }

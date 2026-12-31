@@ -30,7 +30,7 @@ export default function SquadsPage() {
         detail={
           progress.soldCount > 0
             ? `${progress.soldCount} of ${progress.playerCount} players sold for ${formatAmount(progress.spent)}.`
-            : `${tournament.rosterSize} players in each squad.`
+            : `Up to ${tournament.rosterSize} players in each squad.`
         }
       />
       <PageBody className="flex flex-col gap-6">
