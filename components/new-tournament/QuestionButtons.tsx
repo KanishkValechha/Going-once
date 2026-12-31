@@ -2,20 +2,21 @@ import { ArrowLeft } from 'lucide-react';
 import { Kbd } from '@/components/auction/Kbd';
 import { Button } from '@/components/ui/button';
 import { ignoreSecondTap } from '@/helpers/doubleTap';
+import { cn } from '@/lib/utils';
 
 /** Under the question, or stuck to the bottom of a screen too low for both. On a phone they stay above the keyboard. */
 export function QuestionButtons({
   busy,
   isLast,
   onBack,
-  onCreateNow,
+  onSkip,
 }: {
   busy: boolean;
   isLast: boolean;
   /** Left out on the first question. */
   onBack?: () => void;
-  /** Creates it with the usual answers to the questions still to come. */
-  onCreateNow?: () => void;
+  /** Goes past this question with the usual answer. Left out where there isn't one. */
+  onSkip?: () => void;
 }) {
   return (
     <div
@@ -33,9 +34,15 @@ export function QuestionButtons({
         {isLast ? (busy ? 'Creating…' : 'Create tournament') : 'Next'}
         <Kbd className="border-ink/40 text-ink">↵</Kbd>
       </Button>
-      {onCreateNow && (
-        <Button variant="secondary" size="lg" disabled={busy} onClick={onCreateNow} className="max-lg:flex-1">
-          {busy ? 'Creating…' : 'Create now'}
+      {onSkip && (
+        <Button
+          variant="secondary"
+          size="lg"
+          disabled={busy}
+          onClick={onSkip}
+          className={cn(!isLast && 'max-lg:flex-1')}
+        >
+          Skip
         </Button>
       )}
     </div>

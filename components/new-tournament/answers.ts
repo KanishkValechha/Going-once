@@ -42,6 +42,14 @@ export function sportDefaults(sport: Sport): Partial<Answers> {
   return { sport, rules: draftOf(SPORTS[sport].rules), squad: String(SPORTS[sport].squad) };
 }
 
+/** The answer a question starts with, or null for the name and the sport, which have none. */
+export function usualAnswer(step: Step, { sport }: Answers): Partial<Answers> | null {
+  if (step === 'format') return { format: BLANK.format };
+  if (sport === null || step === 'name' || step === 'sport') return null;
+  const { rules, squad } = sportDefaults(sport);
+  return step === 'rules' ? { rules } : { purse: BLANK.purse, squad, bidStep: BLANK.bidStep };
+}
+
 /** What has to change before going on, or null when the answer is fine. */
 export function problemWith(step: Step, answers: Answers): string | null {
   if (step === 'name') return answers.name.trim() ? null : 'Give your tournament a name.';
