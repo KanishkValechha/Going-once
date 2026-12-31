@@ -155,7 +155,7 @@ function setupStep(p: Progress, tournament: Tournament, { pendingCount, isFormOp
       ? 'Send them the form, or let them scan the code. You approve who joins.'
       : 'Type the names or paste a list.';
     return {
-      title: p.teamCount > 0 ? 'Now the players' : isFormOpen ? 'Invite your players' : 'Who’s playing?',
+      title: noPlayersTitle(p, isFormOpen),
       detail: p.teamCount === 0 ? how : `${plural(p.teamCount, 'team')} added. ${how}`,
       action: getPlayers,
     };
@@ -169,6 +169,11 @@ function setupStep(p: Progress, tournament: Tournament, { pendingCount, isFormOp
   }
   if (isAuctionDone(p, tournament.rosterSize)) return drawMatches(tournament);
   return fillSquadsStep(p, tournament, getPlayers);
+}
+
+function noPlayersTitle(p: Progress, isFormOpen: boolean): string {
+  if (p.teamCount > 0) return 'Now the players';
+  return isFormOpen ? 'Invite your players' : 'Who’s playing?';
 }
 
 /** With teams and players there: get more, or start. Offers the squad size that suits the numbers beside it. */

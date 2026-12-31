@@ -40,7 +40,7 @@ export function QuestionButtons({
         disabled={busy}
         className={cn('max-lg:flex-1', onSkip && 'max-lg:order-last')}
       >
-        {isLast ? (busy ? 'Creating…' : 'Create and get the link') : 'Next'}
+        {submitLabel(isLast, busy)}
         <Kbd className="border-ink/40 text-ink">↵</Kbd>
       </Button>
       {onSkip && (
@@ -61,6 +61,11 @@ export function QuestionButtons({
       )}
     </div>
   );
+}
+
+function submitLabel(isLast: boolean, busy: boolean): string {
+  if (!isLast) return 'Next';
+  return busy ? 'Creating…' : 'Create and get the link';
 }
 
 /** A phone's keyboard covers the page instead of shrinking it, so the bar has to be moved out from under it. */
