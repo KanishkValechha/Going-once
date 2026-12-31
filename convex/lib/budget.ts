@@ -13,10 +13,12 @@ function baseMinBid(tournament: Doc<'tournaments'>): number {
  * The opening/minimum bid for a specific player: a captain uses its own
  * `captainMinBid` (falling back to the tournament floor if unset), everyone else
  * uses the tournament-wide `minBid`. There is no per-player base price.
+ *
+ * An older tournament can hold one below zero, which would pay the team that buys.
  */
 export function playerMinBid(tournament: Doc<'tournaments'>, player: Doc<'players'>): number {
-  if (player.isCaptain) return player.captainMinBid ?? baseMinBid(tournament);
-  return baseMinBid(tournament);
+  const own = player.isCaptain ? player.captainMinBid : undefined;
+  return Math.max(0, own ?? baseMinBid(tournament));
 }
 
 /** Whether a team has every player its squad can hold. */

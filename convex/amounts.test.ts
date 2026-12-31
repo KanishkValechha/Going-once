@@ -163,6 +163,15 @@ describe('a tournament that already has an odd amount', () => {
     expect(await team()).toMatchObject({ remainingBudget: 952 });
   });
 
+  test.each(['sent', 'left out'])('opens at 0 instead of below it, with the bid %s', async (how) => {
+    await t.run((ctx) => ctx.db.patch('players', asha, { captainMinBid: -20 }));
+    await bringUp();
+    await expect(bid(-20)).rejects.toThrow('now open at 0');
+    expect(await bid(how === 'sent' ? 0 : undefined)).toMatchObject({ currentBid: 0 });
+    await organizer().mutation(api.auction.markSold, { tournamentId });
+    expect(await team()).toMatchObject({ remainingBudget: 1000 });
+  });
+
   test('still opens at a fraction', async () => {
     await t.run((ctx) => ctx.db.patch('players', asha, { captainMinBid: 40.5 }));
     await bringUp();

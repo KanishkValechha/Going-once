@@ -64,7 +64,7 @@ export function BiddingConsole({
    * A full squad's `maxBid` is 0, which would still allow a bid of 0.
    */
   const canBid = (t: ConsoleState['teams'][number]) =>
-    next.valid &&
+    !next.problem &&
     t.playersWon < tournament.rosterSize &&
     !t.captainTaken &&
     next.amount <= t.maxBid &&
@@ -208,7 +208,7 @@ export function BiddingConsole({
               playersWon={t.playersWon}
               rosterSize={tournament.rosterSize}
               maxBid={t.maxBid}
-              amount={next.valid ? next.amount : 0}
+              amount={next.problem ? 0 : next.amount}
               leading={t._id === leadingTeamId}
               low={t.budgetStatus === 'low'}
               captainTaken={t.captainTaken}
