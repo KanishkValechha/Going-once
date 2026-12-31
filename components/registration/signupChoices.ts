@@ -1,5 +1,13 @@
 import { ConvexError } from 'convex/values';
-import { cleanConfig, isFee, LIMITS, type CustomField, type FormConfig } from '@/convex/lib/registration';
+import {
+  cleanConfig,
+  DEFAULT_CONFIG,
+  isFee,
+  LIMITS,
+  type CustomField,
+  type FormConfig,
+} from '@/convex/lib/registration';
+import { SPORTS, type Sport } from '@/convex/lib/sports';
 
 /** What a new form can ask with one tap. The full editor has the rest. */
 export const CHOICES = [
@@ -14,8 +22,8 @@ export type ChoiceKey = (typeof CHOICES)[number]['key'];
 /** The form as it is being put together. The fee stays as typed until the form is made. */
 export type SignupChoices = {
   asks: ChoiceKey[];
-  /** What players pick their role from. Without any they type it. */
-  roles: string[];
+  /** What players pick their role from, once the organizer changed it. Without any they type it. */
+  roles: string[] | null;
   /** The organizer's own questions. */
   questions: CustomField[];
   feeAmount: string;
@@ -26,7 +34,7 @@ export type SignupChoices = {
 /** Where every form starts: only what the server needs to list and reach a player. */
 export const NAME_AND_NUMBER: SignupChoices = {
   asks: [],
-  roles: [],
+  roles: null,
   questions: [],
   feeAmount: '',
   upiId: '',
@@ -45,12 +53,16 @@ export const SHIRT: CustomField = {
 /** How many of their own questions fit beside these two. */
 export const MAX_QUESTIONS = LIMITS.customFields - 2;
 
+/** The sport's own roles, until the organizer changes them. */
+export const rolesOf = ({ roles }: SignupChoices, sport: Sport) => roles ?? SPORTS[sport].roles;
+
 /** The form behind the choices. Whatever was ticked, players have to answer. */
-export function toFormConfig({ asks, roles, questions, feeAmount, upiId, payeeName }: SignupChoices): FormConfig {
+export function toFormConfig(choices: SignupChoices, sport: Sport): FormConfig {
+  const { asks, questions, feeAmount, upiId, payeeName } = choices;
   const has = (key: ChoiceKey) => asks.includes(key);
   return {
     photoMode: has('photo') ? 'required' : 'off',
-    roleField: { mode: has('role') ? 'required' : 'off', options: roles },
+    roleField: { mode: has('role') ? 'required' : 'off', options: rolesOf(choices, sport) },
     customFields: [...(has('age') ? [AGE] : []), ...(has('shirt') ? [SHIRT] : []), ...questions],
     utrMode: 'optional',
     screenshotMode: 'required',
@@ -59,10 +71,14 @@ export function toFormConfig({ asks, roles, questions, feeAmount, upiId, payeeNa
 }
 
 /** What to change before players can be asked for money, and in which field. */
-export function feeProblem(choices: SignupChoices): { field: 'feeAmount' | 'upiId'; text: string } | null {
-  if (!isFee(Number(choices.feeAmount))) return { field: 'feeAmount', text: 'Enter a fee from ₹1 to ₹1,00,000.' };
+export function feeProblem({
+  feeAmount,
+  upiId,
+  payeeName,
+}: SignupChoices): { field: 'feeAmount' | 'upiId'; text: string } | null {
+  if (!isFee(Number(feeAmount))) return { field: 'feeAmount', text: 'Enter a fee from ₹1 to ₹1,00,000.' };
   try {
-    cleanConfig(toFormConfig(choices));
+    cleanConfig({ ...DEFAULT_CONFIG, feeAmount: Number(feeAmount), upiId, payeeName });
     return null;
   } catch (e) {
     if (e instanceof ConvexError) return { field: 'upiId', text: String(e.data) };

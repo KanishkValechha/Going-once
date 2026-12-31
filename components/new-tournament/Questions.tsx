@@ -73,7 +73,7 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   function goOn() {
     if (busy || isTooSoon()) return;
     if (problemWith(step, answers)) return setTried({ step, times: tries + 1 });
-    if (isLast) void finish(toFormConfig(answers.signup));
+    if (isLast) void finish(toFormConfig(answers.signup, answers.sport ?? 'other'));
     else goTo(index + 1);
   }
 

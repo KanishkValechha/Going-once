@@ -35,7 +35,7 @@ export function ChoiceList({
     if (pasted.length < 2) return;
     event.preventDefault();
     // Only as many as still fit, so none of the choices already here is lost.
-    const fitting = pasted.slice(0, Math.max(0, LIMITS.options - choices.length));
+    const fitting = pasted.slice(0, Math.max(0, LIMITS.options - choices.filter(Boolean).length));
     replace(index, ...(boxes[index] ? [boxes[index]] : []), ...fitting);
   }
 

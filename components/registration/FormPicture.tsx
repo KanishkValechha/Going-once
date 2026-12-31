@@ -3,12 +3,14 @@ import { Calendar, Camera, ChevronDown, IndianRupee } from 'lucide-react';
 import {
   CHOICES,
   feeProblem,
+  rolesOf,
   SHIRT,
   type ChoiceKey,
   type SignupChoices,
 } from '@/components/registration/signupChoices';
 import { QrCode } from '@/components/share/QrCode';
 import type { CustomField } from '@/convex/lib/registration';
+import type { Sport } from '@/convex/lib/sports';
 import { formatRupees } from '@/helpers/format';
 import { buildUpiUri } from '@/helpers/upi';
 import { cn } from '@/lib/utils';
@@ -22,7 +24,9 @@ const TYPE_ICON: Partial<Record<CustomField['type'], ReactNode>> = {
 };
 
 /** Everything the form can ask, in the order players see it. */
-function fieldsOf({ asks, roles, questions }: SignupChoices): PictureField[] {
+function fieldsOf(choices: SignupChoices, sport: Sport): PictureField[] {
+  const { asks, questions } = choices;
+  const roles = rolesOf(choices, sport);
   const picture: Record<ChoiceKey, { icon?: ReactNode; options?: string[] }> = {
     role: { icon: roles.length > 0 && <ChevronDown />, options: roles },
     photo: { icon: <Camera /> },
@@ -42,8 +46,8 @@ function fieldsOf({ asks, roles, questions }: SignupChoices): PictureField[] {
 }
 
 /** The form as players will see it, with each question landing on it as it is picked. */
-export function FormPicture({ name, choices }: { name: string; choices: SignupChoices }) {
-  const fields = fieldsOf(choices);
+export function FormPicture({ name, choices, sport }: { name: string; choices: SignupChoices; sport: Sport }) {
+  const fields = fieldsOf(choices, sport);
   const asked = fields.filter(({ isAsked }) => isAsked);
   // They keep their room, so the choices below the picture never move away from the finger.
   const free = fields.filter(({ isAsked }) => !isAsked);

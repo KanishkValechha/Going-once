@@ -3,8 +3,15 @@ import { flushSync } from 'react-dom';
 import { Pencil, Plus } from 'lucide-react';
 import { Kbd } from '@/components/auction/Kbd';
 import { QuestionDialog, RolesDialog } from '@/components/registration/QuestionDialog';
-import { CHOICES, MAX_QUESTIONS, type ChoiceKey, type SignupChoices } from '@/components/registration/signupChoices';
+import {
+  CHOICES,
+  MAX_QUESTIONS,
+  rolesOf,
+  type ChoiceKey,
+  type SignupChoices,
+} from '@/components/registration/signupChoices';
 import type { CustomField } from '@/convex/lib/registration';
+import type { Sport } from '@/convex/lib/sports';
 import { cn } from '@/lib/utils';
 
 const TILE =
@@ -15,12 +22,14 @@ const FREE = 'border-input bg-surface hover:border-court';
 /** Tap on what a new sign-up form should ask, besides the two things it always does, or add a question to it. */
 export function SignupQuestions({
   question,
+  sport,
   value,
   onChange,
   hasKeys = false,
 }: {
   /** The heading above it. */
   question: ReactNode;
+  sport: Sport;
   value: SignupChoices;
   onChange: (choices: SignupChoices) => void;
   /** Number keys pick a question. Only while creating a tournament. */
@@ -82,7 +91,7 @@ export function SignupQuestions({
                       <Pencil className="size-4.5" />
                     </button>
                   }
-                  roles={value.roles}
+                  roles={rolesOf(value, sport)}
                   onSave={(roles) => onChange({ ...value, roles })}
                 />
               )}

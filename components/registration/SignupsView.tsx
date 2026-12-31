@@ -50,8 +50,7 @@ export function SignupsView({ form }: { form: Form | null | undefined }) {
         This tournament is finished. It didn’t have a sign-up form.
       </p>
     ) : (
-      // The roles it starts with belong to the sport.
-      <MakeForm key={tournament.sport} />
+      <MakeForm />
     );
   }
   if (editing) {

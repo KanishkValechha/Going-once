@@ -5,7 +5,6 @@ import { SignupQuestions } from '@/components/registration/SignupQuestions';
 import { SportPicker } from '@/components/sport/SportPicker';
 import { FieldError, invalidProps } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { SPORTS } from '@/convex/lib/sports';
 import { cn } from '@/lib/utils';
 import { AuctionFields } from './AuctionFields';
 import { sportDefaults, type Answers, type Step } from './answers';
@@ -113,13 +112,17 @@ function Answer({ step, answers, change, problem, title }: Ask & { title: ReactN
         <SportPicker
           question={heading}
           value={answers.sport}
-          onChange={(sport) =>
-            change({ ...sportDefaults(sport), signup: { ...answers.signup, roles: SPORTS[sport].roles } })
-          }
+          onChange={(sport) => change({ ...sportDefaults(sport), signup: { ...answers.signup, roles: null } })}
         />
       )}
-      {step === 'signup' && (
-        <SignupQuestions hasKeys question={heading} value={answers.signup} onChange={(signup) => change({ signup })} />
+      {step === 'signup' && answers.sport && (
+        <SignupQuestions
+          hasKeys
+          sport={answers.sport}
+          question={heading}
+          value={answers.signup}
+          onChange={(signup) => change({ signup })}
+        />
       )}
       {step === 'rules' && answers.sport && (
         <>
