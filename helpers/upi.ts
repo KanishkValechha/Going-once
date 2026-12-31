@@ -21,12 +21,17 @@ export function readUpiCode(texts: string[]): { upiId: string; payeeName: string
   if (texts.length === 0) {
     throw new ConvexError('We couldn’t find a QR code in that picture. Try a screenshot from your UPI app.');
   }
-  const link = texts.find((text) => /^upi:\/\/pay\/?\?/i.test(text));
-  if (!link) {
+  const codes = texts
+    .filter((text) => /^upi:\/\/pay\/?\?/i.test(text))
+    .map((link) => new URLSearchParams(link.slice(link.indexOf('?'))));
+  if (codes.length === 0) {
     throw new ConvexError('That isn’t a UPI QR code. Use the one from Google Pay, PhonePe or Paytm.');
   }
-  const params = new URLSearchParams(link.slice(link.indexOf('?')));
-  // The ID in it may only work for that one payment.
+  const [params] = codes;
+  if (codes.some((code) => code.get('pa') !== params.get('pa'))) {
+    throw new ConvexError('That picture has more than one UPI QR code. Crop it to the one you want.');
+  }
+  // The ID in a shop's bill may only work for that one payment. An amount alone is somebody's own code for a set sum.
   if (params.get('am') && params.get('tr')) {
     throw new ConvexError('That QR code is for a single bill. Use the one people always scan to pay you.');
   }

@@ -23,10 +23,9 @@ test('takes the UPI ID and name out of a payment code, whatever else is in the p
     upiId: 'city.club@examplebank',
     payeeName: 'City Club',
   });
-  expect(readUpiCode(['upi://pay?pa=city.club@examplebank'])).toEqual({
-    upiId: 'city.club@examplebank',
-    payeeName: '',
-  });
+  // Their own code with an amount set, twice in the picture.
+  const withAmount = 'upi://pay?pa=city.club@examplebank&am=450.00&cu=INR';
+  expect(readUpiCode([withAmount, withAmount])).toEqual({ upiId: 'city.club@examplebank', payeeName: '' });
 });
 
 test('a signed shop code gives a link without its signature, which would no longer match', () => {
@@ -42,6 +41,7 @@ test.each([
   ['another UPI link', ['upi://mandate?pa=city.club@examplebank'], 'isn’t a UPI QR code'],
   ['a code without an ID', ['upi://pay?pn=City%20Club'], 'no UPI ID'],
   ['an ID nobody could pay', ['upi://pay?pa=9000000000&pn=City'], 'no UPI ID'],
+  ['two people', ['upi://pay?pa=one@examplebank', 'upi://pay?pa=two@examplebank'], 'more than one'],
   ['one bill', ['upi://pay?pa=shop.demo@examplebank&pn=Demo&am=450.00&tr=BILL77'], 'single bill'],
 ])('refuses %s', (_, texts, message) => {
   expect(() => readUpiCode(texts)).toThrow(message);

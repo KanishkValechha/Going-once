@@ -162,10 +162,16 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
     try {
       const config = toConfig(draft);
       // The server refuses if yet another save lands before this one does.
-      const saved = await save({ tournamentId: form.tournamentId, config, replaces: revision });
+      const saved = await save({
+        tournamentId: form.tournamentId,
+        // An emptied number has to be sent, because the server keeps one that is left out.
+        config: { ...config, upiPhone: draft.upiPhone },
+        replaces: revision,
+      });
       setBase(saved);
       const later = loadUnsavedEdits(form.tournamentId);
-      if (later && !same(later.draft, draft)) {
+      // Edits from before a deploy may not have every field.
+      if (later && !same({ ...draft, ...later.draft }, draft)) {
         storeUnsavedEdits(form.tournamentId, { ...later, base: saved });
       } else {
         storeUnsavedEdits(form.tournamentId, null);

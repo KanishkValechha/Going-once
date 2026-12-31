@@ -33,15 +33,15 @@ export function PayTo({
   const [failure, setFailure] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const uploadButton = useRef<HTMLButtonElement>(null);
-  const latestChange = useRef<typeof onChange | null>(null);
+  const latest = useRef<{ value: PayToDraft; onChange: typeof onChange } | null>(null);
 
   // Reading takes a moment. The fee may be typed meanwhile, or the question left.
   useEffect(() => {
-    latestChange.current = onChange;
+    latest.current = { value, onChange };
     return () => {
-      latestChange.current = null;
+      latest.current = null;
     };
-  }, [onChange]);
+  }, [value, onChange]);
 
   const hasUpiId = opened.upiId || value.upiId !== '';
   const hasPhone = opened.upiPhone || value.upiPhone !== '';
@@ -52,21 +52,32 @@ export function PayTo({
     if (!file) return;
     setReading(true);
     setFailure(null);
+    // Until the new code is read, nobody can go on with the ID it replaces.
+    if (value.upiId) onChange({ upiId: '' });
     try {
       const payee = readUpiCode(await readQrCodes(file));
       flushSync(() => {
-        latestChange.current?.(payee);
-        setReadId(payee.upiId);
-        setOpened((current) => ({ ...current, upiId: true }));
+        fillIn(payee);
         // A disabled button can't get the focus.
         setReading(false);
       });
       // The button that was pressed is gone, so a keyboard would start again at the top of the page.
-      uploadButton.current?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) uploadButton.current?.focus({ preventScroll: true });
     } catch (e) {
-      setFailure(errorMessage(e, 'Could not read the picture. Check your connection and try again.'));
       setReading(false);
+      if (latest.current?.value.upiId) return;
+      latest.current?.onChange({ upiId: value.upiId });
+      setFailure(errorMessage(e, 'Could not read the picture. Check your connection and try again.'));
     }
+  }
+
+  /** What was typed while the picture was being read stays. */
+  function fillIn(payee: { upiId: string; payeeName: string }) {
+    if (!latest.current || latest.current.value.upiId) return;
+    const hasNewName = latest.current.value.payeeName !== value.payeeName;
+    latest.current.onChange(hasNewName ? { upiId: payee.upiId } : payee);
+    setReadId(payee.upiId);
+    setOpened((current) => ({ ...current, upiId: true }));
   }
 
   function change(patch: Partial<PayToDraft>) {

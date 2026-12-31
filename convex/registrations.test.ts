@@ -270,7 +270,10 @@ describe('payment', () => {
     await submit(paid());
     expect(await listed('pending')).toHaveLength(1);
 
+    // A page from before phone numbers leaves it out, which isn't the same as emptying it.
     await save(PAID);
+    expect((await form()).upiPhone).toBe('9000000000');
+    await save({ ...PAID, upiPhone: '' });
     expect((await form()).upiPhone).toBeUndefined();
   });
 });
