@@ -73,15 +73,17 @@ questions, `useQuestions.ts` which one is up.
 ## Setting up
 
 Many organizers don't know yet how many teams or players there will be, so nothing asks them to decide it first. Until
-somebody is sold or matches are drawn, Home suggests one step in the band and lists every other way under "You can also".
+the auction starts or matches are drawn, Home suggests one step in the band and lists every other way under "You can also".
 None of them waits for another.
 
 - `nextStep()` in `helpers/tournament.ts` picks the suggestion from what is there: sign-ups to review first, then players,
-  then teams, then the auction. When you add a way to start, add it to `<SetupOptions>` too.
+  then teams, then the auction. On air with teams and players it is always the auction, because a player may already be
+  up. When you add a way to start, add it to `<SetupOptions>` too.
 - "Show the QR code" is one tap. `useSignupQr()` makes the form and opens it the first time, with free entry. It never
   opens a form that somebody closed.
-- When the numbers don't fit, offer the squad size that does, with `<FitSquads>`. The size comes from
-  `squadSizeThatFits()` in `convex/lib/budget.ts`. Don't send people to Settings for it.
+- When the numbers don't fit, offer the squad size that does beside the main step, with `<FitSquads>`. It is never the
+  yellow button, because more players may still come. The size comes from `squadSizeThatFits()` in `convex/lib/budget.ts`.
+  Don't send people to Settings for it.
 - An empty list points to another way to start.
 
 Going on air needs two teams, and players or drawn matches, because the link would show nothing without them. The rule is in

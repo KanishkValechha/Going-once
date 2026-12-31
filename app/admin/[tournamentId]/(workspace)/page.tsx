@@ -7,6 +7,7 @@ import { useSignupQr } from '@/components/registration/useSignupQr';
 import { FitSquads } from '@/components/setup/FitSquads';
 import { SetupOptions } from '@/components/setup/SetupOptions';
 import { Band, PageBody } from '@/components/shell/Band';
+import { HomeBand } from '@/components/shell/Frames';
 import { ShareLiveLink } from '@/components/shell/LiveLink';
 import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { FinishTournament } from '@/components/settings/FinishTournament';
@@ -20,23 +21,29 @@ import { cn } from '@/lib/utils';
 export default function TournamentHome() {
   const { tournament, progress } = useTournament();
   const { showQr, qr } = useSignupQr();
-  const next = nextStep(progress, tournament);
+  const form = useTournamentQuery(api.registrationForms.get);
+  const next = nextStep(progress, tournament, form ?? null);
   const allPlayed = derivePhase(progress) === 'completed';
 
   return (
     <>
-      <Band className="pt-6 pb-9 sm:pt-12 sm:pb-16">
-        <h1 className="display text-4xl sm:text-6xl">{next.title}</h1>
-        {progress.liveMatchCount > 0 && <LiveMatches />}
-        <p className="mt-3 max-w-md text-lg text-white/90">{next.detail}</p>
-        <div className="mt-6 flex gap-2 max-sm:flex-col">
-          <ActionButton variant="ball" action={next.action} onShowQr={showQr} />
-          {next.second && <ActionButton variant="on-court" action={next.second} onShowQr={showQr} />}
-        </div>
-      </Band>
+      {isSettingUp(progress) && form === undefined ? (
+        // Sign-ups can change the suggestion, so wait for them instead of changing it on screen.
+        <HomeBand label="Opening tournament" art="lines" />
+      ) : (
+        <Band className="pt-6 pb-9 sm:pt-12 sm:pb-16">
+          <h1 className="display text-4xl sm:text-6xl">{next.title}</h1>
+          {progress.liveMatchCount > 0 && <LiveMatches />}
+          <p className="mt-3 max-w-md text-lg text-white/90">{next.detail}</p>
+          <div className="mt-6 flex gap-2 max-sm:flex-col">
+            <ActionButton variant="ball" action={next.action} onShowQr={showQr} />
+            {next.second && <ActionButton variant="on-court" action={next.second} onShowQr={showQr} />}
+          </div>
+        </Band>
+      )}
       {qr}
 
-      {isSettingUp(progress) && (
+      {isSettingUp(progress) && form !== undefined && (
         <PageBody className="pb-4">
           <SetupOptions suggested={next.action} onShowQr={showQr} />
         </PageBody>
@@ -103,8 +110,7 @@ function LiveMatches() {
 
 type Stage = { title: string; detail: string; note?: string; href: string; done: boolean };
 
-function stages(p: Progress, base: string, rosterSize: number): Stage[] {
-  const signups = p.pendingSignups;
+function stages(p: Progress, base: string, rosterSize: number, signups: number): Stage[] {
   const needed = p.teamCount * rosterSize;
   const auctionStarted = p.soldCount > 0;
   const drawn = p.matchCount > 0;
@@ -128,7 +134,7 @@ function stages(p: Progress, base: string, rosterSize: number): Stage[] {
           ? 'Skipped'
           : 'Not started',
       href: `${base}/auction`,
-      done: isAuctionDone(p, rosterSize),
+      done: !isSettingUp(p) && isAuctionDone(p, rosterSize),
     },
     {
       title: 'Matches',
@@ -150,7 +156,8 @@ function stages(p: Progress, base: string, rosterSize: number): Stage[] {
 /** The four stages as links, each with its own running count. */
 function RunOrder() {
   const { id, tournament, progress } = useTournament();
-  const list = stages(progress, `/admin/${id}`, tournament.rosterSize);
+  const form = useTournamentQuery(api.registrationForms.get);
+  const list = stages(progress, `/admin/${id}`, tournament.rosterSize, form?.pendingCount ?? 0);
   const current = list.findIndex((s) => !s.done);
 
   return (

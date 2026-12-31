@@ -70,8 +70,7 @@ export function budgetStatus(team: Doc<'teams'>, tournament: Doc<'tournaments'>)
 
 /**
  * The squad size that gets the most players into a team with every squad full, or null when the size already set does
- * that. Also null when it would be less than half or more than twice that size: then players are still missing, or the
- * organizer means to leave many out.
+ * that. Also null when it would be less than half that size, because then most players are still to come.
  */
 export function squadSizeThatFits(
   tournament: SquadRules & Pick<Doc<'tournaments'>, 'defaultBudget'>,
@@ -80,5 +79,5 @@ export function squadSizeThatFits(
   const size = tournament.rosterSize;
   const affordable = Math.floor(tournament.defaultBudget / baseMinBid(tournament));
   const fits = Math.min(Math.floor(playerCount / teamCount), affordable);
-  return fits === size || fits * 2 < size || fits > size * 2 ? null : fits;
+  return fits === size || fits * 2 < size ? null : fits;
 }

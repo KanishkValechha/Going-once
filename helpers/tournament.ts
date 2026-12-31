@@ -1,4 +1,5 @@
 import { squadSizeThatFits } from '@/convex/lib/budget';
+import type { Doc } from '@/convex/_generated/dataModel';
 import type { Tournament, TournamentFormat, TournamentPhase } from '@/types';
 
 export const FORMAT_LABEL: Record<TournamentFormat, string> = {
@@ -37,9 +38,9 @@ export function countMatches(format: TournamentFormat, teams: number, groups: nu
 export type Progress = {
   teamCount: number;
   playerCount: number;
-  /** Waiting for an organizer to approve them. They aren't players yet. */
-  pendingSignups: number;
   soldCount: number;
+  /** How many of those are captains. Most get their team by hand, before anybody is auctioned. */
+  soldCaptainCount: number;
   poolCount: number;
   unsoldCount: number;
   spent: number;
@@ -78,18 +79,22 @@ export function isAuctionDone(p: Progress, rosterSize: number): boolean {
 /** What a button on Home does: open another page, show the sign-up QR code, or set the squad size. */
 export type Action = { cta: string; href: string } | 'signups' | { squadSize: number };
 
+/** Null until the organizer makes one. */
+type SignupForm = Doc<'registrationForms'> | null;
+
 type NextStep = { title: string; detail: string; action: Action; second?: Action };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Still bringing people together: nobody has been sold and no matches are drawn. */
+/** Still bringing people together: no matches are drawn, and there are too few teams or only captains have one. */
 export function isSettingUp(p: Progress): boolean {
-  return p.matchCount === 0 && (p.teamCount < 2 || p.soldCount === 0);
+  const auctionStarted = p.soldCount > p.soldCaptainCount || p.unsoldCount > 0;
+  return p.matchCount === 0 && (p.teamCount < 2 || !auctionStarted);
 }
 
 /** The one thing the organizer should do next, and where to do it. */
-export function nextStep(p: Progress, tournament: Tournament): NextStep {
-  if (isSettingUp(p)) return setupStep(p, tournament);
+export function nextStep(p: Progress, tournament: Tournament, form: SignupForm): NextStep {
+  if (isSettingUp(p)) return setupStep(p, tournament, form);
   const base = `/admin/${tournament._id}`;
   // Once matches are drawn they come first, even if the auction was skipped.
   if (p.matchCount > 0) {
@@ -122,24 +127,38 @@ export function nextStep(p: Progress, tournament: Tournament): NextStep {
 }
 
 /** Teams and players can come in any order, so this only suggests one. Home keeps the other ways beside it. */
-function setupStep(p: Progress, tournament: Tournament): NextStep {
+function setupStep(p: Progress, tournament: Tournament, form: SignupForm): NextStep {
   const base = `/admin/${tournament._id}`;
   const size = tournament.rosterSize;
   const teams = plural(p.teamCount, 'team');
   const players = plural(p.playerCount, 'player');
-  if (p.pendingSignups > 0) {
+  const room = p.teamCount * size;
+  const startAuction = {
+    title: 'Start the auction',
+    detail: `${plural(p.poolCount, 'player')} still to go under the hammer.`,
+    action: { cta: 'Open the auction', href: `${base}/auction` },
+  };
+  // The first player may already be up for bidding, so nothing here should change the squads or lead away from it.
+  if (tournament.status === 'live' && p.teamCount >= 2 && p.playerCount > 0) return startAuction;
+
+  if (form && form.pendingCount > 0) {
     return {
-      title: `${plural(p.pendingSignups, 'sign-up')} to review`,
+      title: `${plural(form.pendingCount, 'sign-up')} to review`,
       detail: 'Approve them and they join your players.',
       action: { cta: 'Review sign-ups', href: `${base}/squads?view=signups` },
     };
   }
+
+  const isClosed = form !== null && !form.isOpen;
+  const getPlayers: Action = isClosed ? { cta: 'Add players', href: `${base}/squads?view=players` } : 'signups';
   if (p.playerCount === 0) {
-    const share = 'Share a QR code and players sign up themselves. You approve who joins.';
+    const how = isClosed
+      ? 'Type the names or paste a list. Sign-ups are closed.'
+      : 'Share a QR code and players sign up themselves. You approve who joins.';
     return {
       title: p.teamCount === 0 ? 'Who’s playing?' : 'Now the players',
-      detail: p.teamCount === 0 ? share : `${teams} added. ${share}`,
-      action: 'signups',
+      detail: p.teamCount === 0 ? how : `${teams} added. ${how}`,
+      action: getPlayers,
     };
   }
   if (p.teamCount < 2) {
@@ -150,27 +169,18 @@ function setupStep(p: Progress, tournament: Tournament): NextStep {
     };
   }
 
-  const auction = { cta: 'Open the auction', href: `${base}/auction` };
   const fits = squadSizeThatFits(tournament, p);
-  if (fits) {
-    const left = p.playerCount - p.teamCount * fits;
-    return {
-      title: `${players}, ${teams}`,
-      detail: `That’s ${fits} in each squad${left > 0 ? `, with ${left} left over` : ''}. Squads are set to ${size}, so ${fits < size ? 'some teams could end up short' : 'more players would miss out'}.`,
-      action: { squadSize: fits },
-      second: auction,
-    };
-  }
-  if (p.playerCount < p.teamCount * size) {
+  const second = fits ? { squadSize: fits } : undefined;
+  if (p.playerCount < room) {
+    const left = fits ? p.playerCount - p.teamCount * fits : 0;
+    const smaller = fits ? `, or make squads of ${fits}${left > 0 ? ` with ${left} left over` : ''}` : '';
     return {
       title: `${players} so far`,
-      detail: `${teams} of ${size} have room for ${p.teamCount * size}. Share the QR code to get more.`,
-      action: 'signups',
+      detail: `${teams} of ${size} have room for ${room}. Get more players${smaller}.`,
+      action: getPlayers,
+      second,
     };
   }
-  return {
-    title: 'Start the auction',
-    detail: `${plural(p.poolCount + p.unsoldCount, 'player')} still to go under the hammer.`,
-    action: auction,
-  };
+  if (!fits) return startAuction;
+  return { ...startAuction, detail: `Squads of ${size} leave ${p.playerCount - room} of ${players} out.`, second };
 }

@@ -30,7 +30,14 @@ export function QuestionButtons({
           <ArrowLeft />
         </Button>
       )}
-      <Button type="submit" variant="ball" size="lg" disabled={busy} className="max-lg:order-last max-lg:flex-1">
+      <Button
+        type="submit"
+        variant="ball"
+        size="lg"
+        disabled={busy}
+        // The longer label only fits beside Skip on a small phone with less room around it.
+        className={cn('max-lg:order-last max-lg:flex-1', isLast && 'max-sm:px-3')}
+      >
         {isLast ? (busy ? 'Creating…' : 'Create tournament') : 'Next'}
         <Kbd className="border-ink/40 text-ink">↵</Kbd>
       </Button>
@@ -40,7 +47,7 @@ export function QuestionButtons({
           size="lg"
           disabled={busy}
           onClick={onSkip}
-          className={cn(!isLast && 'max-lg:flex-1')}
+          className={isLast ? 'max-sm:px-3' : 'max-lg:flex-1'}
         >
           Skip
         </Button>

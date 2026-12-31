@@ -510,6 +510,14 @@ describe('with the auction', () => {
     expect(await isOpen()).toBe(false);
   });
 
+  test('one tap does not open sign-ups for a finished tournament', async () => {
+    const cup = await organizer().mutation(api.tournaments.create, { name: 'Second Cup' });
+    await organizer().mutation(api.tournaments.complete, { tournamentId: cup });
+    await organizer().mutation(api.registrationForms.create, { tournamentId: cup, open: true });
+    const form = await organizer().query(api.registrationForms.get, { tournamentId: cup });
+    expect(form!.isOpen).toBe(false);
+  });
+
   test('a completed tournament stops taking sign-ups', async () => {
     await organizer().mutation(api.tournaments.complete, { tournamentId });
     await expect(submit(entry())).rejects.toThrow('Registration is closed');

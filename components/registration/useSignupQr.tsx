@@ -10,16 +10,24 @@ import { signupProblem } from '@/components/registration/signupProblem';
 import { LoadingNote } from '@/components/shell/LoadingNote';
 import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { attempt } from '@/helpers/errors';
 import { useNow } from '@/helpers/useNow';
 
 /**
  * Shows the QR code players sign up with: `const { showQr, qr } = useSignupQr()`. The first time that also makes the form
  * and opens it. One that was closed since stays closed. Put `qr` where it stays on the page, because sign-ups change what
- * is around the button while people are still scanning.
+ * is around the button while people are still scanning. The Sign-ups tab opens its own editor with `onEdit`. Everywhere
+ * else the dialog links there.
  */
-export function useSignupQr() {
+export function useSignupQr(onEdit?: () => void) {
   const { id } = useTournament();
   const create = useMutation(api.registrationForms.create);
   const form = useTournamentQuery(api.registrationForms.get);
@@ -42,17 +50,20 @@ export function useSignupQr() {
           // Radix only gives focus back to a <DialogTrigger>, and this has none.
           onCloseAutoFocus={(e) => {
             e.preventDefault();
-            if (focusedBefore.current instanceof HTMLElement) focusedBefore.current.focus();
+            const opener = focusedBefore.current;
+            // The button is gone once there is a form or somebody has signed up.
+            const target = opener?.isConnected ? opener : document.querySelector('main');
+            if (target instanceof HTMLElement) target.focus({ preventScroll: true });
           }}
         >
-          <SignupQr />
+          <SignupQr onEdit={onEdit} />
         </DialogContent>
       </Dialog>
     ),
   };
 }
 
-function SignupQr() {
+function SignupQr({ onEdit }: { onEdit?: () => void }) {
   const { id, tournament } = useTournament();
   const form = useTournamentQuery(api.registrationForms.get);
   const now = useNow();
@@ -62,7 +73,7 @@ function SignupQr() {
     return (
       <>
         <DialogHeader>
-          <DialogTitle>Sign-ups</DialogTitle>
+          <DialogTitle>Sign-up QR code</DialogTitle>
           <DialogDescription className="sr-only">The QR code is on its way.</DialogDescription>
         </DialogHeader>
         <LoadingNote label="Making the QR code" />
@@ -77,21 +88,36 @@ function SignupQr() {
           <DialogTitle>Sign-ups are closed</DialogTitle>
           <DialogDescription>{problem}</DialogDescription>
         </DialogHeader>
-        <Button asChild>
-          <Link href={signups} prefetch>
-            Go to sign-ups
-          </Link>
-        </Button>
+        <DialogClose asChild>
+          <Button asChild>
+            <Link href={signups} prefetch>
+              Go to sign-ups
+            </Link>
+          </Button>
+        </DialogClose>
       </>
     );
   }
+  const editLabel = (
+    <>
+      <Pencil /> Add a fee or edit the form
+    </>
+  );
   return (
     <SignupShare form={form}>
-      <Button variant="secondary" asChild>
-        <Link href={`${signups}&edit=form`} prefetch>
-          <Pencil /> Add a fee or edit the form
-        </Link>
-      </Button>
+      <DialogClose asChild>
+        {onEdit ? (
+          <Button variant="secondary" onClick={onEdit}>
+            {editLabel}
+          </Button>
+        ) : (
+          <Button variant="secondary" asChild>
+            <Link href={`${signups}&edit=form`} prefetch>
+              {editLabel}
+            </Link>
+          </Button>
+        )}
+      </DialogClose>
     </SignupShare>
   );
 }

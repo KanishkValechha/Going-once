@@ -122,7 +122,7 @@ export function TabFrame({ title, label, art }: { title: string; label: string; 
 }
 
 /** As tall as the band on Home, with a one-line title, a line under it and a button. The title there depends on the data. */
-function HomeBand({ label, art }: { label: string; art: 'lines' | 'none' }) {
+export function HomeBand({ label, art }: { label: string; art: 'lines' | 'none' }) {
   return (
     <Band art={art} className="pt-6 pb-9 sm:pt-12 sm:pb-16">
       <LoadingNote label={label} className="text-white" />

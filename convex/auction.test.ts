@@ -491,3 +491,10 @@ describe('a tap from a console that is behind', () => {
     expect(await lot()).toMatchObject({ bid: 100, leader: c });
   });
 });
+
+test('nobody comes up for bidding before there is a team to bid', async () => {
+  for (const teamId of [a, b, c]) await organizer().mutation(api.teams.remove, { teamId });
+  await expect(select()).rejects.toThrow('Add the teams');
+  await expect(act('revealNextPlayer')).rejects.toThrow('Add the teams');
+  expect(await lot()).toMatchObject({ phase: 'idle' });
+});

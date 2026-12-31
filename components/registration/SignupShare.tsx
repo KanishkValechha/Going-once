@@ -48,7 +48,7 @@ export function SignupShare({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Sign-ups are open</DialogTitle>
+        <DialogTitle>Sign-up QR code</DialogTitle>
         <DialogDescription>Players scan the code or tap the link. You approve who joins.</DialogDescription>
       </DialogHeader>
       <ShareMessage share={share} />

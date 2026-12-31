@@ -53,61 +53,67 @@ const EMPTY: Record<Status, string> = {
 export function SignupsView({ form }: { form: Form | null | undefined }) {
   const { id } = useTournament();
   const create = useMutation(api.registrationForms.create);
-  const { showQr, qr } = useSignupQr();
   const [status, setStatus] = useState<Status>('pending');
   const asked = useSearchParams().get('edit');
   // Back to the form if it still has changes to save, so they aren't forgotten.
   const [editing, setEditing] = useState(() => asked === 'form' || loadUnsavedEdits(id) !== null);
+  const { showQr, qr } = useSignupQr(() => setEditing(true));
 
   if (form === undefined) return <LoadingNote label="Loading sign-ups" />;
   if (form === null) {
     return (
-      <EmptyState
-        icon={ClipboardList}
-        title="Let players sign themselves up"
-        body="Share a QR code or a link. Players fill in their details, and you approve who joins the pool. Charging an entry fee? Set up the form first."
-        action={
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button onClick={showQr}>
-              <QrCode /> Show the QR code
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setEditing(true);
-                void attempt(() => create({ tournamentId: id }), 'Could not set up the form');
-              }}
-            >
-              Set up the form
-            </Button>
-          </div>
-        }
-      />
+      <>
+        {qr}
+        <EmptyState
+          icon={ClipboardList}
+          title="Let players sign themselves up"
+          body="Share a QR code or a link. Players fill in their details, and you approve who joins the pool. Charging an entry fee? Set up the form first."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={showQr}>
+                <QrCode /> Show the QR code
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setEditing(true);
+                  void attempt(() => create({ tournamentId: id }), 'Could not set up the form');
+                }}
+              >
+                Set up the form
+              </Button>
+            </div>
+          }
+        />
+      </>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
+      {/* In the same place as above, so the dialog stays open while the form is made. */}
       {qr}
-      <FormStatus form={form} editing={editing} onEdit={setEditing} />
-      {editing ? (
-        <FormEditor key={form._id} form={form} />
-      ) : (
-        <>
-          <Segmented
-            label="Show sign-ups"
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: 'pending', label: 'To review', count: form.pendingCount },
-              { value: 'approved', label: 'Approved', count: form.approvedCount },
-              { value: 'rejected', label: 'Rejected' },
-            ]}
-          />
-          <SignupList key={status} status={status} />
-        </>
-      )}
-    </div>
+      <div className="flex flex-col gap-6">
+        <FormStatus form={form} editing={editing} onEdit={setEditing} />
+        {editing ? (
+          <FormEditor key={form._id} form={form} />
+        ) : (
+          <>
+            <Segmented
+              label="Show sign-ups"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: 'pending', label: 'To review', count: form.pendingCount },
+                { value: 'approved', label: 'Approved', count: form.approvedCount },
+                { value: 'rejected', label: 'Rejected' },
+              ]}
+            />
+            <SignupList key={status} status={status} />
+          </>
+        )}
+      </div>
+    </>
   );
 }
 

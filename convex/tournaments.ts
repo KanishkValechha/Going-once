@@ -7,7 +7,6 @@ import { fillKnockout, type KnockoutChange } from './lib/knockout';
 import { MAX_ON_AIR } from './lib/limits';
 import { guardLeadingBid } from './lib/leadingBid';
 import { whyNotOnAir } from './lib/onAir';
-import { getFormByTournament } from './lib/registrationStore';
 import { SPORTS, rulesOf, rulesProblem, rulesValidator, sportValidator, type Rules } from './lib/sports';
 import { upsertUserByEmail } from './users';
 
@@ -47,7 +46,7 @@ export const get = query({
   },
 });
 
-/** Roll up the headline counts for one tournament (teams, players, sign-ups, sold, spend, matches). */
+/** Roll up the headline counts for one tournament (teams, players, sold, spend, matches). */
 async function tournamentProgress(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tournaments'>) {
   const teams = await ctx.db
     .query('teams')
@@ -61,15 +60,14 @@ async function tournamentProgress(ctx: QueryCtx | MutationCtx, tournamentId: Id<
     .query('matches')
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
     .take(2000);
-  const form = await getFormByTournament(ctx, tournamentId);
 
   const sold = players.filter((p) => p.status === 'sold');
   const playable = matches.filter((m) => m.teamAId && m.teamBId);
   return {
     teamCount: teams.length,
     playerCount: players.length,
-    pendingSignups: form?.pendingCount ?? 0,
     soldCount: sold.length,
+    soldCaptainCount: sold.filter((p) => p.isCaptain).length,
     poolCount: players.filter((p) => p.status === 'available').length,
     unsoldCount: players.filter((p) => p.status === 'unsold').length,
     spent: sold.reduce((s, p) => s + (p.soldPrice ?? 0), 0),

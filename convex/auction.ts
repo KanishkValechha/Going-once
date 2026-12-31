@@ -146,6 +146,11 @@ async function describeLot(ctx: MutationCtx, player: Doc<'players'>, now: Shown)
  * Bids are entered by hand, so there are only ever a few per player.
  */
 async function startLot(ctx: MutationCtx, state: AuctionState, playerId: Id<'players'>) {
+  const team = await ctx.db
+    .query('teams')
+    .withIndex('by_tournament', (q) => q.eq('tournamentId', state.tournamentId))
+    .first();
+  if (!team) throw new ConvexError('Add the teams that will bid first');
   for await (const bid of ctx.db.query('bids').withIndex('by_player_and_seq', (q) => q.eq('playerId', playerId))) {
     await ctx.db.delete('bids', bid._id);
   }
