@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { amountProblem } from '@/convex/lib/amounts';
 import { computeStep, nextBid } from '@/convex/lib/increment';
 import { formatAmount } from '@/helpers/format';
 
@@ -34,8 +35,9 @@ export function useNextBid({
     if (typed === null) return null;
     if (typed !== '' && amount === auto) return null;
     if (typed === '' || amount < floor) return `At least ${formatAmount(floor)}`;
-    // Shorter than the server's words, so it fits beside the box on a phone.
-    return Number.isInteger(amount) ? null : 'No fractions';
+    if (!amountProblem('bid', amount)) return null;
+    // Shorter than its own words, so it fits beside the box on a phone.
+    return Number.isInteger(amount) ? 'Too high' : 'No fractions';
   }
 
   const base = problem ? auto : amount;
