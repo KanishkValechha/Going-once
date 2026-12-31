@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { Check, Copy, Download, ImagePlus, X } from 'lucide-react';
+import { ImagePlus, X } from 'lucide-react';
 import { ConvexError } from 'convex/values';
 import {
   answerField,
@@ -15,6 +15,7 @@ import {
   type FormConfig,
   type Problem,
 } from '@/convex/lib/registration';
+import { Payment } from '@/components/registration/Payment';
 import { RoleInput } from '@/components/sport/RoleInput';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -23,10 +24,7 @@ import { FormSection } from '@/components/ui/form-section';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { attempt } from '@/helpers/errors';
-import { formatRupees } from '@/helpers/format';
 import { compressImage } from '@/helpers/image';
-import { buildUpiUri, qrPng } from '@/helpers/upi';
 
 type RegistrationEntry = {
   submissionId: string;
@@ -167,7 +165,7 @@ export function RegistrationForm({
 
   useEffect(() => storeDraft(draftKey, draft), [draftKey, draft]);
 
-  const { feeAmount, upiId } = form;
+  const { feeAmount } = form;
   const { mode: roleMode, options: roleOptions } = form.roleField;
   const asked = imagesAsked(form);
   const entry = {
@@ -348,12 +346,13 @@ export function RegistrationForm({
           </div>
         </FormSection>
 
-        {feeAmount !== undefined && upiId && (
+        {feeAmount !== undefined && (
           <FormSection title="Entry fee" body="Pay first, then finish registering here.">
             <div className="flex flex-col gap-5">
               <Payment
                 amount={feeAmount}
-                upiId={upiId}
+                upiId={form.upiId}
+                upiPhone={form.upiPhone}
                 payeeName={form.payeeName}
                 tournamentName={form.tournamentName}
               />
@@ -362,7 +361,7 @@ export function RegistrationForm({
                   htmlFor="r-utr"
                   label={<Question text="UTR number" required={form.utrMode === 'required'} />}
                   error={errorFor('utr')}
-                  hint="The 12-digit number in your UPI app’s payment details. It may be called UPI transaction ID or reference number."
+                  hint="The 12-digit UPI transaction ID or reference number."
                 >
                   <Input
                     id="r-utr"
@@ -678,60 +677,4 @@ function Thumbnail({ image }: { image: Blob }) {
     return () => URL.revokeObjectURL(url);
   }, [image]);
   return <img ref={img} alt="" className="mr-2 size-20 rounded-lg bg-surface-2 object-cover" />;
-}
-
-function Payment({
-  amount,
-  upiId,
-  payeeName,
-  tournamentName,
-}: {
-  amount: number;
-  upiId: string;
-  payeeName?: string;
-  tournamentName: string;
-}) {
-  const uri = buildUpiUri({ upiId, payeeName: payeeName ?? tournamentName, amount, note: `${tournamentName} entry` });
-  const qr = useMemo(() => qrPng(uri), [uri]);
-  const [copied, setCopied] = useState(false);
-
-  async function copyUpiId() {
-    if (
-      !(await attempt(
-        () => navigator.clipboard.writeText(upiId),
-        'Could not copy. Select the UPI ID and copy it instead.',
-      ))
-    )
-      return;
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }
-
-  return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-      <img
-        src={qr}
-        alt={`UPI QR code to pay ${upiId}`}
-        className="mx-auto size-56 shrink-0 rounded-lg border border-border sm:mx-0"
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="figure text-4xl">{formatRupees(amount)}</p>
-        <p className="min-w-0 wrap-break-word">
-          {payeeName && <span className="block text-muted-foreground">to {payeeName}</span>}
-          <span className="font-semibold break-all select-all">{upiId}</span>
-        </p>
-        <Button variant="secondary" onClick={() => void copyUpiId()}>
-          {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy UPI ID'}
-        </Button>
-        <Button asChild variant="secondary">
-          <a href={qr} download="upi-qr.png">
-            <Download /> Save QR code
-          </a>
-        </Button>
-        <p className="text-[0.9375rem] text-muted-foreground">
-          On this phone? Copy the UPI ID, or save the QR code and open it from your UPI app’s scanner.
-        </p>
-      </div>
-    </div>
-  );
 }

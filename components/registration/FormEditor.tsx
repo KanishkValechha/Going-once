@@ -7,6 +7,7 @@ import { api } from '@/convex/_generated/api';
 import type { Doc } from '@/convex/_generated/dataModel';
 import { cleanConfig, LIMITS, type FieldMode, type FormConfig } from '@/convex/lib/registration';
 import { ChoiceList } from '@/components/registration/ChoiceList';
+import { PayTo } from '@/components/registration/PayTo';
 import {
   newQuestion,
   toOptions,
@@ -42,6 +43,7 @@ export type FormDraft = {
   maxPlayers: string;
   feeAmount: string;
   upiId: string;
+  upiPhone: string;
   payeeName: string;
   utrMode: FieldMode;
   screenshotMode: FieldMode;
@@ -64,6 +66,7 @@ function toDraft(form: FormConfig): FormDraft {
     maxPlayers: form.maxPlayers !== undefined ? String(form.maxPlayers) : '',
     feeAmount: form.feeAmount !== undefined ? String(form.feeAmount) : '',
     upiId: form.upiId ?? '',
+    upiPhone: form.upiPhone ?? '',
     payeeName: form.payeeName ?? '',
     utrMode: form.utrMode,
     screenshotMode: form.screenshotMode,
@@ -83,6 +86,7 @@ function toConfig(draft: FormDraft): FormConfig {
     maxPlayers: number(draft.maxPlayers),
     feeAmount: number(draft.feeAmount),
     upiId: draft.upiId,
+    upiPhone: draft.upiPhone,
     payeeName: draft.payeeName,
     utrMode: draft.utrMode,
     screenshotMode: draft.screenshotMode,
@@ -102,11 +106,12 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
   const save = useMutation(api.registrationForms.save);
   const confirm = useConfirm();
   const [unsaved] = useState(() => loadUnsavedEdits(form.tournamentId));
-  const [draft, setDraft] = useState(() => unsaved?.draft ?? toDraft(form));
+  const [draft, setDraft] = useState(() => ({ ...toDraft(form), ...unsaved?.draft }));
   const [isDirty, setIsDirty] = useState(unsaved !== null);
   const revision = form.revision ?? 0;
   const [base, setBase] = useState(unsaved?.base ?? revision);
   const [saving, setSaving] = useState(false);
+  const [isReading, setIsReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<FormConfig | null>(null);
 
@@ -158,10 +163,16 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
     try {
       const config = toConfig(draft);
       // The server refuses if yet another save lands before this one does.
-      const saved = await save({ tournamentId: form.tournamentId, config, replaces: revision });
+      const saved = await save({
+        tournamentId: form.tournamentId,
+        // An emptied number has to be sent, because the server keeps one that is left out.
+        config: { ...config, upiPhone: draft.upiPhone },
+        replaces: revision,
+      });
       setBase(saved);
       const later = loadUnsavedEdits(form.tournamentId);
-      if (later && !same(later.draft, draft)) {
+      // Edits from before a deploy may not have every field.
+      if (later && !same({ ...draft, ...later.draft }, draft)) {
         storeUnsavedEdits(form.tournamentId, { ...later, base: saved });
       } else {
         storeUnsavedEdits(form.tournamentId, null);
@@ -238,10 +249,10 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
           </div>
         </FormSection>
 
-        <FormSection title="Entry fee" body="Players get a QR code with the amount filled in.">
+        <FormSection title="Entry fee">
           <div className="flex flex-col gap-5">
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Fee per player (₹)" htmlFor="f-fee" hint="Leave empty if entry is free.">
+              <Field label="Fee per player (₹)" htmlFor="f-fee">
                 <Input
                   id="f-fee"
                   inputMode="decimal"
@@ -250,30 +261,8 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
                   placeholder="Free"
                 />
               </Field>
-              <Field label="UPI ID" htmlFor="f-upi" hint="Where the money goes.">
-                <Input
-                  id="f-upi"
-                  value={draft.upiId}
-                  onChange={(e) => change({ upiId: e.target.value })}
-                  placeholder="name@bank"
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-              </Field>
+              <PayTo value={draft} onChange={change} isReading={isReading} setIsReading={setIsReading} />
             </div>
-            <Field
-              label="Paid to"
-              htmlFor="f-payee"
-              hint="The name on the account, so players know they have it right."
-            >
-              <Input
-                id="f-payee"
-                value={draft.payeeName}
-                onChange={(e) => change({ payeeName: e.target.value })}
-                placeholder="Optional"
-              />
-            </Field>
             {hasFee && (
               <div className="divide-y divide-border border-y border-border">
                 <QuestionRow label="UTR number" mode={draft.utrMode} onChange={(utrMode) => change({ utrMode })} />
@@ -399,7 +388,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
         <Button variant="secondary" onClick={openPreview}>
           <Eye /> Preview
         </Button>
-        <Button onClick={() => void handleSave()} disabled={saving || !isDirty}>
+        <Button onClick={() => void handleSave()} disabled={saving || isReading || !isDirty}>
           {saving ? 'Saving…' : 'Save form'}
         </Button>
       </div>
