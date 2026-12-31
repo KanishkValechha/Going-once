@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Every way to send something, the likeliest first: WhatsApp, then the link by
- * itself, then the other apps in one row.
+ * itself, then the other apps, in one row where they fit.
  */
 export function ShareOptions({
   share,
@@ -42,7 +42,7 @@ export function ShareOptions({
           )}
         />
         {/* The QR code gives way so every label fits on one line. In a box too narrow for that, the label wraps. */}
-        <div className="flex min-w-fit flex-1 flex-col gap-2 *:data-[slot=button]:h-auto *:data-[slot=button]:min-h-11 *:data-[slot=button]:py-2 *:data-[slot=button]:whitespace-normal">
+        <div className="flex flex-1 flex-col gap-2 sm:min-w-fit *:data-[slot=button]:h-auto *:data-[slot=button]:min-h-11 *:data-[slot=button]:py-2 *:data-[slot=button]:text-center *:data-[slot=button]:whitespace-normal">
           <p className={cn('text-muted-foreground max-sm:text-center', qr === 'wide' && 'max-sm:hidden')}>
             Scan it, or send it to a group.
           </p>
