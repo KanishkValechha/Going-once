@@ -5,7 +5,10 @@ import { problemWith, stepsFor, type Answers } from './answers';
 const DOUBLE_ENTER_MS = 300;
 
 /** In the address as "Step 2" is on the page. The first question has none. */
-const positionInAddress = () => Number(new URLSearchParams(window.location.search).get('step') ?? 1) - 1;
+function positionInAddress() {
+  const step = parseInt(new URLSearchParams(window.location.search).get('step') ?? '1');
+  return step > 0 ? step - 1 : 0;
+}
 
 /**
  * A reload stays on its question. A link straight to one starts at the first, because the browser has no questions to go

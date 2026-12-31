@@ -11,7 +11,16 @@ import { NewTournamentFrame } from '@/components/shell/Frames';
 import { useConfirm } from '@/components/ui/confirm';
 import { attempt } from '@/helpers/errors';
 import { same } from '@/helpers/useEdits';
-import { BLANK, forgetAnswers, loadAnswers, problemWith, storeAnswers, type Answers } from './answers';
+import {
+  BLANK,
+  endSending,
+  forgetAnswers,
+  loadAnswers,
+  problemWith,
+  startSending,
+  storeAnswers,
+  type Answers,
+} from './answers';
 import { Picture } from './Picture';
 import { Question } from './Question';
 import { QuestionButtons } from './QuestionButtons';
@@ -75,8 +84,7 @@ export function Questions() {
       return;
     }
     setBusy(true);
-    // Somebody who leaves and comes back meanwhile starts a new tournament, and can't send this one twice.
-    forgetAnswers();
+    startSending();
     const ok = await attempt(async () => {
       const id = await create({
         name: answers.name.trim(),
@@ -87,13 +95,13 @@ export function Questions() {
         rosterSize: Number(answers.squad),
         minBidIncrement: Number(answers.bidStep),
       });
+      endSending(true);
       toast.success(`${answers.name.trim()} is ready`);
       if (await rewind()) router.replace(`/admin/${id}`);
     }, 'Could not create the tournament');
     if (ok) return;
+    endSending(false);
     setBusy(false);
-    // Unless a newer one was started meanwhile.
-    if (loadAnswers() === BLANK) storeAnswers(answers);
   }
 
   async function close(event: MouseEvent) {
