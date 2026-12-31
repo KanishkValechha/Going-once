@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Tournament } from '@/types';
-import { isSettingUp, nextStep, type Progress } from './tournament';
+import { isAuctionDone, isSettingUp, nextStep, type Progress } from './tournament';
 
 const NOTHING: Progress = {
   teamCount: 0,
@@ -86,7 +86,16 @@ describe('the next step while setting up', () => {
     expect(isSettingUp({ ...NOTHING, ...rest, unsoldCount: 1 })).toBe(false);
   });
 
-  test('when everybody got a team by hand, the matches are next', () => {
+  test('selling by hand is an auction too, and the matches are next once everybody has a team', () => {
+    expect(next({ teamCount: 4, playerCount: 40, soldCount: 20, poolCount: 20 }, { pendingCount: 3 })).toEqual([
+      AUCTION,
+    ]);
     expect(next({ teamCount: 4, playerCount: 32, soldCount: 32, poolCount: 0 })).toEqual([MATCHES]);
+  });
+
+  test('an auction with only captains is over once matches are drawn', () => {
+    const captains = { ...NOTHING, teamCount: 4, playerCount: 4, soldCount: 4 };
+    expect(isAuctionDone(captains, 11)).toBe(false);
+    expect(isAuctionDone({ ...captains, matchCount: 6 }, 11)).toBe(true);
   });
 });

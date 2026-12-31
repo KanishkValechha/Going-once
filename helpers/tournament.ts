@@ -38,7 +38,7 @@ export type Progress = {
   teamCount: number;
   playerCount: number;
   soldCount: number;
-  /** The auction has begun. A player who gets a team by hand counts as sold too, but without a bid. */
+  /** A player who gets a team by hand counts as sold too, but without a bid. */
   hasBids: boolean;
   poolCount: number;
   unsoldCount: number;
@@ -73,7 +73,7 @@ export function isAuctionDone(p: Progress, rosterSize: number): boolean {
   if (p.playerCount === 0) return false;
   const squadsFull = p.teamCount >= 2 && p.soldCount >= p.teamCount * rosterSize;
   // When only the captains are in, and they got their teams by hand, the players are still to come.
-  const onlyCaptains = !p.hasBids && p.playerCount <= p.teamCount;
+  const onlyCaptains = p.matchCount === 0 && !p.hasBids && p.playerCount <= p.teamCount;
   return squadsFull || (p.poolCount + p.unsoldCount === 0 && !onlyCaptains);
 }
 
@@ -88,7 +88,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** Still bringing people together: no matches are drawn, and there are too few teams or the auction hasn't begun. */
 export function isSettingUp(p: Progress): boolean {
-  const auctionStarted = p.hasBids || p.unsoldCount > 0;
+  // Each team has one captain at most, so beyond that players are being sold, even if nobody bid for them here.
+  const auctionStarted = p.hasBids || p.unsoldCount > 0 || p.soldCount > p.teamCount;
   return p.matchCount === 0 && (p.teamCount < 2 || !auctionStarted);
 }
 
