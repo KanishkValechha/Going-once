@@ -153,3 +153,33 @@ test('a tournament with no auction row gets one', async () => {
   await select(asha);
   expect(await live()).toMatchObject({ phase: 'bidding', player: { name: 'Asha Rao' } });
 });
+
+test('the live page learns from the matches alone which stage the tournament is at', async () => {
+  const stage = () => t.query(api.live.bracket, { token });
+  expect(await stage()).toEqual({ valid: false });
+  await goLive();
+  expect(await stage()).toEqual({
+    valid: true,
+    phase: 'auction',
+    tournamentName: 'Cup',
+    sport: 'other',
+    status: 'live',
+    bracket: null,
+  });
+
+  // Two groups of two, then a final nobody has reached yet.
+  for (const name of ['C', 'D']) await organizer().mutation(api.teams.create, { tournamentId, name });
+  await organizer().mutation(api.bracket.generate, { tournamentId, format: 'groups_knockout', advancePerGroup: 1 });
+  const play = async () => {
+    const { matches } = (await organizer().query(api.bracket.view, { tournamentId }))!;
+    for (const match of matches.filter((m) => m.status === 'ready')) {
+      const result = { kind: 'points' as const, a: 2, b: 1 };
+      await organizer().mutation(api.bracket.recordResult, { matchId: match._id, result });
+    }
+  };
+  expect(await stage()).toMatchObject({ phase: 'matches' });
+  await play();
+  expect(await stage()).toMatchObject({ phase: 'matches' });
+  await play();
+  expect(await stage()).toMatchObject({ phase: 'completed' });
+});

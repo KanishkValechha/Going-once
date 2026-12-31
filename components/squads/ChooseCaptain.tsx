@@ -4,6 +4,7 @@ import { useState, type ComponentProps, type FormEvent, type ReactNode } from 'r
 import { useMutation } from 'convex/react';
 import { ChevronRight, Gavel, Search } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
+import { amountProblem } from '@/convex/lib/amounts';
 import { isSquadFull } from '@/convex/lib/budget';
 import { captainOf, whyNoMoreCaptains } from '@/convex/lib/captains';
 import type { Id, PlayerWithImage, TeamWithLogo, Tournament } from '@/types';
@@ -220,9 +221,12 @@ function TeamPrice({ player, team, onBack, onSaved }: AmountStep & { team: TeamW
       label="Price"
       hint={`${team.name} have ${formatAmount(most)} to spend. Use 0 for free.`}
       suggested={String(stays ? paid : (player.captainMinBid ?? 0))}
-      problem={(price) =>
-        price === '' ? 'Enter a price, or 0 for free.' : Number(price) > most && `That is more than ${team.name} have.`
-      }
+      problem={(price) => {
+        if (price === '') return 'Enter a price, or 0 for free.';
+        if (Number(price) > most) return `That is more than ${team.name} have.`;
+        const wrong = amountProblem('price', Number(price), player.soldPrice);
+        return wrong && `${wrong}.`;
+      }}
       onBack={onBack}
       onSave={async (price) => {
         const deal = { teamId: team._id, price: Number(price) };
@@ -246,6 +250,10 @@ function OpeningBid({ player, onBack, onSaved }: AmountStep) {
       hint={`Leave empty to use the usual ${formatAmount(usual)}.`}
       suggested={String(player.captainMinBid ?? '')}
       placeholder={String(usual)}
+      problem={(bid) => {
+        const wrong = bid === '' ? null : amountProblem('openingBid', Number(bid), player.captainMinBid);
+        return wrong && `${wrong}.`;
+      }}
       onBack={onBack}
       onSave={async (bid) => {
         const captainMinBid = bid === '' ? null : Number(bid);
@@ -275,14 +283,14 @@ function AmountForm({
   suggested: string;
   placeholder?: string;
   /** What is wrong with an amount, if anything. */
-  problem?: (amount: string) => string | false;
+  problem: (amount: string) => string | null;
   onBack: () => void;
   onSave: (amount: string) => Promise<void>;
 }) {
   const [typed, setTyped] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const amount = typed ?? suggested;
-  const error = problem?.(amount);
+  const error = problem(amount);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -299,7 +307,7 @@ function AmountForm({
         <Input
           id="captain-amount"
           type="number"
-          min={0}
+          step="any"
           disabled={busy}
           placeholder={placeholder}
           value={amount}

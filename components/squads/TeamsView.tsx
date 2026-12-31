@@ -20,9 +20,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Field } from '@/components/ui/field';
+import { Field, invalidProps } from '@/components/ui/field';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { Input } from '@/components/ui/input';
+import { amountProblem } from '@/convex/lib/amounts';
 import { whyCaptainsNeedTeam } from '@/convex/lib/captains';
 import { whyTeamStays } from '@/convex/lib/teams';
 import { attempt } from '@/helpers/errors';
@@ -177,8 +178,7 @@ function TeamSheet({
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const budgetValue = Number(form.budget);
-  const budgetValid = form.budget.trim() !== '' && Number.isFinite(budgetValue) && budgetValue >= 0;
+  const budgetProblem = amountProblem('budget', form.budget === '' ? NaN : Number(form.budget), team.remainingBudget);
   const roster = [...squad].sort(
     (a, b) => Number(b.isCaptain) - Number(a.isCaptain) || (b.soldPrice ?? 0) - (a.soldPrice ?? 0),
   );
@@ -186,7 +186,7 @@ function TeamSheet({
   async function save(e: FormEvent) {
     e.preventDefault();
     const sheet = e.currentTarget;
-    if (!form.name.trim() || !budgetValid) return;
+    if (!form.name.trim() || budgetProblem) return;
     const edits = await resolve(confirm);
     if (!edits) return;
     const { changed } = edits;
@@ -282,15 +282,16 @@ function TeamSheet({
         <Field
           label="Left to spend"
           htmlFor="edit-team-budget"
+          error={budgetProblem && `${budgetProblem}.`}
           hint="Change this to give one team a bigger or smaller purse than the rest."
         >
           <Input
             id="edit-team-budget"
             type="number"
-            min={0}
-            aria-invalid={!budgetValid}
+            step="any"
             value={form.budget}
             onChange={(e) => set({ budget: e.target.value })}
+            {...invalidProps('edit-team-budget', budgetProblem)}
           />
         </Field>
       </fieldset>
@@ -312,7 +313,7 @@ function TeamSheet({
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={busy || !form.name.trim() || !budgetValid}>
+        <Button type="submit" disabled={busy || !form.name.trim() || !!budgetProblem}>
           {busy ? 'Saving…' : 'Save team'}
         </Button>
       </DialogFooter>

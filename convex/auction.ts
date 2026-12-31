@@ -1,6 +1,7 @@
 import { ConvexError, v, type Infer } from 'convex/values';
 import { mutation, query, QueryCtx, MutationCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
+import { checkAmount } from './lib/amounts';
 import { requireTournamentAccess } from './lib/auth';
 import { budgetStatus, canTeamAfford, isSquadFull, maxAffordableBid, playerMinBid } from './lib/budget';
 import { captainInTheWay, listCaptains, otherCaptain } from './lib/captains';
@@ -266,18 +267,16 @@ export const placeBid = mutation({
     if (!tournament) throw new ConvexError('Tournament missing');
 
     const openingBid = playerMinBid(tournament, player);
-    let amount: number;
-    if (args.overrideAmount !== undefined) {
-      if (state.currentBid === undefined && args.overrideAmount < openingBid) {
-        throw notCounted(`Bids on ${player.name} now open at ${openingBid.toLocaleString('en-US')}`);
-      }
-      if (state.currentBid !== undefined && args.overrideAmount <= state.currentBid) {
-        throw new ConvexError('Override must exceed the current bid');
-      }
-      amount = args.overrideAmount;
-    } else {
-      amount = nextBid(state.currentBid, openingBid, tournament.minBidIncrement);
+    const automatic = nextBid(state.currentBid, openingBid, tournament.minBidIncrement);
+    const amount = args.overrideAmount ?? automatic;
+    if (state.currentBid === undefined && amount < openingBid) {
+      throw notCounted(`Bids on ${player.name} now open at ${openingBid.toLocaleString('en-US')}`);
     }
+    if (state.currentBid !== undefined && amount <= state.currentBid) {
+      throw new ConvexError('Override must exceed the current bid');
+    }
+    // The automatic bid can be a fraction in an older tournament, because its bid step can.
+    checkAmount('bid', amount, automatic);
 
     // Hard limit: a team may not bid past what it can pay while still affording
     // the minimum for its remaining roster slots. Rejected before any write.

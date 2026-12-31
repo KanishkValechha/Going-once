@@ -1,6 +1,7 @@
 import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx } from './_generated/server';
+import { checkAmount } from './lib/amounts';
 import { requireAccessForPlayer, requireTournamentAccess, requireUser } from './lib/auth';
 import { isSquadFull } from './lib/budget';
 import { captainInTheWay, countCaptainsAndTeams, whyNoMoreCaptains } from './lib/captains';
@@ -54,6 +55,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
+    checkAmount('openingBid', args.captainMinBid);
     if (args.isCaptain) await requireRoomForCaptain(ctx, args.tournamentId);
     return await insertPlayer(ctx, args.tournamentId, {
       name: args.name,
@@ -81,6 +83,7 @@ export const update = mutation({
     await requireAccessForPlayer(ctx, args.playerId);
     const player = await ctx.db.get('players', args.playerId);
     if (!player) throw new ConvexError('Player not found');
+    checkAmount('openingBid', args.captainMinBid, player.captainMinBid);
     if (args.isCaptain && !player.isCaptain) await requireRoomForCaptain(ctx, player.tournamentId);
     const checkLeadingBid = await guardLeadingBid(ctx, player.tournamentId);
     const { playerId, deal, ...patch } = args;
@@ -145,7 +148,8 @@ async function assignToTeam(
   player: Doc<'players'>,
   { teamId, price }: { teamId: Id<'teams'>; price: number },
 ) {
-  if (!Number.isFinite(price) || price < 0) throw new ConvexError('Enter a price of 0 or more');
+  // Never at a saved price below zero, which would pay their next team.
+  checkAmount('price', price, Math.max(0, player.soldPrice ?? 0));
   if ((await lotOf(ctx, player))?.phase === 'bidding') {
     throw new ConvexError(`${player.name} is up for bidding. Mark them sold or unsold in Auction, then assign them.`);
   }

@@ -5,6 +5,7 @@ import { useMutation } from 'convex/react';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
+import { amountProblem } from '@/convex/lib/amounts';
 import { otherCaptain, whyNoMoreCaptains } from '@/convex/lib/captains';
 import type { Id, PlayerWithImage } from '@/types';
 import { PhotoField, type PickedPhoto } from '@/components/squads/PhotoField';
@@ -21,7 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Field } from '@/components/ui/field';
+import { Field, FieldError, invalidProps } from '@/components/ui/field';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { RoleInput } from '@/components/sport/RoleInput';
 import { Input } from '@/components/ui/input';
@@ -99,9 +100,12 @@ function PlayerForm({
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const priceValue = Number(deal.price);
-  const priceValid =
-    deal.teamId === NO_TEAM || (deal.price.trim() !== '' && Number.isFinite(priceValue) && priceValue >= 0);
+  const priceProblem =
+    deal.teamId === NO_TEAM
+      ? null
+      : amountProblem('price', deal.price === '' ? NaN : Number(deal.price), player.soldPrice);
+  const openingProblem =
+    captain.min === '' ? null : amountProblem('openingBid', Number(captain.min), player.captainMinBid);
 
   const captainProblem = captain.on ? whyNotCaptain() : null;
   function whyNotCaptain() {
@@ -128,7 +132,7 @@ function PlayerForm({
   async function save(e: FormEvent) {
     e.preventDefault();
     const sheet = e.currentTarget;
-    if (!form.name.trim() || !priceValid || captainProblem) return;
+    if (!form.name.trim() || priceProblem || openingProblem || captainProblem) return;
     const edits = await resolve(confirm);
     if (!edits) return;
     const { changed } = edits;
@@ -242,16 +246,18 @@ function PlayerForm({
             <Field
               label="Captain’s minimum bid"
               htmlFor="edit-captain-min"
+              error={openingProblem && `${openingProblem}.`}
               hint={`Leave empty to use the usual ${formatAmount(defaultMin)}.`}
               className="mt-2"
             >
               <Input
                 id="edit-captain-min"
                 type="number"
-                min={0}
+                step="any"
                 placeholder={String(defaultMin)}
                 value={captain.min}
                 onChange={(e) => set({ captain: { ...captain, min: e.target.value } })}
+                {...invalidProps('edit-captain-min', openingProblem)}
               />
             </Field>
           )}
@@ -279,13 +285,19 @@ function PlayerForm({
             <Input
               id="edit-player-price"
               type="number"
-              min={0}
+              step="any"
               disabled={deal.teamId === NO_TEAM}
-              aria-invalid={!priceValid}
               value={deal.teamId === NO_TEAM ? '' : deal.price}
               onChange={(e) => set({ deal: { ...deal, price: e.target.value } })}
+              {...invalidProps('edit-player-price', priceProblem)}
             />
           </Field>
+          {/* The price field is too narrow for a sentence. */}
+          {priceProblem && (
+            <FieldError id="edit-player-price" className="col-span-2 mt-0">
+              {priceProblem}.
+            </FieldError>
+          )}
           <p className="col-span-2 -mt-1 text-[0.9375rem] text-muted-foreground">
             Pick a team to skip the auction for this player. The price comes off the team’s budget; use 0 for free.
           </p>
@@ -306,7 +318,10 @@ function PlayerForm({
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={busy || !form.name.trim() || !priceValid || !!captainProblem}>
+        <Button
+          type="submit"
+          disabled={busy || !form.name.trim() || !!priceProblem || !!openingProblem || !!captainProblem}
+        >
           {busy ? 'Saving…' : 'Save player'}
         </Button>
       </DialogFooter>

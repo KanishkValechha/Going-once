@@ -298,6 +298,9 @@ Convex hides the text of a plain `Error` in production. Throw `ConvexError` for 
 should read, in the browser too. `errorMessage()` and `attempt()` show only that text. For any other
 error they show the fallback you pass, so say what to do next if there is something to do.
 
+Check amounts and squad sizes with `amountProblem()` from `convex/lib/amounts.ts`, in the form and on the server. Give the
+field `step="any"`, or the browser refuses to save an older tournament's fraction that nobody touched.
+
 ### Closing a form
 
 A form in a dialog asks "Discard your changes?" when it is closed with something unsaved in it, by a tap outside, Escape,
@@ -305,6 +308,9 @@ the close button or Cancel. With nothing entered it closes straight away, and so
 save as you go. `<FormDialog>` does the asking: put `data-unsaved={…}` on the form to say when there is something to lose.
 A choice counts too, such as the player who becomes captain, but a search doesn't. Back and Keep playing don't ask, though
 they drop what was entered.
+
+A field that uses Escape to cancel its own typing, like the score on the pad, has `data-own-escape`, so the first Escape
+leaves the window open.
 
 ### Mistakes in a form
 
