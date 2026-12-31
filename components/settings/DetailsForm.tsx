@@ -13,6 +13,7 @@ import { useConfirm } from '@/components/ui/confirm';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Preset } from '@/components/ui/preset';
+import { amountProblem } from '@/convex/lib/amounts';
 import { SPORTS, describeRules, rulesOf, rulesProblem, type Sport } from '@/convex/lib/sports';
 import { attempt } from '@/helpers/errors';
 import { formatAmount } from '@/helpers/format';
@@ -21,37 +22,39 @@ import { FORMAT_LABEL } from '@/helpers/tournament';
 import { useEdits } from '@/helpers/useEdits';
 import { cn } from '@/lib/utils';
 
-const isPositive = (s: string) => Number.isFinite(Number(s)) && Number(s) > 0;
 const toNumber = (s: string | undefined) => (s === undefined ? undefined : Number(s));
 const showAmount = (s: string) => formatAmount(Number(s));
 
+type AuctionForm = { purse: string; squad: string; minBid: string; step: string };
+
+const AUCTION_FIELDS = [
+  { key: 'purse', id: 'set-purse' },
+  { key: 'squad', id: 'set-squad' },
+  { key: 'minBid', id: 'set-min' },
+  { key: 'step', id: 'set-step' },
+] as const;
+
+/** The first auction number that is wrong, and its field. */
+function auctionProblem(form: AuctionForm, saved: AuctionForm) {
+  for (const { key, id } of AUCTION_FIELDS) {
+    const text = amountProblem(key, Number(form[key]), Number(saved[key]));
+    if (text) return { id, text };
+  }
+  return null;
+}
+
 /** What is wrong with the values as typed, if anything. */
-function check(form: {
-  name: string;
-  game: { rules: RulesDraft };
-  winPoints: string;
-  purse: string;
-  squad: string;
-  minBid: string;
-  step: string;
-}) {
+function check(
+  form: AuctionForm & { name: string; game: { rules: RulesDraft }; winPoints: string },
+  saved: AuctionForm,
+) {
   const winPoints = Number(form.winPoints);
   const rulesError = rulesProblem(readDraft(form.game.rules));
   const winError =
     Number.isInteger(winPoints) && winPoints >= 1 && winPoints <= 10
       ? null
       : 'Points for a win must be a whole number from 1 to 10';
-  const auctionError =
-    [
-      { id: 'set-purse', ok: isPositive(form.purse), text: 'Purse per team must be above zero' },
-      {
-        id: 'set-squad',
-        ok: isPositive(form.squad) && Number.isInteger(Number(form.squad)),
-        text: 'Squad size must be a whole number above zero',
-      },
-      { id: 'set-min', ok: isPositive(form.minBid), text: 'Minimum bid must be above zero' },
-      { id: 'set-step', ok: isPositive(form.step), text: 'Bid step must be above zero' },
-    ].find((f) => !f.ok) ?? null;
+  const auctionError = auctionProblem(form, saved);
   const cheapestSquad = Number(form.squad) * Number(form.minBid);
   const tooSmall = !auctionError && Number(form.purse) < cheapestSquad;
   /** The first thing stopping a save, and the field that fixes it. The rules have no fixed field. */
@@ -113,7 +116,7 @@ export function DetailsForm() {
     (key: 'name' | 'purse' | 'squad' | 'step' | 'minBid' | 'winPoints') => (e: { target: { value: string } }) =>
       set({ [key]: e.target.value });
 
-  const { rulesError, winError, auctionError, cheapestSquad, tooSmall, blocker } = check(form);
+  const { rulesError, winError, auctionError, cheapestSquad, tooSmall, blocker } = check(form, saved);
   const dirty = Object.keys(changed).length > 0;
   const rulesRef = useRef<HTMLDivElement>(null);
 
@@ -134,7 +137,7 @@ export function DetailsForm() {
     if (blocker) return showBlocker();
     const edits = await resolve(confirm);
     // Somebody else's change can make these values impossible. The bar then says why.
-    if (!edits || check(edits.form).blocker) return;
+    if (!edits || check(edits.form, edits.saved).blocker) return;
     const sent = edits.changed;
     setBusy(true);
     let change: Awaited<ReturnType<typeof update>> = null;

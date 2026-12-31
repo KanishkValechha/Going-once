@@ -2,6 +2,7 @@ import { ConvexError, v } from 'convex/values';
 import { guardLeadingBid } from './lib/leadingBid';
 import { mutation, query } from './_generated/server';
 import { getState } from './auction';
+import { checkAmount } from './lib/amounts';
 import { requireAccessForTeam, requireTournamentAccess, requireUser } from './lib/auth';
 import { countCaptainsAndTeams, whyCaptainsNeedTeam } from './lib/captains';
 import { clearLot } from './lib/players';
@@ -34,6 +35,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
+    checkAmount('budget', args.budget);
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
     if (!tournament) throw new ConvexError('Tournament not found');
     return await ctx.db.insert('teams', {
@@ -57,6 +59,7 @@ export const update = mutation({
     await requireAccessForTeam(ctx, args.teamId);
     const team = await ctx.db.get('teams', args.teamId);
     if (!team) throw new ConvexError('Team not found');
+    checkAmount('budget', args.remainingBudget, team.remainingBudget);
     const { teamId, ...patch } = args;
     const fields = Object.fromEntries(Object.entries(patch).filter(([, val]) => val !== undefined));
     const checkLeadingBid = await guardLeadingBid(ctx, team.tournamentId);

@@ -4,7 +4,6 @@ import type { MouseEvent } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { formatAmount } from '@/helpers/format';
 import type { NextBid } from './useNextBid';
 
 /** After a mouse click, give focus back so Space makes the call instead of pressing this again. */
@@ -23,9 +22,9 @@ export function NextBidControl({ bid }: { bid: NextBid }) {
             Next bid
           </label>
           {/* Beside the box, not under it, so the team tiles don't shift mid-lot. */}
-          {!bid.valid && (
+          {bid.problem && (
             <p id="next-bid-error" className="text-[0.9375rem] text-destructive">
-              At least {formatAmount(bid.floor)}
+              {bid.problem}
             </p>
           )}
         </div>
@@ -50,9 +49,10 @@ export function NextBidControl({ bid }: { bid: NextBid }) {
           inputMode="numeric"
           autoComplete="off"
           value={bid.text}
-          aria-invalid={!bid.valid}
-          aria-describedby={bid.valid ? undefined : 'next-bid-error'}
-          onChange={(e) => bid.setText(e.target.value.replace(/[^\d]/g, ''))}
+          aria-invalid={!!bid.problem}
+          aria-describedby={bid.problem ? 'next-bid-error' : undefined}
+          // The dot and minus stay, or 40.5 would turn into a bid of 405.
+          onChange={(e) => bid.setText(e.target.value.replace(/[^\d.-]/g, ''))}
           onFocus={(e) => e.target.select()}
           onKeyDown={(e) => {
             if (e.key === 'Escape') bid.reset();

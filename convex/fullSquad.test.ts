@@ -54,7 +54,8 @@ describe('bidding when it opens at 0', () => {
 
   test('a full team cannot bid when the whole tournament opens at 0', async () => {
     await organizer().mutation(api.players.update, { playerId: captain, isCaptain: false });
-    await organizer().mutation(api.tournaments.update, { tournamentId, minBid: 0 });
+    // Only an older tournament can.
+    await t.run((ctx) => ctx.db.patch('tournaments', tournamentId, { minBid: 0 }));
     await assign(dev, lions);
     await expect(bid(lions)).rejects.toThrow(full);
   });
