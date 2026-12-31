@@ -19,14 +19,15 @@ const soon = <T,>(answer: Promise<T>) =>
 /** Everything the page can show, asked for at once, so the stage it is at doesn't add another trip. */
 async function loadLive(token: string) {
   const { accessToken } = await withAuth();
-  const [board, ticker, bracket, scorer] = await Promise.all([
+  const [board, ticker, bracket, sponsors, scorer] = await Promise.all([
     soon(fetchQuery(api.auction.liveBoard, { token })),
     soon(fetchQuery(api.auction.liveTicker, { token })),
     soon(fetchQuery(api.live.bracket, { token })),
+    soon(fetchQuery(api.sponsors.live, { token })),
     // So the scoring buttons are there from the start instead of pushing the page down.
     accessToken ? soon(fetchQuery(api.live.scorerAccess, { token }, { token: accessToken })) : undefined,
   ]);
-  return { board, ticker, bracket, scorer };
+  return { board, ticker, bracket, sponsors, scorer };
 }
 
 /** The link gets dropped in group chats, so its preview and tab name the tournament. */

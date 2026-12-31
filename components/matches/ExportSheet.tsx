@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { ImageDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { Logo } from '@/components/brand/Logo';
+import { SponsorWall } from '@/components/sponsors/SponsorWall';
 import { Button } from '@/components/ui/button';
 import { downloadNodeAsPng } from '@/helpers/exportImage';
 import { nameFit } from '@/helpers/fit';
@@ -93,6 +94,7 @@ function ExportSheet({ title, detail, filename, top, narrow, onDone, children }:
           {top && <div className="mt-8">{top}</div>}
         </div>
         <div className={cn('flex flex-col gap-8 p-10', narrow === 'list' && 'px-7 py-8')}>{children}</div>
+        <SponsorWall className={narrow ? 'h-[calc(var(--rows)*4.5rem)]' : 'h-[calc(var(--rows)*6rem)]'} />
       </div>
     </div>,
     document.body,

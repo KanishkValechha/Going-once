@@ -11,6 +11,7 @@ import type { Progress } from '@/helpers/tournament';
 import { TournamentFrame } from '@/components/shell/Frames';
 import { GateScreen } from '@/components/shell/Gate';
 import { useTournamentDetail } from '@/components/shell/useTournamentDetail';
+import { SponsorsProvider } from '@/components/sponsors/SponsorsProvider';
 import { SportProvider } from '@/components/sport/SportProvider';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
 import { Button } from '@/components/ui/button';
@@ -81,6 +82,8 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
   const progress = useTournamentDetail(api.tournaments.progress, id, !!loaded) ?? known;
   const teams = useTournamentDetail(api.teams.listByTournament, id, !!loaded);
 
+  const sponsors = useTournamentDetail(api.sponsors.list, id, !!loaded);
+
   const keep = useKeep(id);
 
   const onHome = usePathname() === `/admin/${id}`;
@@ -116,7 +119,9 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
   return (
     <TournamentContext.Provider value={{ id, tournament, progress, teams: teams ?? NO_TEAMS, keep }}>
       <SportProvider sport={tournament.sport}>
-        <TeamsProvider teams={teams}>{children}</TeamsProvider>
+        <TeamsProvider teams={teams}>
+          <SponsorsProvider sponsors={sponsors}>{children}</SponsorsProvider>
+        </TeamsProvider>
       </SportProvider>
     </TournamentContext.Provider>
   );

@@ -9,6 +9,8 @@ import { Logo } from '@/components/brand/Logo';
 import { RegistrationForm, storeDraft, unconfirmedSubmission } from '@/components/registration/RegistrationForm';
 import { Band, PageBody } from '@/components/shell/Band';
 import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
+import { SponsorBoards } from '@/components/sponsors/SponsorBoards';
+import { SponsorsProvider } from '@/components/sponsors/SponsorsProvider';
 import { SportProvider } from '@/components/sport/SportProvider';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -114,28 +116,31 @@ function Page({ form, closes, children }: { form: PublicForm; closes?: string | 
   const fee = form.feeAmount !== undefined ? `Entry fee ${formatRupees(form.feeAmount)}.` : 'Free entry.';
   return (
     <SportProvider sport={form.sport}>
-      <header className="page-header relative z-10 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-18 max-w-6xl items-center px-4 sm:px-6">
-          <Logo />
-        </div>
-      </header>
-      <Band>
-        <p className="text-lg font-semibold">Player registration</p>
-        <div className="@container mt-1 max-w-3xl sm:mt-2">
-          <h1
-            style={nameFit(form.tournamentName)}
-            className="display text-[min(2.25rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]"
-          >
-            {form.tournamentName}
-          </h1>
-        </div>
-        <p className="mt-3 text-lg text-white/90">
-          {fee} {closes}
-        </p>
-      </Band>
-      <main>
-        <PageBody className="pb-12">{children}</PageBody>
-      </main>
+      <SponsorsProvider sponsors={form.sponsors}>
+        <header className="page-header relative z-10 pt-[env(safe-area-inset-top)]">
+          <div className="mx-auto flex h-18 max-w-6xl items-center px-4 sm:px-6">
+            <Logo />
+          </div>
+        </header>
+        <Band>
+          <p className="text-lg font-semibold">Player registration</p>
+          <div className="@container mt-1 max-w-3xl sm:mt-2">
+            <h1
+              style={nameFit(form.tournamentName)}
+              className="display text-[min(2.25rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]"
+            >
+              {form.tournamentName}
+            </h1>
+          </div>
+          <p className="mt-3 text-lg text-white/90">
+            {fee} {closes}
+          </p>
+        </Band>
+        <SponsorBoards className="lg:[--sponsors:6rem]" />
+        <main>
+          <PageBody className="pb-12">{children}</PageBody>
+        </main>
+      </SponsorsProvider>
     </SportProvider>
   );
 }

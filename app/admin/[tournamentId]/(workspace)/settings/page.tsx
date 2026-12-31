@@ -4,6 +4,7 @@ import { DetailsForm } from '@/components/settings/DetailsForm';
 import { FinishTournament } from '@/components/settings/FinishTournament';
 import { Members } from '@/components/settings/Members';
 import { ResetLink } from '@/components/settings/ResetLink';
+import { Sponsors } from '@/components/settings/Sponsors';
 import { PageBody, TitleBand } from '@/components/shell/Band';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { FormSection } from '@/components/ui/form-section';
@@ -22,6 +23,14 @@ export default function SettingsPage() {
         <FormSection title="Tournament">
           <DetailsForm />
         </FormSection>
+        <div id="sponsors">
+          <FormSection
+            title="Sponsors"
+            body="Their logos show on the live page, the sign-up page and the pictures you share."
+          >
+            <Sponsors />
+          </FormSection>
+        </div>
         <FormSection
           title="Organizers and scorers"
           body="Anyone here can run the auction and update match scores from their own phone."

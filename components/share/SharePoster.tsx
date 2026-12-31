@@ -4,6 +4,8 @@ import { CourtLines, TileLines } from '@/components/brand/CourtLines';
 import { Logo, LogoOne } from '@/components/brand/Logo';
 import { Place } from '@/components/matches/StandingsTable';
 import { QrCode } from '@/components/share/QrCode';
+import { useSponsors } from '@/components/sponsors/SponsorsProvider';
+import { SponsorWall } from '@/components/sponsors/SponsorWall';
 import { useSport } from '@/components/sport/SportProvider';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
@@ -79,6 +81,13 @@ export function SharePoster({ share }: { share: Shareable }) {
           </ul>
         )}
       </div>
+      {/* From edge to edge, where the court ends. A long table leaves it less room. */}
+      <SponsorWall
+        className={cn(
+          '-mx-10 mt-6 mb-8 shrink-0',
+          story.kind === 'table' ? 'h-[min(9rem,calc(var(--rows)*4rem))]' : 'h-[min(15rem,calc(var(--rows)*5rem))]',
+        )}
+      />
       {/* With no news to show, the code is the picture. It can go up on a wall too. */}
       <div className={cn('flex', invited ? 'flex-col gap-6' : 'items-center gap-5')}>
         <QrCode url={url} label="" className={cn('border-0', invited ? 'size-72 rounded-2xl p-3' : 'size-28')} />
@@ -96,13 +105,15 @@ export function SharePoster({ share }: { share: Shareable }) {
 }
 
 function Winner({ id, name, how, detail }: Champion) {
+  // Side by side, the winner is short enough to leave the sponsors their room.
+  const sponsored = useSponsors().length > 0;
   return (
-    <div className="flex flex-col gap-4">
-      <span className="relative isolate flex h-40 w-32 items-center justify-center overflow-hidden rounded-2xl bg-ball text-ink">
+    <div className={cn('flex', sponsored ? 'items-center gap-6' : 'flex-col gap-4')}>
+      <span className="relative isolate flex h-40 w-32 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-ball text-ink">
         <TileLines />
         <LogoOne className="h-26" />
       </span>
-      <div className="@container">
+      <div className="@container min-w-0 flex-1">
         <p className="flex items-center gap-3 text-2xl font-semibold text-white/90">
           <TeamBib id={id} name={name} /> Champions
         </p>

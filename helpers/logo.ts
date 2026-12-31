@@ -1,0 +1,110 @@
+import { LOGO_BYTES } from '@/convex/lib/sponsors';
+
+/** Big enough to stay sharp on a projector. */
+const MAX_SIDE = 1000;
+/** How far from the background a colour may be and still count as empty. A JPEG never keeps a flat colour quite flat. */
+const NOISE = 16;
+const WHITE = [255, 255, 255];
+const INK = [10, 27, 61];
+
+type Pixels = { data: Uint8ClampedArray; width: number; height: number };
+
+const isNear = (data: Uint8ClampedArray, i: number, color: number[]) =>
+  color.every((channel, c) => Math.abs(data[i + c] - channel) <= NOISE);
+
+/** What to put behind a see-through logo: white, or ink when the logo itself is white. Null if it isn't see-through. */
+export function backing({ data }: Pixels) {
+  let solid = 0;
+  let white = 0;
+  let clear = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 32) clear++;
+    if (data[i + 3] < 200) continue;
+    solid++;
+    if (isNear(data, i, WHITE)) white++;
+  }
+  if (clear === 0) return null;
+  return solid > 0 && white / solid > 0.6 ? INK : WHITE;
+}
+
+/**
+ * The colour along the edge of a picture, and whether nearly all of the edge has it. It does around a logo. Around a
+ * photo it doesn't, and the colour is only the closest match.
+ */
+export function edgeColor({ data, width, height }: Pixels) {
+  const edge: number[] = [];
+  for (let x = 0; x < width; x++) edge.push(x * 4, ((height - 1) * width + x) * 4);
+  for (let y = 0; y < height; y++) edge.push(y * width * 4, (y * width + width - 1) * 4);
+  const middle = [0, 1, 2].map((c) => edge.map((i) => data[i + c]).sort((a, b) => a - b)[edge.length >> 1]);
+  const color = middle.every((channel) => channel >= 255 - NOISE) ? WHITE : middle;
+  return { color, isFlat: edge.filter((i) => isNear(data, i, color)).length / edge.length > 0.9 };
+}
+
+/** Makes an almost flat background really flat, and finds the part of the picture that isn't background. */
+export function cleanBackground({ data, width, height }: Pixels, color: number[]) {
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (isNear(data, i, color)) {
+        data.set(color, i);
+        continue;
+      }
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      bottom = y;
+    }
+  }
+  // A picture of one colour is left alone.
+  return right < 0
+    ? { x: 0, y: 0, width, height }
+    : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+const hex = (color: number[]) => `#${color.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+
+/**
+ * Turns whatever file a sponsor sent into a JPEG without the empty space around the logo, and says which colour the
+ * rest of their board should be.
+ */
+export async function prepareLogo(file: File): Promise<{ file: File; color: string }> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    context.drawImage(image, 0, 0, width, height);
+    const behind = backing(context.getImageData(0, 0, width, height));
+    if (behind) {
+      context.globalCompositeOperation = 'destination-over';
+      context.fillStyle = hex(behind);
+      context.fillRect(0, 0, width, height);
+    }
+
+    const pixels = context.getImageData(0, 0, width, height);
+    const { color, isFlat } = behind ? { color: behind, isFlat: true } : edgeColor(pixels);
+    const box = isFlat ? cleanBackground(pixels, color) : { x: 0, y: 0, width, height };
+    context.putImageData(pixels, 0, 0);
+    const trimmed = document.createElement('canvas');
+    trimmed.width = box.width;
+    trimmed.height = box.height;
+    trimmed.getContext('2d')!.drawImage(canvas, -box.x, -box.y);
+    const blob = await new Promise<Blob | null>((resolve) => trimmed.toBlob(resolve, 'image/jpeg', 0.92));
+    if (!blob || blob.size > LOGO_BYTES) throw new Error('The logo is too large');
+    return { file: new File([blob], 'logo.jpg', { type: 'image/jpeg' }), color: hex(color) };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

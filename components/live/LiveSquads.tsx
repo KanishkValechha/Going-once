@@ -42,7 +42,7 @@ export function LiveSquads({ board, stage = false }: { board: Board; stage?: boo
                 'flex min-h-16 w-full items-center gap-3 ruled-row py-2.5 text-left transition-colors -outline-offset-3 hover:bg-court-tint',
                 roomy && '2xl:min-h-24 2xl:gap-4',
                 // The window without the header and the title, shared out. The list is zoomed 1.4 times there.
-                stage && 'tv:min-h-[min(6rem,calc((100dvh-14rem)/var(--squads)/1.4))] tv:py-1',
+                stage && 'tv:min-h-[min(6rem,calc((100dvh-14rem-var(--sponsors,0px))/var(--squads)/1.4))] tv:py-1',
                 board.teams.length > 10 && stage && 'tv:py-0',
               )}
             >

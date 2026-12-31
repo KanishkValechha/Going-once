@@ -4,6 +4,7 @@ import { Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { cleanConfig, DEFAULT_CONFIG, fail, formConfigValidator, isFull } from './lib/registration';
 import { getFormByTournament } from './lib/registrationStore';
+import { listSponsors } from './lib/sponsors';
 
 function newFormToken(): string {
   return `rf_${crypto.randomUUID().replace(/-/g, '')}`;
@@ -108,6 +109,7 @@ export const publicForm = query({
       photoMode: form.photoMode,
       roleField: form.roleField,
       customFields: form.customFields,
+      sponsors: await listSponsors(ctx, tournament._id),
     };
   },
 });
