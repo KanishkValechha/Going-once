@@ -11,17 +11,20 @@ import { ShareOptions } from '@/components/share/ShareOptions';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
-import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { attempt } from '@/helpers/errors';
 import { shareRegistration } from '@/helpers/share';
+import { signupProblem } from '@/helpers/signupProblem';
+import { useNow } from '@/helpers/useNow';
 
-/** Inside a dialog: the QR code players sign up with, and every way to send the link. */
+/** Inside a dialog: the QR code players sign up with, and every way to send the link. The form can close while it is up. */
 export function SignupShare({ form }: { form: Doc<'registrationForms'> }) {
   const { id, tournament } = useTournament();
   const regenerate = useMutation(api.registrationForms.regenerateToken);
   const share = shareRegistration({ ...form, name: tournament.name });
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
+  const problem = signupProblem(form, tournament.status === 'completed', useNow());
 
   async function reset() {
     const ok = await confirm({
@@ -38,6 +41,19 @@ export function SignupShare({ form }: { form: Doc<'registrationForms'> }) {
     setBusy(false);
   }
 
+  if (problem) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Sign-ups are closed</DialogTitle>
+          <DialogDescription>{problem}</DialogDescription>
+        </DialogHeader>
+        <DialogClose asChild>
+          <Button>Done</Button>
+        </DialogClose>
+      </>
+    );
+  }
   return (
     <>
       <DialogHeader>

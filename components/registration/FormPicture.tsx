@@ -111,7 +111,12 @@ export function FeePicture({
       <div className="flex items-center gap-4 lg:gap-6">
         {isReady ? (
           <QrCode
-            url={buildUpiUri({ upiId: upiId.trim(), payeeName: payeeName || name, amount, note: `${name} entry` })}
+            url={buildUpiUri({
+              upiId: upiId.trim(),
+              payeeName: payeeName.trim() || name,
+              amount,
+              note: `${name} entry`,
+            })}
             label="The UPI QR code players scan to pay"
             className="size-24 short:size-16 lg:size-44"
           />

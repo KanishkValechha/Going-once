@@ -90,7 +90,10 @@ export function ShareFormDialog({ form, children }: { form: Form | null | undefi
     <Dialog>
       {children}
       {form && (
-        <DialogContent>
+        <DialogContent
+          // Radix then moves on to the Share button, unless that went away when the form closed.
+          onCloseAutoFocus={() => document.querySelector('main')?.focus({ preventScroll: true })}
+        >
           <SignupShare form={form} />
         </DialogContent>
       )}

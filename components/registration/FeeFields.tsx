@@ -21,6 +21,7 @@ export function FeeFields({
           <Input
             id="new-feeAmount"
             type="number"
+            required
             min={1}
             step="any"
             value={value.feeAmount}
@@ -32,6 +33,7 @@ export function FeeFields({
         <Field label="Your UPI ID" htmlFor="new-upiId">
           <Input
             id="new-upiId"
+            required
             value={value.upiId}
             onChange={(e) => onChange({ ...value, upiId: e.target.value })}
             placeholder="name@bank"
