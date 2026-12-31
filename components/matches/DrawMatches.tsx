@@ -10,21 +10,9 @@ import { useTournament } from '@/components/shell/TournamentContext';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { attempt } from '@/helpers/errors';
-import { FORMAT_DESC, FORMAT_LABEL, FORMAT_ORDER } from '@/helpers/tournament';
+import { FORMAT_DESC, FORMAT_LABEL, FORMAT_ORDER, countMatches } from '@/helpers/tournament';
 import { cn } from '@/lib/utils';
 import type { TournamentFormat } from '@/types';
-
-const pairs = (n: number) => (n * (n - 1)) / 2;
-
-/** How many matches a format makes, not counting byes. */
-function countMatches(format: TournamentFormat, teams: number, groups: number, advance: number): number {
-  if (format === 'round_robin') return pairs(teams);
-  if (format === 'double_round_robin') return pairs(teams) * 2;
-  if (format === 'single_elimination') return teams - 1;
-  let total = groups * advance - 1;
-  for (let g = 0; g < groups; g++) total += pairs(Math.floor(teams / groups) + (g < teams % groups ? 1 : 0));
-  return total;
-}
 
 /** First visit to Matches: choose how teams play each other, then draw at random. */
 export function DrawMatches() {

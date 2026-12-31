@@ -481,3 +481,16 @@ test('a league has no knockout to lock its results', async () => {
   for (const m of matches) await record(m, 1, 0);
   expect(await record(matches[2], 0, 1)).toBeNull();
 });
+
+test.each([4, 5])('a double league of %i has everyone at home to everyone once, one match a round', async (teams) => {
+  for (let i = 0; i < teams; i++) {
+    await organizer().mutation(api.teams.create, { tournamentId, name: `Team ${i + 1}` });
+  }
+  await organizer().mutation(api.bracket.generate, { tournamentId, format: 'double_round_robin' });
+  const { matches } = await view();
+
+  expect(new Set(matches.map((m) => `${m.teamAId} ${m.teamBId}`)).size).toBe(teams * (teams - 1));
+  expect(matches).toHaveLength(teams * (teams - 1));
+  const turns = matches.flatMap((m) => [`${m.round} ${m.teamAId}`, `${m.round} ${m.teamBId}`]);
+  expect(new Set(turns).size).toBe(turns.length);
+});

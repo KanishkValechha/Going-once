@@ -76,6 +76,7 @@ air, creating another or putting another on air asks you to finish one first. Th
 ## Routes
 
 - `/admin`: your tournaments
+- `/admin/new`: the questions for a new tournament
 - `/admin/[tournamentId]`: tournament home, with the next step
 - `/admin/[tournamentId]/squads`: teams, players, sign-ups and captains
 - `/admin/[tournamentId]/auction`: the auctioneer's console

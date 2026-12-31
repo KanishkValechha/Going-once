@@ -12,6 +12,27 @@ export function shuffle<T>(arr: T[]): T[] {
   return arr;
 }
 
+/**
+ * Everyone against everyone once, round by round, via the circle method. If the team count is odd a virtual bye rotates
+ * through, giving each team one rest round. The first of each pair is at home.
+ */
+export function roundRobinRounds<T>(teams: T[]): [T, T][][] {
+  let order: (T | null)[] = teams.length % 2 === 1 ? [...teams, null] : [...teams];
+  const n = order.length;
+  const rounds: [T, T][][] = [];
+  for (let r = 0; r < n - 1; r++) {
+    const pairs: [T, T][] = [];
+    for (let i = 0; i < n / 2; i++) {
+      const [home, away] = [order[i], order[n - 1 - i]];
+      if (home !== null && away !== null) pairs.push([home, away]);
+    }
+    rounds.push(pairs);
+    // Rotate: keep index 0 fixed, move the last into position 1.
+    order = [order[0], order[n - 1], ...order.slice(1, n - 1)];
+  }
+  return rounds;
+}
+
 /** Smallest power of two >= n (min 2). */
 export function nextPow2(n: number): number {
   let p = 2;

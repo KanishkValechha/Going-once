@@ -1,6 +1,6 @@
 import { Id } from '../_generated/dataModel';
 import { MutationCtx } from '../_generated/server';
-import { knockoutRoundLabel } from './seeding';
+import { knockoutRoundLabel, roundRobinRounds } from './seeding';
 
 /** Delete a tournament's bracket and all its matches, if any. */
 export async function clearBracketInternal(ctx: MutationCtx, tournamentId: Id<'tournaments'>) {
@@ -22,10 +22,9 @@ export async function clearBracketInternal(ctx: MutationCtx, tournamentId: Id<'t
 }
 
 /**
- * Round-robin fixtures via the circle method. If the team count is odd a virtual
- * bye rotates through, giving each team one rest round. With `legs = 2` it builds
- * a double round robin: every pairing is played twice, the second leg reversing
- * home/away. Rounds are numbered continuously across both legs.
+ * Round-robin fixtures. With `legs = 2` it builds a double round robin: every
+ * pairing is played twice, the second leg reversing home/away. Rounds are
+ * numbered continuously across both legs.
  */
 export async function buildRoundRobin(
   ctx: MutationCtx,
@@ -36,40 +35,25 @@ export async function buildRoundRobin(
   groupLabel: string,
   legs: number = 1,
 ) {
-  const ids: (Id<'teams'> | null)[] = [...teams];
-  if (ids.length % 2 === 1) ids.push(null); // bye marker
-  const n = ids.length;
-  const roundsPerLeg = n - 1;
-  const half = n / 2;
-  let round = 0;
+  const firstLeg = roundRobinRounds(teams);
   for (let leg = 0; leg < legs; leg++) {
-    // Restart the rotation each leg so the same pairings recur; the second leg
-    // swaps which side is "home".
-    let order = [...ids];
-    for (let r = 0; r < roundsPerLeg; r++) {
-      let slot = 0;
-      for (let i = 0; i < half; i++) {
-        let a = order[i];
-        let b = order[n - 1 - i];
-        if (leg % 2 === 1) [a, b] = [b, a];
-        if (a && b) {
-          await ctx.db.insert('matches', {
-            tournamentId,
-            bracketId,
-            stage: 'group',
-            groupIndex,
-            round,
-            slot: slot++,
-            label: groupLabel ? `${groupLabel} · Round ${round + 1}` : `Round ${round + 1}`,
-            teamAId: a,
-            teamBId: b,
-            status: 'ready',
-          });
-        }
+    for (const [r, pairs] of firstLeg.entries()) {
+      const round = leg * firstLeg.length + r;
+      for (const [slot, [home, away]] of pairs.entries()) {
+        const [a, b] = leg % 2 === 1 ? [away, home] : [home, away];
+        await ctx.db.insert('matches', {
+          tournamentId,
+          bracketId,
+          stage: 'group',
+          groupIndex,
+          round,
+          slot,
+          label: groupLabel ? `${groupLabel} · Round ${round + 1}` : `Round ${round + 1}`,
+          teamAId: a,
+          teamBId: b,
+          status: 'ready',
+        });
       }
-      round++;
-      // Rotate: keep index 0 fixed, move the last into position 1.
-      order = [order[0], order[n - 1], ...order.slice(1, n - 1)];
     }
   }
 }

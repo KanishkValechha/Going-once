@@ -1,0 +1,153 @@
+'use client';
+
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { useMutation } from 'convex/react';
+import { toast } from 'sonner';
+import { api } from '@/convex/_generated/api';
+import { useShortcuts } from '@/components/auction/useShortcuts';
+import { readDraft } from '@/components/sport/RulesFields';
+import { NewTournamentFrame } from '@/components/shell/Frames';
+import { useConfirm } from '@/components/ui/confirm';
+import { attempt } from '@/helpers/errors';
+import { same } from '@/helpers/useEdits';
+import { BLANK, forgetAnswers, loadAnswers, problemWith, storeAnswers, type Answers } from './answers';
+import { Picture } from './Picture';
+import { Question } from './Question';
+import { QuestionButtons } from './QuestionButtons';
+import { useQuestions } from './useQuestions';
+
+/** Asks for a new tournament one question at a time, then creates it. */
+export function Questions() {
+  const create = useMutation(api.tournaments.create);
+  const confirm = useConfirm();
+  const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
+  const [answers, setAnswers] = useState(loadAnswers);
+  const [busy, setBusy] = useState(false);
+  /** The question somebody tried to pass with a wrong answer, and how often. */
+  const [tried, setTried] = useState({ step: '', times: 0 });
+  const { steps, index, firstProblem, isTooSoon, goTo, rewind } = useQuestions(answers);
+  const step = steps[index];
+  const isLast = index === steps.length - 1;
+  const tries = tried.step === step ? tried.times : 0;
+
+  useEffect(() => {
+    if (!form.current) return;
+    if (tries > 0) focusProblem(form.current);
+    else focusAnswer(form.current);
+  }, [step, tries]);
+
+  useShortcuts((key) => {
+    if (key === 'enter') {
+      goOn();
+      return true;
+    }
+    const option = form.current?.querySelectorAll<HTMLInputElement>('input[type="radio"]')[Number(key) - 1];
+    option?.focus();
+    option?.click();
+    return option !== undefined;
+  });
+
+  function change(patch: Partial<Answers>) {
+    const next = { ...answers, ...patch };
+    setAnswers(next);
+    storeAnswers(next);
+  }
+
+  function goOn() {
+    if (busy || isTooSoon()) return;
+    if (problemWith(step, answers)) return setTried({ step, times: tries + 1 });
+    if (isLast) void finish();
+    else goTo(index + 1);
+  }
+
+  async function finish() {
+    if (firstProblem !== -1) {
+      setTried({ step: steps[firstProblem], times: tries + 1 });
+      if (firstProblem !== index) goTo(firstProblem);
+      return;
+    }
+    setBusy(true);
+    const ok = await attempt(async () => {
+      const id = await create({
+        name: answers.name.trim(),
+        sport: answers.sport ?? undefined,
+        rules: readDraft(answers.rules),
+        format: answers.format,
+        defaultBudget: Number(answers.purse),
+        rosterSize: Number(answers.squad),
+        minBidIncrement: Number(answers.bidStep),
+      });
+      toast.success(`${answers.name.trim()} is ready`);
+      await leaveFor(`/admin/${id}`);
+    }, 'Could not create the tournament');
+    if (!ok) setBusy(false);
+  }
+
+  async function leaveFor(path: string) {
+    forgetAnswers();
+    if (await rewind()) router.replace(path);
+  }
+
+  async function close(event: MouseEvent) {
+    if (same(answers, BLANK)) return;
+    event.preventDefault();
+    if (busy) return;
+    const discard = await confirm({
+      title: 'Discard your changes?',
+      body: 'The tournament hasn’t been created yet.',
+      action: 'Discard changes',
+      destructive: true,
+    });
+    if (discard) await leaveFor('/admin');
+  }
+
+  return (
+    <NewTournamentFrame onClose={(event) => void close(event)} picture={<Picture step={step} answers={answers} />}>
+      <form
+        ref={form}
+        noValidate
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          goOn();
+        }}
+        // Holding Enter would run through every question.
+        onKeyDown={(event) => event.key === 'Enter' && event.repeat && event.preventDefault()}
+        className="flex flex-1 flex-col"
+      >
+        <Question
+          key={step}
+          step={step}
+          number={index + 1}
+          total={steps.length}
+          answers={answers}
+          change={change}
+          problem={tries > 0 ? problemWith(step, answers) : null}
+        />
+        <QuestionButtons
+          busy={busy}
+          isLast={isLast}
+          onBack={index > 0 ? () => goTo(index - 1) : undefined}
+          onCreateNow={step !== 'name' && !isLast ? () => void finish() : undefined}
+        />
+      </form>
+    </NewTournamentFrame>
+  );
+}
+
+/** Puts the cursor in the answer. Number fields wait, so a phone's keyboard doesn't hide the picture. */
+function focusAnswer(form: HTMLFormElement) {
+  const inputs = [...form.querySelectorAll('input')];
+  const answer = inputs.find((input) => input.checked) ?? inputs.find((input) => input.type !== 'number');
+  // The picture above it comes first on a phone.
+  window.scrollTo(0, 0);
+  (answer ?? form.querySelector('h2'))?.focus({ preventScroll: true });
+}
+
+function focusProblem(form: HTMLFormElement) {
+  const inputs = [...form.querySelectorAll('input')];
+  (inputs.find((input) => !input.value || !input.checkValidity()) ?? inputs[0]).focus();
+  // The buttons at the bottom of a small phone would cover it.
+  form.querySelector('[id$="-error"]')?.scrollIntoView({ block: 'center' });
+}
