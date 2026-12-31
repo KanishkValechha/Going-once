@@ -285,6 +285,9 @@ save as you go. `<FormDialog>` does the asking: put `data-unsaved={…}` on the 
 A choice counts too, such as the player who becomes captain, but a search doesn't. Back and Keep playing don't ask, though
 they drop what was entered.
 
+A field that uses Escape to cancel its own typing, like the score on the pad, has `data-own-escape`, so the first Escape
+leaves the window open.
+
 ### Mistakes in a form
 
 The sign-up form is several screens long on a phone, so pressing send takes people to the first question that is wrong.
