@@ -242,10 +242,10 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
           </div>
         </FormSection>
 
-        <FormSection title="Entry fee" body="Players pay you directly by UPI.">
+        <FormSection title="Entry fee">
           <div className="flex flex-col gap-5">
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Fee per player (₹)" htmlFor="f-fee" hint="Leave empty if entry is free.">
+              <Field label="Fee per player (₹)" htmlFor="f-fee">
                 <Input
                   id="f-fee"
                   inputMode="decimal"

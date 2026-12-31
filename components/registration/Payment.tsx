@@ -39,12 +39,9 @@ export function Payment({
       )}
       {upiPhone && (
         <div className="flex flex-col gap-2">
-          {upiId && <p className="border-t border-border pt-5">Or pay this phone number:</p>}
+          {upiId && <p className="border-t border-border pt-5">Or pay this phone number</p>}
           <p className="text-2xl font-semibold tabular-nums select-all">{formatPhone(upiPhone)}</p>
           <CopyButton text={upiPhone} what="number" />
-          <p className="text-[0.9375rem] text-muted-foreground">
-            In your UPI app, choose to pay a phone number. Paste this one and enter {formatRupees(amount)}.
-          </p>
         </div>
       )}
     </div>
@@ -71,9 +68,6 @@ function PayByQr({ upiId, uri, children }: { upiId: string; uri: string; childre
             <Download /> Save QR code
           </a>
         </Button>
-        <p className="text-[0.9375rem] text-muted-foreground">
-          On this phone? Copy the UPI ID, or save the QR code and open it from your UPI app’s scanner.
-        </p>
       </div>
     </div>
   );

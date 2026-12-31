@@ -117,12 +117,7 @@ export function PayTo({
         </Field>
       )}
       {hasPhone && (
-        <Field
-          label="Phone number for UPI"
-          htmlFor="pay-upiPhone"
-          hint="Anyone with the form link can see it."
-          className={hasUpiId ? 'col-span-full' : undefined}
-        >
+        <Field label="Phone number for UPI" htmlFor="pay-upiPhone" className={hasUpiId ? 'col-span-full' : undefined}>
           <Input
             id="pay-upiPhone"
             type="tel"
@@ -185,5 +180,5 @@ export function PayTo({
 
 function uploadLabel(isReading: boolean, hasUpiId: boolean): string {
   if (isReading) return 'Reading…';
-  return hasUpiId ? 'Change QR code' : 'Upload your QR code';
+  return hasUpiId ? 'Change QR code' : 'Upload UPI QR code';
 }

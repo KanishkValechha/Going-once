@@ -361,7 +361,7 @@ export function RegistrationForm({
                   htmlFor="r-utr"
                   label={<Question text="UTR number" required={form.utrMode === 'required'} />}
                   error={errorFor('utr')}
-                  hint="The 12-digit number in your UPI app’s payment details. It may be called UPI transaction ID or reference number."
+                  hint="Your UPI app may call it the transaction ID."
                 >
                   <Input
                     id="r-utr"

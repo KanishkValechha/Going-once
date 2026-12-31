@@ -145,9 +145,14 @@ export function FeePicture({
           {phone && <p className="font-semibold tabular-nums lg:text-lg">{formatPhone(phone)}</p>}
         </div>
       </div>
-      <p className="mt-3 border-t border-border pt-2.5 short:mt-2 short:pt-2 text-[0.9375rem] lg:mt-6 lg:pt-5 lg:text-lg">
-        {phone && !upiId ? 'Check every digit.' : 'Check the UPI ID letter by letter.'}{' '}
-        <span className="short:hidden">Players add a screenshot of the payment.</span>
+      {/* Keeps its room, so the fields below the picture don't move once there is something to check. */}
+      <p
+        className={cn(
+          'mt-3 border-t border-border pt-2.5 text-[0.9375rem] short:mt-2 short:pt-2 lg:mt-6 lg:pt-5 lg:text-lg',
+          !upiId && !phone && 'invisible',
+        )}
+      >
+        {phone && !upiId ? 'Check every digit.' : 'Check the UPI ID letter by letter.'}
       </p>
     </PlayersPhone>
   );

@@ -372,4 +372,5 @@ Follow it when another form gets that long.
 - **Places**: Home, Squads, Auction, Matches, Table.
 - **Captain**: who leads a team. Each team has one, so there are never more captains than teams.
 - **Sign-ups**: people who filled in the registration form. They become players once approved.
+- Add a description or a hint only when somebody would get stuck without it. A clear label or button needs none.
 - Use sentence case. Say points, not credits. Say sold and unsold, not won and passed.

@@ -17,13 +17,13 @@ type Ask = {
   problem: string | null;
 };
 
-const HINT: Record<Step, string> = {
+/** Only where the question alone isn't enough. */
+const HINT: Partial<Record<Step, string>> = {
   name: 'You can change this and everything after it later, in Settings.',
   sport: 'It sets the scoring and the size of a squad.',
   rules: 'The usual rules. Change what’s different.',
   auction: 'No auction, or not sure yet? Skip this. You can set it later.',
   signup: 'They sign up from a link you share. Name and mobile number are always asked.',
-  fee: 'Players pay you by UPI. Your QR code is in Google Pay, PhonePe or Paytm.',
 };
 
 function titleOf(step: Step, { sport }: Answers): string {
@@ -58,13 +58,14 @@ export function Question({ number, total, ...ask }: Ask & { number: number; tota
 }
 
 function Heading({ children, step }: { children: ReactNode; step: Step }) {
+  const hint = HINT[step];
   return (
-    <>
+    <div className="mb-4 lg:mb-5 short:mb-3">
       <h2 tabIndex={-1} className="heading text-[1.75rem] text-balance outline-none sm:text-4xl short:text-2xl">
         {children}
       </h2>
-      <p className="mt-2 mb-4 text-muted-foreground sm:text-lg lg:mb-5 short:mt-1 short:mb-3">{HINT[step]}</p>
-    </>
+      {hint && <p className="mt-2 text-muted-foreground sm:text-lg short:mt-1">{hint}</p>}
+    </div>
   );
 }
 
