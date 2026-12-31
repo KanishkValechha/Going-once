@@ -182,8 +182,8 @@ export const grantPreviewAdmin = internalMutation({
 
 /**
  * Shared upsert: find a `users` row by (lowercased) email and set its role, or
- * create a pending invite row. Used by `invite`, `grantRole`, and tournament
- * member additions.
+ * create a pending invite row. Used by `invite`, `grantRole`, `grantPreviewAdmin`,
+ * and tournament member additions.
  */
 export async function upsertUserByEmail(
   ctx: MutationCtx,
