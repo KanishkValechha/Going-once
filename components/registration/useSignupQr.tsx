@@ -100,7 +100,7 @@ function SignupQr({ onEdit }: { onEdit?: () => void }) {
   }
   const editLabel = (
     <>
-      <Pencil /> Add a fee or edit the form
+      <Pencil /> Edit the form
     </>
   );
   return (
