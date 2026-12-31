@@ -30,7 +30,9 @@ export function LiveAuction({ ticker, board }: { ticker: Ticker; board: Board })
     <main
       className={cn(
         'grid flex-1 lg:-mt-(--header) lg:bg-court max-lg:content-start lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem] tv:grid-cols-[minmax(0,1fr)_42rem]',
-        hasBoards && 'lg:[--sponsors:min(8rem,11.5dvh)]',
+        // The title sponsor's tab stands on the boards, so the stage leaves room for it under the call.
+        hasBoards &&
+          '[--stage-bottom:2.5rem] lg:[--sponsors:min(9.5rem,14dvh)] lg:[--stage-top:min(1.5rem,5dvh-1.625rem)]',
       )}
     >
       {/* From `lg` up it stays the height of the window, however long the list of squads beside it gets. */}
@@ -68,7 +70,7 @@ function announce(t: Ticker): string {
 
 // Sizes in `cqh` are shares of the stage, so all of it still fits when the sponsors' boards take some of the window.
 const STAGE =
-  'court lg:h-full flex flex-col px-4 pt-4 pb-6 sm:px-6 sm:pb-8 lg:px-10 lg:pt-[calc(var(--header)+1.5rem)] lg:pb-8';
+  'court lg:h-full flex flex-col px-4 pt-4 pb-[var(--stage-bottom,1.5rem)] sm:px-6 sm:pb-[var(--stage-bottom,2rem)] lg:px-10 lg:pt-[calc(var(--header)+var(--stage-top,1.5rem))]';
 
 function Stage({ ticker }: { ticker: Ticker }) {
   if (ticker.phase === 'idle' || ticker.phase === 'invalid') {

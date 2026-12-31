@@ -93,8 +93,9 @@ function ExportSheet({ title, detail, filename, top, narrow, onDone, children }:
           </div>
           {top && <div className="mt-8">{top}</div>}
         </div>
+        <SponsorSheet only="title" className={cn('border-b border-border px-6 py-5', !narrow && 'text-xl')} />
         <div className={cn('flex flex-col gap-8 p-10', narrow === 'list' && 'px-7 py-8')}>{children}</div>
-        <SponsorSheet className={cn('border-t border-border px-6 py-7', !narrow && 'text-xl')} />
+        <SponsorSheet only="others" className={cn('border-t border-border px-6 py-7', !narrow && 'text-xl')} />
       </div>
     </div>,
     document.body,

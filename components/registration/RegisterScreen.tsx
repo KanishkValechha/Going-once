@@ -136,7 +136,7 @@ function Page({ form, closes, children }: { form: PublicForm; closes?: string | 
             {fee} {closes}
           </p>
         </Band>
-        <SponsorBoards className="lg:[--sponsors:6rem]" />
+        <SponsorBoards className="lg:[--sponsors:7rem]" />
         <main>
           <PageBody className="pb-12">{children}</PageBody>
         </main>

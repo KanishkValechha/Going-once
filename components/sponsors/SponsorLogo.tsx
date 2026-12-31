@@ -11,13 +11,11 @@ const PADDING = 0.6;
 export function SponsorLogo({
   sponsor: { name, logoUrl, logoColor = '#ffffff', logoRatio = 1 },
   box,
-  isCard = logoColor !== '#ffffff',
 }: {
   sponsor: Sponsor;
   box: [width: number, height: number];
-  /** On a colour, a white logo needs its card too. */
-  isCard?: boolean;
 }) {
+  const isCard = logoColor !== '#ffffff';
   const [width, height] = isCard ? box.map((side) => side - PADDING * 2) : box;
   const even = Math.sqrt(width * height * 0.55 * logoRatio);
   return (

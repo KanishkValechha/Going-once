@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { ImageDown, Share2 } from 'lucide-react';
 import { CopyLinkButton } from '@/components/share/CopyLinkButton';
 import { SharePoster } from '@/components/share/SharePoster';
+import { SponsoredPoster } from '@/components/share/SponsoredPoster';
+import { useSponsors } from '@/components/sponsors/SponsorsProvider';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
@@ -95,6 +97,7 @@ export function SharePictureDialog({
 }
 
 function OffScreenPoster({ share, onDone }: { share: Shareable; onDone: (file: File | null) => void }) {
+  const Poster = useSponsors().length > 0 ? SponsoredPoster : SharePoster;
   const ref = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
 
@@ -112,7 +115,7 @@ function OffScreenPoster({ share, onDone }: { share: Shareable; onDone: (file: F
   return createPortal(
     <div aria-hidden inert className="pointer-events-none fixed top-0 left-[-9999px]">
       <div ref={ref}>
-        <SharePoster share={share} />
+        <Poster share={share} />
       </div>
     </div>,
     document.body,

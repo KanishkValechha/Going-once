@@ -219,11 +219,11 @@ function MatchPhase({
         matches={data.matches}
         onSelect={onSelect}
         // The boards take that room, so a four-team table still fits under them.
-        className={cn('max-w-none pt-2! lg:px-10 lg:pt-4!', sponsored && !champion ? 'tv:pb-3' : 'tv:pb-11')}
+        className={cn('max-w-none pt-2! lg:px-10 lg:pt-4!', sponsored && !champion ? 'tv:pb-1' : 'tv:pb-11')}
       >
         {champion && <ChampionBanner {...champion} stage />}
       </MatchBand>
-      <SponsorBoards className="lg:[--sponsors:min(7rem,11dvh)]" />
+      <SponsorBoards className="lg:[--sponsors:min(8.5rem,12.5dvh)]" />
       {/* On a projector everything below the score is a third bigger. */}
       <main className="w-full flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12 tv:[zoom:1.3] tv:px-[1.9rem] tv:pt-7">
         {tab === 'squads' ? (

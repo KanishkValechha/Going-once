@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { inRows } from '@/components/sponsors/inRows';
 import { SponsorBoard } from '@/components/sponsors/SponsorBoard';
 import { useSponsors, type Sponsor } from '@/components/sponsors/SponsorsProvider';
+import { isDark } from '@/helpers/logo';
 import { cn } from '@/lib/utils';
 
 const TURN_MS = 8000;
@@ -14,33 +15,46 @@ const TURN_MS = 8000;
  */
 export function SponsorBoards({ className }: { className?: string }) {
   const sponsors = useSponsors();
-  const title = sponsors.filter((s) => s.isTitle);
+  const title = sponsors.find((s) => s.isTitle);
   const others = sponsors.filter((s) => !s.isTitle);
   if (sponsors.length === 0) return null;
-  // One sponsor alone gets the whole edge, repeated the way a real ground does it.
-  const across = (row: Sponsor[]) => (sponsors.length === 1 ? [row[0], row[0], row[0]] : row);
-  const wideRows = inRows(others, 4).map(across);
+  const wideRows = inRows(others, 4);
   return (
     <section
       aria-label="Sponsors"
       className={cn('flex flex-col gap-[3px] bg-ink py-[3px] lg:h-(--sponsors) lg:flex-row', className)}
     >
-      {title.length > 0 && (
-        <div className="h-24 min-w-0 lg:h-full lg:flex-3">
-          <TakingTurns rows={[title]} className="lg:hidden" />
-          <TakingTurns rows={[across(title)]} className="max-lg:hidden" />
+      {title && (
+        <div className="relative h-24 min-w-0 lg:h-full lg:flex-3">
+          <TitleTab color={title.logoColor} />
+          <SponsorBoard sponsor={title} />
         </div>
       )}
       {others.length > 0 && (
         <div
           style={{ flexGrow: 2 * Math.max(...wideRows.map((row) => row.length)) }}
-          className={cn('min-w-0 lg:h-full lg:basis-0', title.length > 0 ? 'h-17' : 'h-24')}
+          className={cn('min-w-0 lg:h-full lg:basis-0', title ? 'h-17' : 'h-24')}
         >
           <TakingTurns rows={inRows(others, 2)} className="lg:hidden" />
           <TakingTurns rows={wideRows} className="max-lg:hidden" />
         </div>
       )}
     </section>
+  );
+}
+
+/** Says who the title sponsor is, on a tab that stands on their board, so the logo keeps the board to itself. */
+function TitleTab({ color = '#ffffff' }: { color?: string }) {
+  return (
+    <p
+      style={{ backgroundColor: color }}
+      className={cn(
+        'absolute bottom-full left-1/2 -translate-x-1/2 rounded-t-lg px-4 pt-1 text-sm leading-tight font-semibold whitespace-nowrap tv:px-5 tv:pt-1.5 tv:text-xl tv:leading-tight',
+        isDark(color) ? 'text-white' : 'text-ink',
+      )}
+    >
+      Title sponsor
+    </p>
   );
 }
 
@@ -65,15 +79,14 @@ function TakingTurns({ rows, className }: { rows: Sponsor[][]; className: string
         >
           {row.map((s, place) => (
             <li
-              key={place}
-              aria-hidden={row.indexOf(s) < place}
+              key={s._id}
               style={{ animationDelay: `${place * 90}ms` }}
               className={cn(
                 'min-w-0 flex-1 border-r-[3px] border-ink last:border-r-0',
                 turn > 0 && i === now && 'animate-board',
               )}
             >
-              <SponsorBoard sponsor={s} label={s.isTitle && place === 0 ? 'Title sponsor' : undefined} />
+              <SponsorBoard sponsor={s} />
             </li>
           ))}
         </ul>
