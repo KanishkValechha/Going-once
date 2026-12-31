@@ -60,7 +60,7 @@ export default function TournamentHome() {
         </PageBody>
       )}
       <PageBody className="grid items-start gap-10 pt-2 sm:pt-6 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
-        <RunOrder />
+        <RunOrder isStillSettingUp={isStillSettingUp} />
         <div className="flex flex-col gap-10 lg:pt-4">
           <LiveLinkCard />
           {allPlayed && !isOver && (
@@ -121,7 +121,7 @@ function LiveMatches() {
 
 type Stage = { title: string; detail: string; note?: string; href: string; done: boolean };
 
-function stages(p: Progress, base: string, rosterSize: number, signups: number): Stage[] {
+function stages(p: Progress, base: string, rosterSize: number, signups: number, isStillSettingUp: boolean): Stage[] {
   const needed = p.teamCount * rosterSize;
   const auctionStarted = p.soldCount > 0;
   const drawn = p.matchCount > 0;
@@ -135,7 +135,7 @@ function stages(p: Progress, base: string, rosterSize: number, signups: number):
           : `${p.teamCount} ${p.teamCount === 1 ? 'team' : 'teams'}, ${p.playerCount} ${p.playerCount === 1 ? 'player' : 'players'}`,
       note: signups > 0 ? `${signups} ${signups === 1 ? 'sign-up' : 'sign-ups'} to review` : undefined,
       href: signups > 0 ? `${base}/squads?view=signups` : `${base}/squads`,
-      done: p.teamCount >= 2 && (p.playerCount >= needed || p.soldNonCaptainCount > 0 || drawn),
+      done: p.teamCount >= 2 && (p.playerCount >= needed || !isStillSettingUp),
     },
     {
       title: 'Auction',
@@ -165,10 +165,10 @@ function stages(p: Progress, base: string, rosterSize: number, signups: number):
 }
 
 /** The four stages as links, each with its own running count. */
-function RunOrder() {
+function RunOrder({ isStillSettingUp }: { isStillSettingUp: boolean }) {
   const { id, tournament, progress } = useTournament();
   const form = useTournamentQuery(api.registrationForms.get);
-  const list = stages(progress, `/admin/${id}`, tournament.rosterSize, form?.pendingCount ?? 0);
+  const list = stages(progress, `/admin/${id}`, tournament.rosterSize, form?.pendingCount ?? 0, isStillSettingUp);
   const current = list.findIndex((s) => !s.done);
 
   return (

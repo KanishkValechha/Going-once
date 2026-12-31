@@ -82,7 +82,7 @@ export function isAuctionDone(p: Progress, rosterSize: number): boolean {
 /** What a button on Home does: open another page, show the sign-up QR code, or set the squad size. */
 export type Action = { cta: string; href: string } | 'signups' | { squadSize: number };
 
-/** What changes too often to be in the counts. */
+/** What the counts leave out, because it changes with every bid or sign-up. */
 type Now = { isPlayerUp: boolean; pendingCount: number; isClosed: boolean };
 
 type NextStep = { title: string; detail: string; action: Action; second?: Action };
@@ -91,7 +91,9 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** Still bringing people together: no matches are drawn, and there are too few teams or the auction hasn't begun. */
 export function isSettingUp(p: Progress, isPlayerUp: boolean): boolean {
-  const auctionStarted = isPlayerUp || p.soldNonCaptainCount > 0 || p.unsoldCount > 0;
+  // After the last captain is sold the result stays on screen, but there is nobody left to carry on with.
+  const isSelling = isPlayerUp && p.poolCount + p.unsoldCount > 0;
+  const auctionStarted = isSelling || p.soldNonCaptainCount > 0 || p.unsoldCount > 0;
   return p.matchCount === 0 && (p.teamCount < 2 || !auctionStarted);
 }
 

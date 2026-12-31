@@ -636,10 +636,6 @@ export const consoleState = query({
   },
 });
 
-// ---------------------------------------------------------------------------
-// Public viewer queries (token-gated, no WorkOS auth)
-// ---------------------------------------------------------------------------
-
 /**
  * Whether a player is up, or their result is still on screen. Home needs to know, but its counts are too heavy to run
  * again with every bid, so this is a query of its own.
@@ -652,6 +648,10 @@ export const isPlayerUp = query({
     return state !== null && (await displayedLot(ctx, state)) !== null;
   },
 });
+
+// ---------------------------------------------------------------------------
+// Public viewer queries (token-gated, no WorkOS auth)
+// ---------------------------------------------------------------------------
 
 /**
  * Tiny, high-frequency subscription for the live screen's active panel. Only

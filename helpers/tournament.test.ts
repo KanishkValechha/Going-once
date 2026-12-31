@@ -83,6 +83,7 @@ describe('the next step while setting up', () => {
   test('captains with a team are not the auction, but one other sale or an unsold player is', () => {
     const captains = { teamCount: 4, playerCount: 4, soldCount: 4, poolCount: 0 };
     expect(next(captains)).toEqual(['signups']);
+    expect(next(captains, { isPlayerUp: true })).toEqual(['signups']);
     const rest = { ...captains, playerCount: 37, poolCount: 33 };
     expect(next(rest)).toEqual(['signups', { squadSize: 9 }]);
     expect(next({ ...rest, soldCount: 5, soldNonCaptainCount: 1, poolCount: 32 })).toEqual([AUCTION]);
