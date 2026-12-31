@@ -26,7 +26,6 @@ import { cn } from '@/lib/utils';
 
 /** What the server already looked up. Anything missing is loaded here instead. */
 type First = {
-  info?: FunctionReturnType<typeof api.live.phase>;
   board?: FunctionReturnType<typeof api.auction.liveBoard>;
   ticker?: FunctionReturnType<typeof api.auction.liveTicker>;
   bracket?: FunctionReturnType<typeof api.live.bracket>;
@@ -42,7 +41,6 @@ type First = {
 export function LiveScreen({ token, startOnTable, ...props }: { token: string; startOnTable: boolean; first: First }) {
   // Kept from the first time. The server can answer again while the page is open, and know less.
   const [first] = useState(props.first);
-  const info = useQuery(api.live.phase, { token }) ?? first.info;
   const board = useQuery(api.auction.liveBoard, { token }) ?? first.board;
   const ticker = useQuery(api.auction.liveTicker, { token }) ?? first.ticker;
   const liveBracket = useQuery(api.live.bracket, { token });
@@ -51,8 +49,8 @@ export function LiveScreen({ token, startOnTable, ...props }: { token: string; s
   // Null is an answer here: this person may not score.
   const canScore = !!(scorer === undefined ? first.scorer : scorer);
 
-  if (!info || !board || !ticker || !bracket) return <LiveFrame />;
-  if (info.phase === 'invalid' || !board.valid) {
+  if (!board || !ticker || !bracket) return <LiveFrame />;
+  if (!bracket.valid || !board.valid) {
     return (
       <GateScreen
         title="Nothing on air here"
@@ -61,12 +59,11 @@ export function LiveScreen({ token, startOnTable, ...props }: { token: string; s
     );
   }
 
-  // The server asks for each part separately, so a draw in that very moment can leave the matches out.
-  const matches = info.phase !== 'auction' && bracket.valid && bracket.bracket ? bracket : null;
-  const name = info.tournamentName ?? 'Tournament';
-  const closed = info.status === 'completed';
+  const matches = bracket.bracket ? bracket : null;
+  const name = bracket.tournamentName;
+  const closed = bracket.status === 'completed';
   return (
-    <SportProvider sport={info.sport}>
+    <SportProvider sport={bracket.sport}>
       <TeamsProvider teams={board.teams}>
         <div className="flex min-h-dvh flex-col [--header:calc(4.5rem+env(safe-area-inset-top))] lg:[--header:6rem]">
           {!matches ? (
@@ -88,7 +85,7 @@ export function LiveScreen({ token, startOnTable, ...props }: { token: string; s
               board={board}
               canScore={canScore}
               connected={liveBracket !== undefined}
-              final={info.phase === 'completed'}
+              final={bracket.phase === 'completed'}
               closed={closed}
               startOnTable={startOnTable}
             />
