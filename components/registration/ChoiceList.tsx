@@ -22,8 +22,8 @@ export function ChoiceList({
   const choices = value === '' ? [] : value.split('\n');
   const boxes = choices.length < LIMITS.options ? [...choices, ''] : choices;
 
-  /** Swaps one box for others, or for none. */
-  function replace(index: number, ...next: string[]) {
+  /** Swaps one box for another, or for none. */
+  function replace(index: number, ...next: [string?]) {
     const changed = [...boxes.slice(0, index), ...next, ...boxes.slice(index + 1)];
     onChange(changed.join('\n').replace(/\n+$/, ''));
   }
@@ -34,9 +34,11 @@ export function ChoiceList({
     const pasted = lines.map((line) => line.trim().slice(0, LIMITS.option)).filter(Boolean);
     if (pasted.length < 2) return;
     event.preventDefault();
+    const before = boxes.slice(0, index + 1).filter(Boolean);
+    const after = boxes.slice(index + 1).filter(Boolean);
     // Only as many as still fit, so none of the choices already here is lost.
-    const fitting = pasted.slice(0, Math.max(0, LIMITS.options - choices.filter(Boolean).length));
-    replace(index, ...(boxes[index] ? [boxes[index]] : []), ...fitting);
+    const room = Math.max(0, LIMITS.options - before.length - after.length);
+    onChange([...before, ...pasted.slice(0, room), ...after].join('\n'));
   }
 
   function goToNext(event: KeyboardEvent<HTMLInputElement>, index: number) {
