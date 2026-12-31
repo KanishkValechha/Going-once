@@ -77,8 +77,8 @@ the auction starts or matches are drawn, Home suggests one step in the band and 
 None of them waits for another.
 
 - `nextStep()` in `helpers/tournament.ts` picks the suggestion from what is there: sign-ups to review first, then players,
-  then teams, then the auction. On air with players still to sell it is always the auction, because one may already be
-  up. When you add a way to start, add it to `<SetupOptions>` too.
+  then teams, then the auction. While a player is up it is always the auction. When you add a way to start, add it to
+  `<SetupOptions>` too.
 - "Show the QR code" is one tap. `useSignupQr()` makes the form and opens it the first time, with free entry. It never
   opens a form that somebody closed.
 - When the numbers don't fit, offer the squad size that does beside the main step, with `<FitSquads>`. It is never the

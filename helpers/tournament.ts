@@ -36,10 +36,12 @@ export function countMatches(format: TournamentFormat, teams: number, groups: nu
 
 export type Progress = {
   teamCount: number;
+  /** The biggest squad that every team can still pay for. */
+  largestSquad: number;
   playerCount: number;
   soldCount: number;
-  /** A player who gets a team by hand counts as sold too, but without a bid. */
-  hasBids: boolean;
+  /** Without the captains, who usually get their team by hand before the auction. */
+  soldNonCaptainCount: number;
   poolCount: number;
   unsoldCount: number;
   spent: number;
@@ -72,30 +74,30 @@ export const PHASE_LABEL: Record<TournamentPhase, string> = {
 export function isAuctionDone(p: Progress, rosterSize: number): boolean {
   if (p.playerCount === 0) return false;
   const squadsFull = p.teamCount >= 2 && p.soldCount >= p.teamCount * rosterSize;
-  // When only the captains are in, and they got their teams by hand, the players are still to come.
-  const onlyCaptains = p.matchCount === 0 && !p.hasBids && p.playerCount <= p.teamCount;
-  return squadsFull || (p.poolCount + p.unsoldCount === 0 && !onlyCaptains);
+  // With only captains in, the other players are still to come, unless the matches are drawn without them.
+  const areOthersIn = p.soldNonCaptainCount > 0 || p.matchCount > 0;
+  return squadsFull || (p.poolCount + p.unsoldCount === 0 && areOthersIn);
 }
 
 /** What a button on Home does: open another page, show the sign-up QR code, or set the squad size. */
 export type Action = { cta: string; href: string } | 'signups' | { squadSize: number };
 
-type Signups = { pendingCount: number; isClosed: boolean };
+/** What changes too often to be in the counts. */
+type Now = { isPlayerUp: boolean; pendingCount: number; isClosed: boolean };
 
 type NextStep = { title: string; detail: string; action: Action; second?: Action };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Still bringing people together: no matches are drawn, and there are too few teams or the auction hasn't begun. */
-export function isSettingUp(p: Progress): boolean {
-  // Each team has one captain at most, so beyond that players are being sold, even if nobody bid for them here.
-  const auctionStarted = p.hasBids || p.unsoldCount > 0 || p.soldCount > p.teamCount;
+export function isSettingUp(p: Progress, isPlayerUp: boolean): boolean {
+  const auctionStarted = isPlayerUp || p.soldNonCaptainCount > 0 || p.unsoldCount > 0;
   return p.matchCount === 0 && (p.teamCount < 2 || !auctionStarted);
 }
 
 /** The one thing the organizer should do next, and where to do it. */
-export function nextStep(p: Progress, tournament: Tournament, signups: Signups): NextStep {
-  if (isSettingUp(p)) return setupStep(p, tournament, signups);
+export function nextStep(p: Progress, tournament: Tournament, now: Now): NextStep {
+  if (isSettingUp(p, now.isPlayerUp)) return setupStep(p, tournament, now);
   const base = `/admin/${tournament._id}`;
   // Once matches are drawn they come first, even if the auction was skipped.
   if (p.matchCount > 0) {
@@ -136,11 +138,8 @@ const drawMatches = (tournament: Tournament): NextStep => ({
 });
 
 /** Teams and players can come in any order, so this only suggests one. Home keeps the other ways beside it. */
-function setupStep(p: Progress, tournament: Tournament, { pendingCount, isClosed }: Signups): NextStep {
+function setupStep(p: Progress, tournament: Tournament, { pendingCount, isClosed }: Now): NextStep {
   const base = `/admin/${tournament._id}`;
-  // The first player may already be up for bidding, so nothing here should change the squads or lead away from it.
-  if (tournament.status === 'live' && p.teamCount >= 2 && p.poolCount > 0) return startAuction(p, tournament);
-
   if (pendingCount > 0) {
     return {
       title: `${plural(pendingCount, 'sign-up')} to review`,
@@ -175,7 +174,7 @@ function fillSquadsStep(p: Progress, tournament: Tournament, getPlayers: Action)
   const size = tournament.rosterSize;
   const players = plural(p.playerCount, 'player');
   const room = p.teamCount * size;
-  const fits = squadSizeThatFits(tournament, p);
+  const fits = squadSizeThatFits(size, p);
   const second = fits ? { squadSize: fits } : undefined;
   if (p.playerCount < room) {
     const left = fits ? p.playerCount - p.teamCount * fits : 0;
@@ -188,7 +187,7 @@ function fillSquadsStep(p: Progress, tournament: Tournament, getPlayers: Action)
     };
   }
   const start = startAuction(p, tournament);
-  // Smaller only when the purse can't fill a squad, which leaves out even more players.
+  // Smaller only when a team can't pay for a full squad, and that leaves out even more players.
   if (!fits || fits < size) return start;
   return { ...start, detail: `Squads of ${size} leave ${p.playerCount - room} of ${players} out.`, second };
 }

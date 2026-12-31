@@ -2,6 +2,7 @@ import { ConvexError, v } from 'convex/values';
 import { mutation, query, MutationCtx, QueryCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
 import { checkAmount } from './lib/amounts';
+import { largestSquad } from './lib/budget';
 import { hasTournamentAccess, requireTournamentAccess, requireUser } from './lib/auth';
 import { fillKnockout, type KnockoutChange } from './lib/knockout';
 import { MAX_ON_AIR } from './lib/limits';
@@ -47,7 +48,8 @@ export const get = query({
 });
 
 /** Roll up the headline counts for one tournament (teams, players, sold, spend, matches). */
-async function tournamentProgress(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tournaments'>) {
+async function tournamentProgress(ctx: QueryCtx | MutationCtx, tournament: Doc<'tournaments'>) {
+  const tournamentId = tournament._id;
   const teams = await ctx.db
     .query('teams')
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
@@ -61,19 +63,14 @@ async function tournamentProgress(ctx: QueryCtx | MutationCtx, tournamentId: Id<
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
     .take(2000);
 
-  // Only the first, so later bids don't run this again.
-  const firstBid = await ctx.db
-    .query('bids')
-    .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
-    .first();
-
   const sold = players.filter((p) => p.status === 'sold');
   const playable = matches.filter((m) => m.teamAId && m.teamBId);
   return {
     teamCount: teams.length,
+    largestSquad: teams.length === 0 ? 0 : Math.min(...teams.map((team) => largestSquad(team, tournament))),
     playerCount: players.length,
     soldCount: sold.length,
-    hasBids: firstBid !== null,
+    soldNonCaptainCount: sold.filter((p) => !p.isCaptain).length,
     poolCount: players.filter((p) => p.status === 'available').length,
     unsoldCount: players.filter((p) => p.status === 'unsold').length,
     spent: sold.reduce((s, p) => s + (p.soldPrice ?? 0), 0),
@@ -105,7 +102,7 @@ export const dashboard = query({
     return await Promise.all(
       tournaments.map(async (t) => ({
         ...t,
-        ...(await tournamentProgress(ctx, t._id)),
+        ...(await tournamentProgress(ctx, t)),
       })),
     );
   },
@@ -145,7 +142,7 @@ export const onAir = query({
           .query('tournamentMembers')
           .withIndex('by_user_and_tournament', (q) => q.eq('userId', user._id).eq('tournamentId', t._id))
           .unique());
-      if (membership) mine.push({ _id: t._id, name: t.name, ...(await tournamentProgress(ctx, t._id)) });
+      if (membership) mine.push({ _id: t._id, name: t.name, ...(await tournamentProgress(ctx, t)) });
     }
     return { full: live.length >= MAX_ON_AIR, mine, othersCount: live.length - mine.length };
   },
@@ -156,7 +153,9 @@ export const progress = query({
   args: { tournamentId: v.id('tournaments') },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
-    return await tournamentProgress(ctx, args.tournamentId);
+    const tournament = await ctx.db.get('tournaments', args.tournamentId);
+    if (!tournament) throw new ConvexError('Tournament not found');
+    return await tournamentProgress(ctx, tournament);
   },
 });
 
@@ -325,8 +324,9 @@ export const setLive = mutation({
   args: { tournamentId: v.id('tournaments') },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
-    const progress = await tournamentProgress(ctx, args.tournamentId);
-    const missing = whyNotOnAir(progress);
+    const tournament = await ctx.db.get('tournaments', args.tournamentId);
+    if (!tournament) throw new ConvexError('Tournament not found');
+    const missing = whyNotOnAir(await tournamentProgress(ctx, tournament));
     if (missing) throw new ConvexError(missing);
     await requirePlaceOnAir(ctx, args.tournamentId);
     await ctx.db.patch('tournaments', args.tournamentId, { status: 'live' });

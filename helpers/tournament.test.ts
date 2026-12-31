@@ -4,9 +4,10 @@ import { isAuctionDone, isSettingUp, nextStep, type Progress } from './tournamen
 
 const NOTHING: Progress = {
   teamCount: 0,
+  largestSquad: 100,
   playerCount: 0,
   soldCount: 0,
-  hasBids: false,
+  soldNonCaptainCount: 0,
   poolCount: 0,
   unsoldCount: 0,
   spent: 0,
@@ -15,12 +16,15 @@ const NOTHING: Progress = {
   finalsCount: 0,
   liveMatchCount: 0,
 };
-const cup = { _id: 'cup', rosterSize: 11, defaultBudget: 10_000, minBid: 100 } as Tournament;
+const cup = { _id: 'cup', rosterSize: 11 } as Tournament;
 
 /** Where the yellow button goes, and what the one beside it does. */
-function next(counts: Partial<Progress>, { tournament = cup, pendingCount = 0, isClosed = false } = {}) {
+function next(
+  counts: Partial<Progress>,
+  { tournament = cup, isPlayerUp = false, pendingCount = 0, isClosed = false } = {},
+) {
   const progress = { ...NOTHING, poolCount: counts.playerCount ?? 0, ...counts };
-  const { action, second } = nextStep(progress, tournament, { pendingCount, isClosed });
+  const { action, second } = nextStep(progress, tournament, { isPlayerUp, pendingCount, isClosed });
   const main = typeof action === 'object' && 'href' in action ? action.href : action;
   return second ? [main, second] : [main];
 }
@@ -42,7 +46,7 @@ describe('the next step while setting up', () => {
     const ready = { playerCount: 44, teamCount: 4 };
     expect(next({}, { pendingCount: 3 })).toEqual([REVIEW]);
     expect(next(ready, { pendingCount: 3 })).toEqual([REVIEW]);
-    expect(next({ ...ready, soldCount: 1, hasBids: true }, { pendingCount: 3 })).toEqual([AUCTION]);
+    expect(next({ ...ready, soldCount: 1, soldNonCaptainCount: 1 }, { pendingCount: 3 })).toEqual([AUCTION]);
     expect(next({ teamCount: 4, matchCount: 6, playableCount: 6 }, { pendingCount: 3 })).toEqual([MATCHES]);
   });
 
@@ -63,37 +67,32 @@ describe('the next step while setting up', () => {
     expect(next({ teamCount: 4, playerCount: 52 }, { tournament })).toEqual([AUCTION, { squadSize: 13 }]);
   });
 
-  test('no squad is bigger than the purse can fill', () => {
-    const tournament = { ...cup, defaultBudget: 1100 };
-    expect(next({ teamCount: 4, playerCount: 56 }, { tournament })).toEqual([AUCTION]);
-    expect(next({ teamCount: 4, playerCount: 48 }, { tournament: { ...cup, defaultBudget: 1000 } })).toEqual([AUCTION]);
+  test('no squad is offered that a team cannot pay for', () => {
+    expect(next({ teamCount: 4, playerCount: 56, largestSquad: 12 })).toEqual([AUCTION, { squadSize: 12 }]);
+    expect(next({ teamCount: 4, playerCount: 56, largestSquad: 11 })).toEqual([AUCTION]);
+    expect(next({ teamCount: 4, playerCount: 48, largestSquad: 10 })).toEqual([AUCTION]);
+    expect(next({ teamCount: 4, playerCount: 37, largestSquad: 2 })).toEqual(['signups']);
   });
 
-  test('on air, when the first player may be up, nothing leads away from the auction', () => {
-    const tournament = { ...cup, status: 'live' as const };
-    expect(next({ teamCount: 4, playerCount: 37 }, { tournament, pendingCount: 3 })).toEqual([AUCTION]);
-    expect(next({ teamCount: 4 }, { tournament })).toEqual(['signups']);
+  test('while a player is up, nothing leads away from the auction', () => {
+    const now = { isPlayerUp: true, pendingCount: 3 };
+    expect(next({ teamCount: 4, playerCount: 37 }, now)).toEqual([AUCTION]);
+    expect(next({ teamCount: 4, playerCount: 37 }, { ...now, isPlayerUp: false })).toEqual([REVIEW]);
   });
 
-  test('captains given a team by hand are not the auction, but a bid or an unsold player is', () => {
+  test('captains with a team are not the auction, but one other sale or an unsold player is', () => {
     const captains = { teamCount: 4, playerCount: 4, soldCount: 4, poolCount: 0 };
-    const onAir = { ...cup, status: 'live' as const };
     expect(next(captains)).toEqual(['signups']);
-    expect(next(captains, { tournament: onAir, pendingCount: 3 })).toEqual([REVIEW]);
     const rest = { ...captains, playerCount: 37, poolCount: 33 };
     expect(next(rest)).toEqual(['signups', { squadSize: 9 }]);
-    expect(next({ ...rest, hasBids: true })).toEqual([AUCTION]);
-    expect(isSettingUp({ ...NOTHING, ...rest, unsoldCount: 1 })).toBe(false);
+    expect(next({ ...rest, soldCount: 5, soldNonCaptainCount: 1, poolCount: 32 })).toEqual([AUCTION]);
+    expect(isSettingUp({ ...NOTHING, ...rest, unsoldCount: 1 }, false)).toBe(false);
   });
 
-  test('selling by hand is an auction too, and the matches are next once everybody has a team', () => {
-    expect(next({ teamCount: 4, playerCount: 40, soldCount: 20, poolCount: 20 }, { pendingCount: 3 })).toEqual([
-      AUCTION,
+  test('the auction is over when everybody has a team, but with only captains not until matches are drawn', () => {
+    expect(next({ teamCount: 4, playerCount: 3, soldCount: 3, soldNonCaptainCount: 3, poolCount: 0 })).toEqual([
+      MATCHES,
     ]);
-    expect(next({ teamCount: 4, playerCount: 32, soldCount: 32, poolCount: 0 })).toEqual([MATCHES]);
-  });
-
-  test('an auction with only captains is over once matches are drawn', () => {
     const captains = { ...NOTHING, teamCount: 4, playerCount: 4, soldCount: 4 };
     expect(isAuctionDone(captains, 11)).toBe(false);
     expect(isAuctionDone({ ...captains, matchCount: 6 }, 11)).toBe(true);

@@ -641,6 +641,19 @@ export const consoleState = query({
 // ---------------------------------------------------------------------------
 
 /**
+ * Whether a player is up, or their result is still on screen. Home needs to know, but its counts are too heavy to run
+ * again with every bid, so this is a query of its own.
+ */
+export const isPlayerUp = query({
+  args: { tournamentId: v.id('tournaments') },
+  handler: async (ctx, args) => {
+    await requireTournamentAccess(ctx, args.tournamentId);
+    const state = await getState(ctx, args.tournamentId);
+    return state !== null && (await displayedLot(ctx, state)) !== null;
+  },
+});
+
+/**
  * Tiny, high-frequency subscription for the live screen's active panel. Only
  * this query re-fires on every bid, keeping the per-click payload small.
  */

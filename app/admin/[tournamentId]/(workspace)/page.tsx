@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useQuery } from 'convex/react';
 import { ArrowRight, Check, ChevronRight, QrCode } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import { useSignupQr } from '@/components/registration/useSignupQr';
@@ -24,16 +25,21 @@ export default function TournamentHome() {
   const { tournament, progress } = useTournament();
   const { showQr, qr } = useSignupQr();
   const form = useTournamentQuery(api.registrationForms.get);
+  const isPlayerUp = useQuery(api.auction.isPlayerUp, { tournamentId: tournament._id });
   const now = useNow();
   const isOver = tournament.status === 'completed';
   const next = nextStep(progress, tournament, {
+    isPlayerUp: isPlayerUp ?? false,
     pendingCount: form?.pendingCount ?? 0,
     isClosed: isOver || (!!form && signupProblem(form, isOver, now) !== null),
   });
   const allPlayed = derivePhase(progress) === 'completed';
 
-  // Sign-ups can change the suggestion, so wait for them instead of changing it on screen.
-  if (form === undefined && isSettingUp(progress)) return <HomeBand label="Opening tournament" art="lines" />;
+  const isStillSettingUp = isSettingUp(progress, isPlayerUp ?? false);
+
+  // These can change the suggestion, so wait for them instead of changing it on screen.
+  if (isStillSettingUp && (form === undefined || isPlayerUp === undefined))
+    return <HomeBand label="Opening tournament" art="lines" />;
 
   return (
     <>
@@ -48,7 +54,7 @@ export default function TournamentHome() {
       </Band>
       {qr}
 
-      {isSettingUp(progress) && (
+      {isStillSettingUp && (
         <PageBody className="pb-4">
           <SetupOptions suggested={next.action} onShowQr={showQr} />
         </PageBody>
@@ -129,7 +135,7 @@ function stages(p: Progress, base: string, rosterSize: number, signups: number):
           : `${p.teamCount} ${p.teamCount === 1 ? 'team' : 'teams'}, ${p.playerCount} ${p.playerCount === 1 ? 'player' : 'players'}`,
       note: signups > 0 ? `${signups} ${signups === 1 ? 'sign-up' : 'sign-ups'} to review` : undefined,
       href: signups > 0 ? `${base}/squads?view=signups` : `${base}/squads`,
-      done: p.teamCount >= 2 && (p.playerCount >= needed || !isSettingUp(p) || isAuctionDone(p, rosterSize)),
+      done: p.teamCount >= 2 && (p.playerCount >= needed || p.soldNonCaptainCount > 0 || drawn),
     },
     {
       title: 'Auction',

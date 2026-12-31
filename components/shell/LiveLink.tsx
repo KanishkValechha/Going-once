@@ -74,6 +74,7 @@ function LiveLinkPanel() {
   // Finished tournaments keep showing their final table on the same link.
   const viewable = onAir || tournament.status === 'completed';
   const blocker = whyNotOnAir(progress);
+  const isPlayerUp = useQuery(api.auction.isPlayerUp, { tournamentId: id });
 
   async function goOnAir() {
     const ok = await run(() => setLive({ tournamentId: id }), 'Could not go on air');
@@ -109,7 +110,7 @@ function LiveLinkPanel() {
           <Button variant="ball" size="lg" disabled={busy || !!blocker || !places} onClick={() => void goOnAir()}>
             {busy ? 'Going on air…' : 'Go on air'}
           </Button>
-          {!blocker && isSettingUp(progress) && <ShortSquads />}
+          {!blocker && isPlayerUp === false && isSettingUp(progress, isPlayerUp) && <ShortSquads />}
           {blocker ? (
             <>
               <p className="text-warning">{blocker}.</p>
@@ -135,7 +136,7 @@ function ShortSquads() {
   const { teamCount, playerCount } = progress;
   const size = tournament.rosterSize;
   if (playerCount === 0 || playerCount >= teamCount * size) return null;
-  const fits = squadSizeThatFits(tournament, progress);
+  const fits = squadSizeThatFits(size, progress);
   return (
     <>
       <p>
