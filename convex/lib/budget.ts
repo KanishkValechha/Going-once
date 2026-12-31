@@ -67,3 +67,20 @@ export function budgetStatus(team: Doc<'teams'>, tournament: Doc<'tournaments'>)
   if (max < baseMinBid(tournament) * 3) return 'low';
   return 'ok';
 }
+
+/** The biggest squad this team can still pay for, with everybody it doesn't have yet at the minimum bid. */
+export function largestSquad(team: Purse, tournament: Pick<Doc<'tournaments'>, 'minBid'>): number {
+  return team.playersWon + Math.floor(team.remainingBudget / Math.max(1, baseMinBid(tournament)));
+}
+
+/**
+ * The squad size that gets the most players into a team with every squad full, or null when the size already set does
+ * that. Also null when it would be less than half that size, because then most players are still to come.
+ */
+export function squadSizeThatFits(
+  size: number,
+  { teamCount, playerCount, largestSquad }: { teamCount: number; playerCount: number; largestSquad: number },
+): number | null {
+  const fits = Math.min(Math.floor(playerCount / teamCount), largestSquad);
+  return fits === size || fits * 2 < size ? null : fits;
+}

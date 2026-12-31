@@ -487,13 +487,35 @@ describe('with the auction', () => {
     await organizer().mutation(api.tournaments.update, { tournamentId, rosterSize: 1 });
     for (const name of ['Lions', 'Tigers']) await organizer().mutation(api.teams.create, { tournamentId, name });
     for (const name of ['One', 'Two', 'Three']) await submit(entry({ name }));
-    await expect(organizer().mutation(api.tournaments.setLive, { tournamentId })).rejects.toThrow('Not enough players');
+    await expect(organizer().mutation(api.tournaments.setLive, { tournamentId })).rejects.toThrow('Add players');
     const waiting = await listed('pending');
     for (const r of waiting.slice(0, 2))
       await organizer().mutation(api.registrations.approve, { registrationId: r._id });
     await organizer().mutation(api.tournaments.setLive, { tournamentId });
     const names = (await players()).map((p) => p.name).sort();
     expect(names).toEqual(['One', 'Two']);
+  });
+
+  test('one tap opens a new form, but never one that was closed', async () => {
+    const cup = await organizer().mutation(api.tournaments.create, { name: 'Second Cup' });
+    const makeOpen = () => organizer().mutation(api.registrationForms.create, { tournamentId: cup, open: true });
+    const isOpen = async () => (await organizer().query(api.registrationForms.get, { tournamentId: cup }))!.isOpen;
+    await expect(
+      outsider().mutation(api.registrationForms.create, { tournamentId: cup, open: true }),
+    ).rejects.toThrow();
+    await makeOpen();
+    expect(await isOpen()).toBe(true);
+    await organizer().mutation(api.registrationForms.setOpen, { tournamentId: cup, isOpen: false });
+    await makeOpen();
+    expect(await isOpen()).toBe(false);
+  });
+
+  test('one tap does not open sign-ups for a finished tournament', async () => {
+    const cup = await organizer().mutation(api.tournaments.create, { name: 'Second Cup' });
+    await organizer().mutation(api.tournaments.complete, { tournamentId: cup });
+    await organizer().mutation(api.registrationForms.create, { tournamentId: cup, open: true });
+    const form = await organizer().query(api.registrationForms.get, { tournamentId: cup });
+    expect(form!.isOpen).toBe(false);
   });
 
   test('a completed tournament stops taking sign-ups', async () => {

@@ -12,7 +12,7 @@ import { NewTournamentFrame } from '@/components/shell/Frames';
 import { useConfirm } from '@/components/ui/confirm';
 import { attempt } from '@/helpers/errors';
 import { same } from '@/helpers/useEdits';
-import { BLANK, loadAnswers, problemWith, startSending, storeAnswers, type Answers } from './answers';
+import { BLANK, loadAnswers, problemWith, startSending, storeAnswers, usualAnswer, type Answers } from './answers';
 import { Picture } from './Picture';
 import { Question } from './Question';
 import { QuestionButtons } from './QuestionButtons';
@@ -30,9 +30,10 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   const [busy, setBusy] = useState(false);
   /** The question somebody tried to pass with a wrong answer, and how often. */
   const [tried, setTried] = useState(NOT_TRIED);
-  const { steps, index, firstProblem, isTooSoon, goTo, rewind } = useQuestions(answers);
+  const { steps, index, isTooSoon, goTo, rewind } = useQuestions(answers);
   const step = steps[index];
   const isLast = index === steps.length - 1;
+  const usual = usualAnswer(step, answers);
   // An error is about the answer that was tried, so it is gone after a visit to another question.
   if (tried.times > 0 && tried.step !== step) setTried(NOT_TRIED);
   const tries = tried.step === step ? tried.times : 0;
@@ -57,7 +58,10 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   function change(patch: Partial<Answers>) {
     // The answers are already on their way.
     if (busy) return;
-    const next = { ...answers, ...patch };
+    save({ ...answers, ...patch });
+  }
+
+  function save(next: Answers) {
     setAnswers(next);
     storeAnswers(userId, next);
   }
@@ -65,30 +69,33 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   function goOn() {
     if (busy || isTooSoon()) return;
     if (problemWith(step, answers)) return setTried({ step, times: tries + 1 });
-    if (isLast) void finish();
+    if (isLast) void finish(answers);
     else goTo(index + 1);
   }
 
-  async function finish() {
-    if (firstProblem !== -1) {
-      setTried({ step: steps[firstProblem], times: tries + 1 });
-      if (firstProblem !== index) goTo(firstProblem);
-      return;
-    }
+  /** Passes only this question, so nobody ends up with a tournament before they are done with it. */
+  function skip(answer: Partial<Answers>) {
+    const next = { ...answers, ...answer };
+    save(next);
+    if (isLast) void finish(next);
+    else goTo(index + 1);
+  }
+
+  async function finish(complete: Answers) {
     setBusy(true);
-    const endSending = startSending(userId, answers);
+    const endSending = startSending(userId, complete);
     const ok = await attempt(async () => {
       const id = await create({
-        name: answers.name.trim(),
-        sport: answers.sport ?? undefined,
-        rules: readDraft(answers.rules),
-        format: answers.format,
-        defaultBudget: Number(answers.purse),
-        rosterSize: Number(answers.squad),
-        minBidIncrement: Number(answers.bidStep),
+        name: complete.name.trim(),
+        sport: complete.sport ?? undefined,
+        rules: readDraft(complete.rules),
+        format: complete.format,
+        defaultBudget: Number(complete.purse),
+        rosterSize: Number(complete.squad),
+        minBidIncrement: Number(complete.bidStep),
       });
       endSending(true);
-      toast.success(`${answers.name.trim()} is ready`);
+      toast.success(`${complete.name.trim()} is ready`);
       if (await rewind()) router.replace(`/admin/${id}`);
     }, 'Could not create the tournament');
     if (ok) return;
@@ -137,7 +144,7 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
           busy={busy}
           isLast={isLast}
           onBack={index > 0 ? () => goTo(index - 1) : undefined}
-          onCreateNow={step !== 'name' && !isLast ? () => void finish() : undefined}
+          onSkip={usual ? () => skip(usual) : undefined}
         />
       </form>
     </NewTournamentFrame>

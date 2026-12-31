@@ -183,3 +183,23 @@ test('the live page learns from the matches alone which stage the tournament is 
   await play();
   expect(await stage()).toMatchObject({ phase: 'completed' });
 });
+
+test('going on air needs two teams and something to show, not full squads', async () => {
+  const cup = await organizer().mutation(api.tournaments.create, { name: 'Big Cup', rosterSize: 11 });
+  const goLive = () => organizer().mutation(api.tournaments.setLive, { tournamentId: cup });
+  const addTeam = (name: string) => organizer().mutation(api.teams.create, { tournamentId: cup, name });
+  await organizer().mutation(api.players.create, { tournamentId: cup, name: 'Meera Nair' });
+  await expect(goLive()).rejects.toThrow('at least two teams');
+  await addTeam('A');
+  await expect(goLive()).rejects.toThrow('one more team');
+  await addTeam('B');
+  await goLive();
+});
+
+test('a tournament without an auction goes on air once its matches are drawn', async () => {
+  for (const playerId of [asha, dev]) await organizer().mutation(api.players.remove, { playerId });
+  await expect(goLive()).rejects.toThrow('draw the matches');
+  await organizer().mutation(api.bracket.generate, { tournamentId, format: 'round_robin' });
+  await goLive();
+  expect(await t.query(api.live.bracket, { token })).toMatchObject({ valid: true, phase: 'matches' });
+});

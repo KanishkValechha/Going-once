@@ -58,8 +58,9 @@ the auction. The question is on the white side, and the blue side shows what the
 above the question. The files are in `components/new-tournament`: `answers.ts` has the answers and the order of the
 questions, `useQuestions.ts` which one is up.
 
-- Only the name and the sport need an answer. The rest starts with the usual one, so Enter goes past it, and "Create now"
-  skips what is left. Somebody making their fifth tournament needs no more clicks than one form would take.
+- Only the name and the sport need an answer. The rest starts with the usual one, so Enter goes past it. "Skip" does too,
+  and drops whatever was changed. It passes one question, never the ones after it, so nobody creates a tournament before
+  they are done with it. On the last question it creates the tournament.
 - Show, don't explain. A picture uses the real rules: the draw from `convex/lib/seeding.ts`, the highest bid from
   `convex/lib/budget.ts` and the next bid from `convex/lib/increment.ts`. When one of those changes, so does the picture.
 - Every format is shown with the same eight teams, so the numbers of matches compare.
@@ -68,6 +69,26 @@ questions, `useQuestions.ts` which one is up.
 - Each question has its own `?step=` in the address, so the browser's Back goes to the one before. The answers survive
   Back and a reload. Only the close button drops them, and it asks first.
 - On a small phone (`short:`) a question, its picture and the buttons fit without scrolling. Check that when you add one.
+
+## Setting up
+
+Many organizers don't know yet how many teams or players there will be, so nothing asks them to decide it first. Until
+the auction starts or matches are drawn, Home suggests one step in the band and lists every other way under "You can also".
+None of them waits for another.
+
+- `nextStep()` in `helpers/tournament.ts` picks the suggestion from what is there: sign-ups to review first, then players,
+  then teams, then the auction. With two teams and a player up it is always the auction. When you add a way to start, add
+  it to `<SetupOptions>` too.
+- "Show the QR code" is one tap. `useSignupQr()` makes the form and opens it the first time, with free entry. It never
+  opens a form that somebody closed.
+- When the numbers don't fit, offer the squad size that does beside the main step, with `<FitSquads>`. It is never the
+  yellow button, because more players may still come. The size comes from `squadSizeThatFits()` in `convex/lib/budget.ts`.
+  Don't send people to Settings for it.
+- An empty list points to another way to start.
+
+Going on air needs two teams, and players or drawn matches, because the link would show nothing without them. The rule is in
+`convex/lib/onAir.ts`, for the button and the server. Say what is missing and link straight to it. Short squads get a
+note, not a refusal.
 
 ## Loading
 
@@ -80,7 +101,8 @@ fails, say that instead.
 - Use what the last screen already knows. A tournament opened from the dashboard shows its Home page straight away.
 - A tab you have already seen opens at once. Load a tab's data with `useTournamentQuery()`, which keeps it up to date until
   you leave the tournament. `TournamentProvider` also fetches what Matches, Table and Squads need before anyone taps them.
-  Don't add anything there that changes with every bid. The list under Sign-ups comes in pages, so it still loads again.
+  Don't add anything there that changes with every bid, except what Home needs until the auction has begun. The list under
+  Sign-ups comes in pages, so it still loads again.
 - Until a tab's own data is in, show `<TabFrame>`, so the band and the title stay where they are. Every tab has one
   line under its title, even when there is nothing to report yet.
 - Put `<LoadingNote>` where the content will be. It is a line of text that only appears after half a second, because words
@@ -216,7 +238,7 @@ landing page and the page for a wrong link go without, since nothing on them is 
 ## Sharing
 
 There are four places to share from: the live page, the live link panel in a tournament's header and
-Home, the Table page, and the registration form under Sign-ups. Each one shares what it is about, so don't add a button to a match, a team or a
+Home, the Table page, and the registration form, from Sign-ups or while setting up. Each one shares what it is about, so don't add a button to a match, a team or a
 card. `shareTournament()` in `helpers/share.ts` picks the news: the champion, the match in play, the
 results of the latest knockout round, the table, or an invitation when nothing has happened yet.
 `shareRegistration()` invites players to sign up, with the entry fee and the closing time.
@@ -289,6 +311,8 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Player role, with suggestions     | `<RoleInput>`                         |
 | Start, score and finish a match   | `useScorePad()`                       |
 | Nothing here yet                  | `<EmptyState>`                        |
+| QR code for sign-ups              | `useSignupQr()`                       |
+| Squad size that fits the numbers  | `<FitSquads>`                         |
 | Still loading                     | `<LoadingNote>`, under a real band    |
 | Share a tournament                | `<ShareButton>`, `<ShareOptions>`     |
 | Dialog, or bottom sheet on phones | `<Dialog>`                            |

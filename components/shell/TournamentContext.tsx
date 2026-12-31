@@ -7,7 +7,7 @@ import { useConvex, useQuery } from 'convex/react';
 import { getFunctionName, type FunctionReference, type FunctionReturnType } from 'convex/server';
 import { api } from '@/convex/_generated/api';
 import type { Id, TeamWithLogo, Tournament } from '@/types';
-import type { Progress } from '@/helpers/tournament';
+import { isSettingUp, type Progress } from '@/helpers/tournament';
 import { TournamentFrame } from '@/components/shell/Frames';
 import { GateScreen } from '@/components/shell/Gate';
 import { useTournamentDetail } from '@/components/shell/useTournamentDetail';
@@ -80,6 +80,10 @@ export function TournamentProvider({ id, children }: { id: Id<'tournaments'>; ch
   const tournament = loaded === undefined ? known : loaded;
   const progress = useTournamentDetail(api.tournaments.progress, id, !!loaded) ?? known;
   const teams = useTournamentDetail(api.teams.listByTournament, id, !!loaded);
+  // Home waits for these while setting up. The second runs with every bid, so it stops once the auction has clearly begun.
+  useTournamentDetail(api.registrationForms.get, id, !!loaded);
+  const mayBeSettingUp = !progress || isSettingUp(progress, false);
+  useTournamentDetail(api.auction.isPlayerUp, mayBeSettingUp ? id : 'skip', !!loaded);
 
   const keep = useKeep(id);
 

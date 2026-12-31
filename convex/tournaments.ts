@@ -2,48 +2,18 @@ import { ConvexError, v } from 'convex/values';
 import { mutation, query, MutationCtx, QueryCtx } from './_generated/server';
 import { Doc, Id } from './_generated/dataModel';
 import { checkAmount } from './lib/amounts';
+import { largestSquad } from './lib/budget';
 import { hasTournamentAccess, requireTournamentAccess, requireUser } from './lib/auth';
 import { fillKnockout, type KnockoutChange } from './lib/knockout';
 import { MAX_ON_AIR } from './lib/limits';
 import { guardLeadingBid } from './lib/leadingBid';
+import { whyNotOnAir } from './lib/onAir';
 import { SPORTS, rulesOf, rulesProblem, rulesValidator, sportValidator, type Rules } from './lib/sports';
 import { upsertUserByEmail } from './users';
 
 function newViewerToken(): string {
   // High-entropy capability token for the /live URL.
   return `tt_${crypto.randomUUID().replace(/-/g, '')}${crypto.randomUUID().replace(/-/g, '')}`;
-}
-
-/**
- * How many teams/players a tournament has versus the minimum needed to run a
- * fair auction: every team must be able to fill its full roster, so we need at
- * least `rosterSize * teamCount` players (and at least two competing teams).
- */
-async function computeReadiness(ctx: QueryCtx | MutationCtx, tournamentId: Id<'tournaments'>) {
-  const tournament = await ctx.db.get('tournaments', tournamentId);
-  if (!tournament) throw new ConvexError('Tournament not found');
-  const teams = await ctx.db
-    .query('teams')
-    .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
-    .take(100);
-  const players = await ctx.db
-    .query('players')
-    .withIndex('by_tournament_and_sortOrder', (q) => q.eq('tournamentId', tournamentId))
-    .take(1000);
-  const teamCount = teams.length;
-  const playerCount = players.length;
-  const requiredPlayers = tournament.rosterSize * teamCount;
-  const enoughTeams = teamCount >= 2;
-  const enoughPlayers = playerCount >= requiredPlayers;
-  return {
-    teamCount,
-    playerCount,
-    requiredPlayers,
-    rosterSize: tournament.rosterSize,
-    enoughTeams,
-    enoughPlayers,
-    ready: enoughTeams && enoughPlayers,
-  };
 }
 
 /** Ensure exactly one auctionState row exists for a tournament, in idle phase. */
@@ -78,7 +48,8 @@ export const get = query({
 });
 
 /** Roll up the headline counts for one tournament (teams, players, sold, spend, matches). */
-async function tournamentProgress(ctx: QueryCtx, tournamentId: Id<'tournaments'>) {
+async function tournamentProgress(ctx: QueryCtx | MutationCtx, tournament: Doc<'tournaments'>) {
+  const tournamentId = tournament._id;
   const teams = await ctx.db
     .query('teams')
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
@@ -96,8 +67,10 @@ async function tournamentProgress(ctx: QueryCtx, tournamentId: Id<'tournaments'>
   const playable = matches.filter((m) => m.teamAId && m.teamBId);
   return {
     teamCount: teams.length,
+    largestSquad: teams.length === 0 ? 0 : Math.min(...teams.map((team) => largestSquad(team, tournament))),
     playerCount: players.length,
     soldCount: sold.length,
+    soldNonCaptainCount: sold.filter((p) => !p.isCaptain).length,
     poolCount: players.filter((p) => p.status === 'available').length,
     unsoldCount: players.filter((p) => p.status === 'unsold').length,
     spent: sold.reduce((s, p) => s + (p.soldPrice ?? 0), 0),
@@ -129,7 +102,7 @@ export const dashboard = query({
     return await Promise.all(
       tournaments.map(async (t) => ({
         ...t,
-        ...(await tournamentProgress(ctx, t._id)),
+        ...(await tournamentProgress(ctx, t)),
       })),
     );
   },
@@ -169,7 +142,7 @@ export const onAir = query({
           .query('tournamentMembers')
           .withIndex('by_user_and_tournament', (q) => q.eq('userId', user._id).eq('tournamentId', t._id))
           .unique());
-      if (membership) mine.push({ _id: t._id, name: t.name, ...(await tournamentProgress(ctx, t._id)) });
+      if (membership) mine.push({ _id: t._id, name: t.name, ...(await tournamentProgress(ctx, t)) });
     }
     return { full: live.length >= MAX_ON_AIR, mine, othersCount: live.length - mine.length };
   },
@@ -180,7 +153,9 @@ export const progress = query({
   args: { tournamentId: v.id('tournaments') },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
-    return await tournamentProgress(ctx, args.tournamentId);
+    const tournament = await ctx.db.get('tournaments', args.tournamentId);
+    if (!tournament) throw new ConvexError('Tournament not found');
+    return await tournamentProgress(ctx, tournament);
   },
 });
 
@@ -344,30 +319,15 @@ export const update = mutation({
   },
 });
 
-/** Readiness check for going live: team/player counts vs the roster minimum. */
-export const liveReadiness = query({
-  args: { tournamentId: v.id('tournaments') },
-  handler: async (ctx, args) => {
-    await requireTournamentAccess(ctx, args.tournamentId);
-    return await computeReadiness(ctx, args.tournamentId);
-  },
-});
-
 /** Put this tournament on air, if there is a place. See `MAX_ON_AIR`. */
 export const setLive = mutation({
   args: { tournamentId: v.id('tournaments') },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
-    const readiness = await computeReadiness(ctx, args.tournamentId);
-    if (!readiness.enoughTeams) {
-      throw new ConvexError('Add at least two teams before going live');
-    }
-    if (!readiness.enoughPlayers) {
-      throw new ConvexError(
-        `Not enough players: ${readiness.playerCount}/${readiness.requiredPlayers} needed ` +
-          `(roster ${readiness.rosterSize} × ${readiness.teamCount} teams)`,
-      );
-    }
+    const tournament = await ctx.db.get('tournaments', args.tournamentId);
+    if (!tournament) throw new ConvexError('Tournament not found');
+    const missing = whyNotOnAir(await tournamentProgress(ctx, tournament));
+    if (missing) throw new ConvexError(missing);
     await requirePlaceOnAir(ctx, args.tournamentId);
     await ctx.db.patch('tournaments', args.tournamentId, { status: 'live' });
     // Never reset it here: the auction carries on as the console shows it, even

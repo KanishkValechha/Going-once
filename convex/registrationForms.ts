@@ -22,17 +22,21 @@ export const get = query({
   },
 });
 
-/** Create the form with default questions. It starts closed so the organizer can edit it first. */
+/**
+ * Create the form with default questions. It starts closed so the organizer can edit it first, unless they want to `open`
+ * it straight away. A form that is already there stays as it is, and a finished tournament gets a closed one.
+ */
 export const create = mutation({
-  args: { tournamentId: v.id('tournaments') },
+  args: { tournamentId: v.id('tournaments'), open: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const existing = await getFormByTournament(ctx, args.tournamentId);
     if (existing) return existing._id;
+    const tournament = await ctx.db.get('tournaments', args.tournamentId);
     return await ctx.db.insert('registrationForms', {
       tournamentId: args.tournamentId,
       token: newFormToken(),
-      isOpen: false,
+      isOpen: args.open === true && tournament?.status !== 'completed',
       ...DEFAULT_CONFIG,
       pendingCount: 0,
       approvedCount: 0,
