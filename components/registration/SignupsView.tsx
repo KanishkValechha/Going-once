@@ -4,39 +4,24 @@ import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import {
-  ArrowLeft,
-  Check,
-  ClipboardList,
-  Copy,
-  Pencil,
-  Phone,
-  QrCode,
-  RotateCcw,
-  Share2,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, Check, Copy, Phone, RotateCcw, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Doc } from '@/convex/_generated/dataModel';
 import { FormEditor } from '@/components/registration/FormEditor';
-import { isExpired, signupProblem } from '@/helpers/signupProblem';
-import { SignupShare } from '@/components/registration/SignupShare';
+import { MakeForm } from '@/components/registration/MakeForm';
+import { InvitePlayers, OpenOrCloseForm, ShareFormDialog, SignupForm } from '@/components/registration/SignupForm';
 import { loadUnsavedEdits } from '@/components/registration/unsavedEdits';
-import { useSignupQr } from '@/components/registration/useSignupQr';
 import { LoadingNote } from '@/components/shell/LoadingNote';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { AvatarImage } from '@/components/ui/avatar-image';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm';
-import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Segmented } from '@/components/ui/segmented';
 import { attempt } from '@/helpers/errors';
 import { formatDateTime, formatRupees } from '@/helpers/format';
+import { signupProblem } from '@/helpers/signupProblem';
 import { useNow } from '@/helpers/useNow';
 
 type Form = Doc<'registrationForms'>;
@@ -51,142 +36,87 @@ const EMPTY: Record<Status, string> = {
 
 /** Players who signed themselves up: share the form, check who applied, and edit what it asks. */
 export function SignupsView({ form }: { form: Form | null | undefined }) {
-  const { id } = useTournament();
-  const create = useMutation(api.registrationForms.create);
-  const [status, setStatus] = useState<Status>('pending');
+  const { id, tournament } = useTournament();
   const asked = useSearchParams().get('edit');
   // Back to the form if it still has changes to save, so they aren't forgotten.
   const [editing, setEditing] = useState(() => asked === 'form' || loadUnsavedEdits(id) !== null);
-  const { showQr, qr } = useSignupQr(() => setEditing(true));
+  const now = useNow();
 
   if (form === undefined) return <LoadingNote label="Loading sign-ups" />;
+  const isOver = tournament.status === 'completed';
   if (form === null) {
-    return (
-      <>
-        {qr}
-        <EmptyState
-          icon={ClipboardList}
-          title="Let players sign themselves up"
-          body="Share a QR code or a link. Players fill in their details, and you approve who joins the pool. Charging an entry fee? Set up the form first."
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button onClick={showQr}>
-                <QrCode /> Show the QR code
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setEditing(true);
-                  void attempt(() => create({ tournamentId: id }), 'Could not set up the form');
-                }}
-              >
-                Set up the form
-              </Button>
-            </div>
-          }
-        />
-      </>
+    return isOver ? (
+      <p className="py-8 text-center text-muted-foreground">
+        This tournament is finished. It didn’t have a sign-up form.
+      </p>
+    ) : (
+      <MakeForm />
     );
   }
-
-  return (
-    <>
-      {/* In the same place as above, so the dialog stays open while the form is made. */}
-      {qr}
-      <div className="flex flex-col gap-6">
-        <FormStatus form={form} editing={editing} onEdit={setEditing} />
-        {editing ? (
-          <FormEditor key={form._id} form={form} />
-        ) : (
-          <>
-            <Segmented
-              label="Show sign-ups"
-              value={status}
-              onChange={setStatus}
-              options={[
-                { value: 'pending', label: 'To review', count: form.pendingCount },
-                { value: 'approved', label: 'Approved', count: form.approvedCount },
-                { value: 'rejected', label: 'Rejected' },
-              ]}
-            />
-            <SignupList key={status} status={status} />
-          </>
-        )}
+  if (editing) {
+    return (
+      <div>
+        <Button variant="ghost" onClick={() => setEditing(false)} className="-ml-4">
+          <ArrowLeft /> Back to sign-ups
+        </Button>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="heading text-2xl">Edit the form</h2>
+          {!isOver && <OpenOrCloseForm form={form} onEdit={() => setEditing(true)} />}
+        </div>
+        <FormEditor key={form._id} form={form} />
       </div>
-    </>
+    );
+  }
+  const isUnused = signupProblem(form, isOver, now) === null && form.pendingCount + form.approvedCount === 0;
+  return (
+    <ShareFormDialog form={form}>
+      {isUnused ? (
+        <FirstInvite form={form} onEdit={() => setEditing(true)} />
+      ) : (
+        <div className="flex flex-col gap-8">
+          <SignupForm form={form} onEdit={() => setEditing(true)} />
+          <SignupsToCheck form={form} />
+        </div>
+      )}
+    </ShareFormDialog>
   );
 }
 
-/** Whether people can sign up right now, and the buttons that change it. */
-function FormStatus({ form, editing, onEdit }: { form: Form; editing: boolean; onEdit: (editing: boolean) => void }) {
-  const { id, tournament } = useTournament();
-  const setOpen = useMutation(api.registrationForms.setOpen);
-  const [busy, setBusy] = useState(false);
-  const now = useNow();
-
-  const over = tournament.status === 'completed';
-  const signedUp = form.pendingCount + form.approvedCount;
-  const problem = signupProblem(form, over, now);
-
-  async function toggle() {
-    // Opening uses the saved settings, so a fee that isn't saved yet would let players in for free.
-    if (!form.isOpen && loadUnsavedEdits(id)) {
-      onEdit(true);
-      toast.error('Save the form first. It has changes players won’t see yet.');
-      return;
-    }
-    setBusy(true);
-    await attempt(
-      () => setOpen({ tournamentId: id, isOpen: !form.isOpen }),
-      form.isOpen ? 'Could not close registration' : 'Could not open registration',
-    );
-    setBusy(false);
-  }
-
+/** The way to share the form, instead of empty lists. They come back once someone was rejected, so that can be undone. */
+function FirstInvite({ form, onEdit }: { form: Form; onEdit: () => void }) {
+  const { results: rejected } = usePaginatedQuery(
+    api.registrations.list,
+    { tournamentId: form.tournamentId, status: 'rejected' },
+    { initialNumItems: 1 },
+  );
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
-          <Badge variant={problem ? 'neutral' : 'positive'}>{problem ? 'Closed' : 'Open'}</Badge>
-          {signedUp}
-          {form.maxPlayers !== undefined && ` of ${form.maxPlayers}`} signed up
-        </p>
-        <p className="mt-1 text-muted-foreground">
-          {problem ?? 'Anyone with the link can sign up. You approve who joins the pool.'}
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {!over && !form.isOpen && (
-          <Button disabled={busy} onClick={() => void toggle()}>
-            {busy ? 'Opening…' : 'Open registration'}
-          </Button>
-        )}
-        {!over && form.isOpen && !isExpired(form, now) && <ShareForm form={form} />}
-        <Button variant="secondary" onClick={() => onEdit(!editing)}>
-          {editing ? <ArrowLeft /> : <Pencil />} {editing ? 'Back to sign-ups' : 'Edit form'}
-        </Button>
-        {!over && form.isOpen && (
-          <Button variant="ghost" disabled={busy} onClick={() => void toggle()} className="max-sm:-ml-4">
-            {busy ? 'Closing…' : 'Close registration'}
-          </Button>
-        )}
-      </div>
+    <div className="flex flex-col gap-8">
+      <section className="rounded-2xl bg-court p-5 text-white sm:p-8">
+        <h2 className="heading text-3xl">Invite your players</h2>
+        <p className="mt-2 mb-6 text-lg text-white/90">You approve who joins.</p>
+        <InvitePlayers form={form} onEdit={onEdit} />
+      </section>
+      {rejected.length > 0 && <SignupsToCheck form={form} />}
     </div>
   );
 }
 
-function ShareForm({ form }: { form: Form }) {
+function SignupsToCheck({ form }: { form: Form }) {
+  const [status, setStatus] = useState<Status>('pending');
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button>
-          <Share2 /> Share form
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <SignupShare form={form} />
-      </DialogContent>
-    </Dialog>
+    <div className="flex flex-col gap-6">
+      <Segmented
+        label="Show sign-ups"
+        value={status}
+        onChange={setStatus}
+        options={[
+          { value: 'pending', label: 'To review', count: form.pendingCount },
+          { value: 'approved', label: 'Approved', count: form.approvedCount },
+          { value: 'rejected', label: 'Rejected' },
+        ]}
+      />
+      <SignupList key={status} status={status} />
+    </div>
   );
 }
 

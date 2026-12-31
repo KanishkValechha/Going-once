@@ -1,7 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
-import { Kbd } from '@/components/auction/Kbd';
+import { useId } from 'react';
 import type { TournamentFormat } from '@/types';
 import { FORMAT_DESC, FORMAT_LABEL, FORMAT_ORDER } from '@/helpers/tournament';
 import { cn } from '@/lib/utils';
@@ -10,22 +9,16 @@ import { cn } from '@/lib/utils';
 export function FormatPicker({
   value,
   onChange,
-  question,
 }: {
   value: TournamentFormat;
   onChange: (format: TournamentFormat) => void;
-  /**
-   * The heading above it when it has a screen to itself. Number keys pick a format there, and a phone shows only the
-   * names, because the picture beside them says the rest.
-   */
-  question?: ReactNode;
 }) {
   const name = useId();
   return (
     <fieldset>
-      <legend className={question ? undefined : 'mb-1.5 font-semibold'}>{question ?? 'Format'}</legend>
-      <div className={cn('grid gap-2', question ? 'grid-cols-2 lg:grid-cols-1' : 'sm:grid-cols-2')}>
-        {FORMAT_ORDER.map((f, i) => (
+      <legend className="mb-1.5 font-semibold">Format</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {FORMAT_ORDER.map((f) => (
           <label
             key={f}
             className={cn(
@@ -41,18 +34,10 @@ export function FormatPicker({
               onChange={() => onChange(f)}
               className="mt-0.5 size-5 shrink-0 accent-court outline-none"
             />
-            <span className="flex-1">
+            <span>
               <span className="block font-semibold">{FORMAT_LABEL[f]}</span>
-              <span
-                className={cn(
-                  'block text-[0.9375rem] leading-snug text-muted-foreground',
-                  question && 'max-lg:sr-only',
-                )}
-              >
-                {FORMAT_DESC[f]}
-              </span>
+              <span className="block text-[0.9375rem] leading-snug text-muted-foreground">{FORMAT_DESC[f]}</span>
             </span>
-            {question && <Kbd>{i + 1}</Kbd>}
           </label>
         ))}
       </div>

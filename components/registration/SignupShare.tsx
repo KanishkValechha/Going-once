@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useMutation } from 'convex/react';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -16,14 +16,7 @@ import { attempt } from '@/helpers/errors';
 import { shareRegistration } from '@/helpers/share';
 
 /** Inside a dialog: the QR code players sign up with, and every way to send the link. */
-export function SignupShare({
-  form,
-  children,
-}: {
-  form: Doc<'registrationForms'>;
-  /** Goes under Copy link. Without it there is a button to open the form. */
-  children?: ReactNode;
-}) {
+export function SignupShare({ form }: { form: Doc<'registrationForms'> }) {
   const { id, tournament } = useTournament();
   const regenerate = useMutation(api.registrationForms.regenerateToken);
   const share = shareRegistration({ ...form, name: tournament.name });
@@ -54,13 +47,11 @@ export function SignupShare({
       <ShareMessage share={share} />
       {/* Keyed by the link, so a picture made with one that has been reset can't be sent. */}
       <ShareOptions key={form.token} share={share}>
-        {children ?? (
-          <Button variant="secondary" asChild>
-            <a href={share.url} target="_blank" rel="noreferrer">
-              <ExternalLink /> Open the form
-            </a>
-          </Button>
-        )}
+        <Button variant="secondary" asChild>
+          <a href={share.url} target="_blank" rel="noreferrer">
+            <ExternalLink /> Open the form
+          </a>
+        </Button>
       </ShareOptions>
       <Button variant="ghost" disabled={busy} onClick={() => void reset()} className="self-start">
         <RefreshCw /> {busy ? 'Resetting…' : 'Reset link'}

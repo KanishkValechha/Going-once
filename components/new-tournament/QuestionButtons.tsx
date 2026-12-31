@@ -10,6 +10,7 @@ export function QuestionButtons({
   isLast,
   onBack,
   onSkip,
+  onAddPlayersMyself,
 }: {
   busy: boolean;
   isLast: boolean;
@@ -17,13 +18,15 @@ export function QuestionButtons({
   onBack?: () => void;
   /** Goes past this question with the usual answer. Left out where there isn't one. */
   onSkip?: () => void;
+  /** Creates the tournament without a sign-up form. */
+  onAddPlayersMyself?: () => void;
 }) {
   return (
     <div
       ref={stayAboveKeyboard}
       // The next question has its buttons in the same place. After Enter, which has no `detail`, a tap is meant.
       onClick={(event) => event.detail > 0 && ignoreSecondTap()}
-      className="pb-safe sticky bottom-0 z-10 -mx-4 flex gap-2 border-t border-border bg-background px-4 pt-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:mt-4 lg:items-center lg:border-0 lg:px-0 lg:py-3"
+      className="pb-safe sticky bottom-0 z-10 -mx-4 flex flex-wrap gap-2 border-t border-border bg-background px-4 pt-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:mt-4 lg:items-center lg:border-0 lg:px-0 lg:py-3"
     >
       {onBack && (
         <Button variant="secondary" size="lg" aria-label="Back" disabled={busy} onClick={onBack} className="w-13 px-0">
@@ -35,21 +38,25 @@ export function QuestionButtons({
         variant="ball"
         size="lg"
         disabled={busy}
-        // The longer label only fits beside Skip on a small phone with less room around it.
-        className={cn('max-lg:order-last max-lg:flex-1', isLast && 'max-sm:px-3')}
+        className={cn('max-lg:flex-1', onSkip && 'max-lg:order-last')}
       >
-        {isLast ? (busy ? 'Creating…' : 'Create tournament') : 'Next'}
+        {isLast ? (busy ? 'Creating…' : 'Create and get the link') : 'Next'}
         <Kbd className="border-ink/40 text-ink">↵</Kbd>
       </Button>
       {onSkip && (
+        <Button variant="secondary" size="lg" disabled={busy} onClick={onSkip} className="max-lg:flex-1">
+          Skip
+        </Button>
+      )}
+      {onAddPlayersMyself && (
         <Button
           variant="secondary"
           size="lg"
           disabled={busy}
-          onClick={onSkip}
-          className={isLast ? 'max-sm:px-3' : 'max-lg:flex-1'}
+          onClick={onAddPlayersMyself}
+          className="max-lg:w-full short:h-11"
         >
-          Skip
+          I’ll add players myself
         </Button>
       )}
     </div>

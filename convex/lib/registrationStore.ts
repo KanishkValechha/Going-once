@@ -1,5 +1,6 @@
 import { Doc, Id } from '../_generated/dataModel';
 import { MutationCtx, QueryCtx } from '../_generated/server';
+import { cleanConfig, type FormConfig } from './registration';
 
 type Status = Doc<'registrations'>['status'];
 
@@ -8,6 +9,26 @@ export async function getFormByTournament(ctx: QueryCtx | MutationCtx, tournamen
     .query('registrationForms')
     .withIndex('by_tournament', (q) => q.eq('tournamentId', tournamentId))
     .unique();
+}
+
+export function newFormToken(): string {
+  return `rf_${crypto.randomUUID().replace(/-/g, '')}`;
+}
+
+/** Make a tournament's sign-up form. It must not have one yet. */
+export async function insertForm(
+  ctx: MutationCtx,
+  tournamentId: Id<'tournaments'>,
+  { config, isOpen }: { config: FormConfig; isOpen: boolean },
+) {
+  return await ctx.db.insert('registrationForms', {
+    tournamentId,
+    token: newFormToken(),
+    isOpen,
+    ...cleanConfig(config),
+    pendingCount: 0,
+    approvedCount: 0,
+  });
 }
 
 /** Move one registration between states in the form's counters. `null` means it doesn't exist. */

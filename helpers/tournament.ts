@@ -79,13 +79,13 @@ export function isAuctionDone(p: Progress, rosterSize: number): boolean {
   return squadsFull || (p.poolCount + p.unsoldCount === 0 && areOthersIn);
 }
 
-/** What a button on Home does: open another page, show the sign-up QR code, or set the squad size. */
+/** What a button on Home does: open another page, share the sign-up form, or set the squad size. */
 export type Action = { cta: string; href: string } | 'signups' | { squadSize: number };
 
 /** What the counts leave out, because it changes with every bid or sign-up. */
-type Now = { isPlayerUp: boolean; pendingCount: number; isClosed: boolean };
+type Now = { isPlayerUp: boolean; pendingCount: number; isFormOpen: boolean };
 
-type NextStep = { title: string; detail: string; action: Action; second?: Action };
+type NextStep = { title: string; detail: string; action: Action; second?: Exclude<Action, 'signups'> };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -140,7 +140,7 @@ const drawMatches = (tournament: Tournament): NextStep => ({
 });
 
 /** Teams and players can come in any order, so this only suggests one. Home keeps the other ways beside it. */
-function setupStep(p: Progress, tournament: Tournament, { pendingCount, isClosed }: Now): NextStep {
+function setupStep(p: Progress, tournament: Tournament, { pendingCount, isFormOpen }: Now): NextStep {
   const base = `/admin/${tournament._id}`;
   if (pendingCount > 0) {
     return {
@@ -149,13 +149,13 @@ function setupStep(p: Progress, tournament: Tournament, { pendingCount, isClosed
       action: { cta: 'Review sign-ups', href: `${base}/squads?view=signups` },
     };
   }
-  const getPlayers: Action = isClosed ? { cta: 'Add players', href: `${base}/squads?view=players` } : 'signups';
+  const getPlayers: Action = isFormOpen ? 'signups' : { cta: 'Add players', href: `${base}/squads?view=players` };
   if (p.playerCount === 0) {
-    const how = isClosed
-      ? 'Type the names or paste a list. Sign-ups are closed.'
-      : 'Share a QR code and players sign up themselves. You approve who joins.';
+    const how = isFormOpen
+      ? 'Send them the form, or let them scan the code. You approve who joins.'
+      : 'Type the names or paste a list.';
     return {
-      title: p.teamCount === 0 ? 'Who’s playing?' : 'Now the players',
+      title: p.teamCount > 0 ? 'Now the players' : isFormOpen ? 'Invite your players' : 'Who’s playing?',
       detail: p.teamCount === 0 ? how : `${plural(p.teamCount, 'team')} added. ${how}`,
       action: getPlayers,
     };

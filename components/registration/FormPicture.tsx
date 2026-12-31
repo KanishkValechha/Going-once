@@ -1,0 +1,112 @@
+import type { ReactNode } from 'react';
+import { Camera, ChevronDown, IndianRupee } from 'lucide-react';
+import { CHOICES, feeProblem, type ChoiceKey, type SignupChoices } from '@/components/registration/signupChoices';
+import { QrCode } from '@/components/share/QrCode';
+import { formatRupees } from '@/helpers/format';
+import { buildUpiUri } from '@/helpers/upi';
+import { cn } from '@/lib/utils';
+
+const ICON: Partial<Record<ChoiceKey, ReactNode>> = {
+  photo: <Camera />,
+  shirt: <ChevronDown className="lg:ml-auto" />,
+  fee: <IndianRupee />,
+};
+
+/** The form as players will see it, with each question landing on it as it is picked. */
+export function FormPicture({ name, asks }: { name: string; asks: ChoiceKey[] }) {
+  const asked = CHOICES.filter(({ key }) => asks.includes(key));
+  // They keep their room, so the choices below the picture never move away from the finger.
+  const free = CHOICES.filter(({ key }) => !asks.includes(key));
+  const labels = ['Name', 'Mobile number', ...asked.map(({ label }) => label)];
+  return (
+    <PlayersPhone name={name} label={`The form players see. It asks for: ${labels.join(', ')}.`}>
+      <div className="grid grid-cols-2 gap-1.5 short:grid-cols-3 short:gap-1 lg:gap-x-4 lg:gap-y-5">
+        <Row label="Full name" />
+        <Row label="Mobile number" />
+        {[...asked, ...free].map(({ key, label }) => (
+          <Row key={key} label={label} icon={ICON[key]} isOff={!asks.includes(key)} />
+        ))}
+      </div>
+    </PlayersPhone>
+  );
+}
+
+function Row({ label, icon, isOff }: { label: string; icon?: ReactNode; isOff?: boolean }) {
+  return (
+    <div key={String(isOff)} className={cn('min-w-0', isOff ? 'invisible' : 'animate-rise')}>
+      <p className="mb-1.5 hidden font-semibold lg:block">{label}</p>
+      <p className="flex h-8 items-center gap-1.5 rounded-md border border-input px-2 short:px-1.5 text-[0.8125rem] font-semibold short:h-6 lg:h-11 lg:rounded-lg lg:px-3 [&>svg]:size-3.5 [&>svg]:text-muted-foreground short:[&>svg]:hidden lg:[&>svg]:size-5">
+        <span className="flex-1 truncate lg:hidden">{label}</span>
+        {icon}
+      </p>
+    </div>
+  );
+}
+
+/** What players see before they pay, to check it against the organizer's own UPI app. */
+export function FeePicture({
+  name,
+  choices,
+  hasTitle = true,
+}: {
+  name: string;
+  choices: SignupChoices;
+  /** Off right under a picture that has the name already. */
+  hasTitle?: boolean;
+}) {
+  const { upiId, payeeName } = choices;
+  const amount = Number(choices.feeAmount);
+  const isReady = feeProblem(choices) === null;
+  return (
+    <PlayersPhone name={hasTitle ? name : undefined}>
+      <div className="flex items-center gap-4 lg:gap-6">
+        {isReady ? (
+          <QrCode
+            url={buildUpiUri({ upiId: upiId.trim(), payeeName: payeeName || name, amount, note: `${name} entry` })}
+            label="The UPI QR code players scan to pay"
+            className="size-24 short:size-16 lg:size-44"
+          />
+        ) : (
+          <div className="flex size-24 short:size-16 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-input text-muted-foreground lg:size-44">
+            <IndianRupee className="size-8 lg:size-12" aria-hidden />
+          </div>
+        )}
+        <div className="min-w-0">
+          <p className="figure text-3xl lg:text-5xl">
+            {amount > 0 ? formatRupees(amount) : <span className="text-muted-foreground">₹</span>}
+          </p>
+          <p className="truncate text-[0.9375rem] text-muted-foreground lg:text-lg">
+            to {payeeName.trim() || 'your name'}
+          </p>
+          <p className={cn('font-semibold break-all lg:text-lg', !upiId && 'text-muted-foreground')}>
+            {upiId || 'name@bank'}
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 border-t border-border pt-2.5 short:mt-2 short:pt-2 text-[0.9375rem] lg:mt-6 lg:pt-5 lg:text-lg">
+        Check the UPI ID letter by letter. Players add a screenshot of the payment.
+      </p>
+    </PlayersPhone>
+  );
+}
+
+/** The player's side: the tournament's name on blue, and what they fill in under it. */
+function PlayersPhone({ name, label, children }: { name?: string; label?: string; children: ReactNode }) {
+  return (
+    // The page pads whatever is in the picture area, so the card sits inside this.
+    <div className="w-full self-center">
+      <div
+        role={label && 'img'}
+        aria-label={label}
+        className="mx-auto w-full max-w-md overflow-hidden rounded-xl bg-surface text-foreground lg:rounded-3xl"
+      >
+        {name && (
+          <p className="heading truncate bg-ink px-3 py-2 text-[0.9375rem] text-white short:hidden lg:px-6 lg:py-4 lg:text-xl">
+            {name}
+          </p>
+        )}
+        <div className="p-3 short:p-2 lg:p-6">{children}</div>
+      </div>
+    </div>
+  );
+}

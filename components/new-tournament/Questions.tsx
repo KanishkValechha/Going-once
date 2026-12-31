@@ -6,7 +6,9 @@ import { useMutation } from 'convex/react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import type { FormConfig } from '@/convex/lib/registration';
 import { useShortcuts } from '@/components/auction/useShortcuts';
+import { toFormConfig } from '@/components/registration/signupChoices';
 import { readDraft } from '@/components/sport/RulesFields';
 import { NewTournamentFrame } from '@/components/shell/Frames';
 import { useConfirm } from '@/components/ui/confirm';
@@ -49,7 +51,9 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
       goOn();
       return true;
     }
-    const option = form.current?.querySelectorAll<HTMLInputElement>('input[type="radio"]')[Number(key) - 1];
+    const option = form.current?.querySelectorAll<HTMLInputElement>('input[type="radio"], input[type="checkbox"]')[
+      Number(key) - 1
+    ];
     option?.focus();
     option?.click();
     return option !== undefined;
@@ -69,33 +73,32 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   function goOn() {
     if (busy || isTooSoon()) return;
     if (problemWith(step, answers)) return setTried({ step, times: tries + 1 });
-    if (isLast) void finish(answers);
+    if (isLast) void finish(toFormConfig(answers.signup));
     else goTo(index + 1);
   }
 
   /** Passes only this question, so nobody ends up with a tournament before they are done with it. */
   function skip(answer: Partial<Answers>) {
-    const next = { ...answers, ...answer };
-    save(next);
-    if (isLast) void finish(next);
-    else goTo(index + 1);
+    save({ ...answers, ...answer });
+    goTo(index + 1);
   }
 
-  async function finish(complete: Answers) {
+  /** Without a `signupForm` the tournament gets none, for somebody who adds the players themselves. */
+  async function finish(signupForm?: FormConfig) {
     setBusy(true);
-    const endSending = startSending(userId, complete);
+    const endSending = startSending(userId, answers);
     const ok = await attempt(async () => {
       const id = await create({
-        name: complete.name.trim(),
-        sport: complete.sport ?? undefined,
-        rules: readDraft(complete.rules),
-        format: complete.format,
-        defaultBudget: Number(complete.purse),
-        rosterSize: Number(complete.squad),
-        minBidIncrement: Number(complete.bidStep),
+        name: answers.name.trim(),
+        sport: answers.sport ?? undefined,
+        rules: readDraft(answers.rules),
+        defaultBudget: Number(answers.purse),
+        rosterSize: Number(answers.squad),
+        minBidIncrement: Number(answers.bidStep),
+        signupForm,
       });
       endSending(true);
-      toast.success(`${complete.name.trim()} is ready`);
+      toast.success(`${answers.name.trim()} is ready`);
       if (await rewind()) router.replace(`/admin/${id}`);
     }, 'Could not create the tournament');
     if (ok) return;
@@ -145,6 +148,7 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
           isLast={isLast}
           onBack={index > 0 ? () => goTo(index - 1) : undefined}
           onSkip={usual ? () => skip(usual) : undefined}
+          onAddPlayersMyself={step === 'signup' ? () => void finish() : undefined}
         />
       </form>
     </NewTournamentFrame>
@@ -154,7 +158,8 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
 /** Puts the cursor in the answer. Number fields wait, so a phone's keyboard doesn't hide the picture. */
 function focusAnswer(form: HTMLFormElement) {
   const inputs = [...form.querySelectorAll('input')];
-  const answer = inputs.find((input) => input.checked) ?? inputs.find((input) => input.type !== 'number');
+  const hasNumbers = inputs.some((input) => input.type === 'number');
+  const answer = inputs.find((input) => input.checked) ?? (hasNumbers ? null : inputs[0]);
   // The picture above it comes first on a phone.
   window.scrollTo(0, 0);
   (answer ?? form.querySelector('h2'))?.focus({ preventScroll: true });

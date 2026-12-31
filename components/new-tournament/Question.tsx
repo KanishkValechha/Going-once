@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { RulesFields } from '@/components/sport/RulesFields';
+import { FeeFields } from '@/components/registration/FeeFields';
+import { SignupQuestions } from '@/components/registration/SignupQuestions';
 import { SportPicker } from '@/components/sport/SportPicker';
-import { FormatPicker } from '@/components/tournaments/FormatPicker';
 import { FieldError, invalidProps } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -20,16 +21,17 @@ const HINT: Record<Step, string> = {
   name: 'You can change this and everything after it later, in Settings.',
   sport: 'It sets the scoring and the size of a squad.',
   rules: 'The usual rules. Change what’s different.',
-  format: 'Not sure? Keep League. You can switch later.',
   auction: 'No auction, or not sure yet? Skip this. You can set it later.',
+  signup: 'They sign up from a link you share. Name and mobile number are always asked.',
+  fee: 'Players pay you by UPI. Your UPI ID is in Google Pay, PhonePe or Paytm, under your profile.',
 };
 
 function titleOf(step: Step, { sport }: Answers): string {
   if (step === 'name') return 'What’s your tournament called?';
   if (step === 'sport') return 'What are you playing?';
   if (step === 'rules') return sport === 'other' ? 'How do you keep score?' : 'How long is a match?';
-  if (step === 'format') return 'Who plays who?';
-  return 'How much can each team spend?';
+  if (step === 'auction') return 'How much can each team spend?';
+  return step === 'signup' ? 'What should players fill in?' : 'How much is the entry fee?';
 }
 
 /** One question, with where it comes in the row of them. */
@@ -44,7 +46,7 @@ export function Question({ number, total, ...ask }: Ask & { number: number; tota
     </>
   );
   return (
-    <div className="flex-1 animate-rise pb-4 lg:flex-none lg:pb-0">
+    <div className="flex-1 animate-rise pb-4 short:pb-2 lg:flex-none lg:pb-0">
       <div aria-hidden className="mb-4 flex gap-1.5 lg:mb-6 short:mb-2.5">
         {Array.from({ length: total }, (_, i) => (
           <span key={i} className={cn('h-1.5 flex-1 rounded-full', i < number ? 'bg-court' : 'bg-surface-2')} />
@@ -95,14 +97,22 @@ function Answer({ step, answers, change, problem, title }: Ask & { title: ReactN
       </>
     );
   }
+  if (step === 'fee') {
+    return (
+      <>
+        <Heading step={step}>{title}</Heading>
+        <FeeFields value={answers.signup} onChange={(signup) => change({ signup })} showProblem={problem !== null} />
+      </>
+    );
+  }
   const heading = <Heading step={step}>{title}</Heading>;
   return (
     <>
       {step === 'sport' && (
         <SportPicker question={heading} value={answers.sport} onChange={(sport) => change(sportDefaults(sport))} />
       )}
-      {step === 'format' && (
-        <FormatPicker question={heading} value={answers.format} onChange={(format) => change({ format })} />
+      {step === 'signup' && (
+        <SignupQuestions hasKeys question={heading} value={answers.signup} onChange={(signup) => change({ signup })} />
       )}
       {step === 'rules' && answers.sport && (
         <>
