@@ -26,14 +26,18 @@ import { Input } from '@/components/ui/input';
 import { MAX_SPONSORS, SPONSOR_NAME_LENGTH } from '@/convex/lib/sponsors';
 import { attempt } from '@/helpers/errors';
 import { prepareLogo } from '@/helpers/logo';
+import { useEdits } from '@/helpers/useEdits';
 import { cn } from '@/lib/utils';
+import type { Id } from '@/types';
 
 /** A place for the title sponsor and places for the others. An empty one is the button that fills it. */
 export function Sponsors() {
   const sponsors = useSponsors();
   const loaded = useSponsorsLoaded();
   /** The sponsor being changed, or which kind is being added. */
-  const [open, setOpen] = useState<Sponsor | 'title' | 'other' | null>(null);
+  const [open, setOpen] = useState<Id<'sponsors'> | 'title' | 'other' | null>(null);
+  const openSponsor = sponsors.find((s) => s._id === open);
+  const isAdding = open === 'title' || open === 'other';
   const title = sponsors.find((s) => s.isTitle);
   const others = sponsors.filter((s) => !s.isTitle);
   const hasRoom = sponsors.length < MAX_SPONSORS;
@@ -44,7 +48,7 @@ export function Sponsors() {
         <div>
           <h3 className="mb-2 font-semibold">Title sponsor</h3>
           {title ? (
-            <SponsorTile sponsor={title} onOpen={() => setOpen(title)} className="h-32" />
+            <SponsorTile sponsor={title} onOpen={() => setOpen(title._id)} className="h-32" />
           ) : (
             <AddTile label="Add title sponsor" onClick={() => setOpen('title')} className="h-24" />
           )}
@@ -53,9 +57,9 @@ export function Sponsors() {
       <div>
         <h3 className="mb-2 font-semibold">{title ? 'Other sponsors' : 'Sponsors'}</h3>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {others.map((s) => (
-            <li key={s._id}>
-              <SponsorTile sponsor={s} onOpen={() => setOpen(s)} className="h-24" />
+          {others.map((sponsor) => (
+            <li key={sponsor._id}>
+              <SponsorTile sponsor={sponsor} onOpen={() => setOpen(sponsor._id)} className="h-24" />
             </li>
           ))}
           {hasRoom && (
@@ -66,14 +70,11 @@ export function Sponsors() {
         </ul>
         {!hasRoom && <p className="mt-3 text-muted-foreground">There is room for {MAX_SPONSORS} sponsors.</p>}
       </div>
-      <FormDialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
+      {/* Closes by itself when the sponsor is removed, here or by somebody else. */}
+      <FormDialog open={isAdding || !!openSponsor} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent>
-          {open && (
-            <SponsorForm
-              sponsor={typeof open === 'string' ? null : open}
-              startAsTitle={typeof open === 'string' ? open === 'title' : open.isTitle}
-              onClose={() => setOpen(null)}
-            />
+          {(isAdding || openSponsor) && (
+            <SponsorForm sponsor={openSponsor} addAsTitle={open === 'title'} onClose={() => setOpen(null)} />
           )}
         </DialogContent>
       </FormDialog>
@@ -106,24 +107,27 @@ function AddTile({ label, onClick, className }: { label: string; onClick: () => 
 
 function SponsorForm({
   sponsor,
-  startAsTitle,
+  addAsTitle,
   onClose,
 }: {
-  sponsor: Sponsor | null;
-  startAsTitle: boolean;
+  /** Left out for a new one. */
+  sponsor?: Sponsor;
+  addAsTitle: boolean;
   onClose: () => void;
 }) {
   const { id } = useTournament();
   const save = useAction(api.sponsors.save);
   const remove = useMutation(api.sponsors.remove);
   const confirm = useConfirm();
-  const [name, setName] = useState(sponsor?.name ?? '');
-  const [isTitle, setIsTitle] = useState(startAsTitle);
+  const { form, set, changed, resolve, send } = useEdits(
+    { name: sponsor?.name ?? '', isTitle: sponsor?.isTitle ?? addAsTitle },
+    { name: ['Name', (v) => v], isTitle: ['Title sponsor', (v) => (v ? 'yes' : 'no')] },
+  );
   const [logo, setLogo] = useState<(PickedPhoto & { color: string; ratio: number }) | null>(null);
   const otherTitle = useSponsors().find((s) => s.isTitle && s._id !== sponsor?._id);
   const [busy, setBusy] = useState<'logo' | 'saving' | null>(null);
-  const newLabel = startAsTitle ? 'Add title sponsor' : 'Add sponsor';
-  const changed = name.trim() !== (sponsor?.name ?? '') || isTitle !== startAsTitle || logo !== null;
+  const newLabel = addAsTitle ? 'Add title sponsor' : 'Add sponsor';
+  const isChanged = Object.keys(changed).length > 0 || logo !== null;
 
   async function pick(photo: PickedPhoto | null) {
     if (!photo) return;
@@ -138,21 +142,26 @@ function SponsorForm({
     setBusy(null);
   }
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    const form = e.currentTarget;
+    const sheet = e.currentTarget;
+    const edits = await resolve(confirm);
+    if (!edits) return;
     setBusy('saving');
     const picked = logo && { bytes: await logo.file.arrayBuffer(), color: logo.color, ratio: logo.ratio };
-    const ok = await attempt(
-      () => save({ tournamentId: id, sponsorId: sponsor?._id, name, isTitle, logo: picked ?? undefined }),
-      'Could not save the sponsor. Try again.',
+    const fields = sponsor ? edits.changed : edits.form;
+    const ok = await send(edits.changed, () =>
+      attempt(
+        () => save({ tournamentId: id, sponsorId: sponsor?._id, ...fields, logo: picked ?? undefined }),
+        'Could not save the sponsor. Try again.',
+      ),
     );
     setBusy(null);
     // Closed early, there may be another sponsor open by now.
-    if (ok && form.isConnected) onClose();
+    if (ok && sheet.isConnected) onClose();
   }
 
-  async function removeSponsor(button: HTMLButtonElement) {
+  async function removeSponsor() {
     if (!sponsor) return;
     const sure = await confirm({
       title: `Remove ${sponsor.name}?`,
@@ -160,15 +169,13 @@ function SponsorForm({
       action: 'Remove sponsor',
       destructive: true,
     });
-    if (!sure) return;
-    const removed = await attempt(() => remove({ sponsorId: sponsor._id }), `Could not remove ${sponsor.name}`);
-    if (removed && button.isConnected) onClose();
+    if (sure) await attempt(() => remove({ sponsorId: sponsor._id }), `Could not remove ${sponsor.name}`);
   }
 
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      data-unsaved={busy === 'logo' || (changed && !busy)}
+      data-unsaved={busy === 'logo' || (isChanged && !busy)}
       className="flex flex-col gap-5"
       aria-label={sponsor ? sponsor.name : 'New sponsor'}
     >
@@ -183,8 +190,8 @@ function SponsorForm({
             autoComplete="off"
             autoCapitalize="words"
             maxLength={SPONSOR_NAME_LENGTH}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            value={form.name}
+            onChange={(e) => set({ name: e.target.value })}
           />
         </Field>
         <Field
@@ -204,7 +211,7 @@ function SponsorForm({
             preview={
               <SponsorBoard
                 sponsor={{
-                  name,
+                  name: form.name,
                   isTitle: false,
                   logoUrl: logo?.previewUrl ?? sponsor?.logoUrl ?? null,
                   logoColor: logo?.color ?? sponsor?.logoColor,
@@ -216,10 +223,10 @@ function SponsorForm({
         </Field>
         <div>
           <label className="flex min-h-11 items-center gap-3 font-semibold">
-            <Checkbox checked={isTitle} onCheckedChange={(checked) => setIsTitle(checked === true)} />
+            <Checkbox checked={form.isTitle} onCheckedChange={(checked) => set({ isTitle: checked === true })} />
             Title sponsor
           </label>
-          {isTitle && otherTitle && (
+          {form.isTitle && otherTitle && (
             <p className="text-[0.9375rem] text-muted-foreground">
               Takes the place of {otherTitle.name}, who stays as a sponsor.
             </p>
@@ -230,7 +237,7 @@ function SponsorForm({
         <Button
           variant="destructive-quiet"
           disabled={!!busy}
-          onClick={(e) => void removeSponsor(e.currentTarget)}
+          onClick={() => void removeSponsor()}
           className="-ml-4 self-start"
         >
           <Trash2 /> Remove sponsor
@@ -242,7 +249,7 @@ function SponsorForm({
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={!!busy || !name.trim() || !changed}>
+        <Button type="submit" disabled={!!busy || !form.name.trim() || !isChanged}>
           {busy === 'saving' ? 'Saving…' : 'Save sponsor'}
         </Button>
       </DialogFooter>

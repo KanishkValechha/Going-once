@@ -9,7 +9,7 @@ export type Sponsor = FunctionReturnType<typeof api.sponsors.live>[number];
 const NONE: Sponsor[] = [];
 const SponsorsContext = createContext<Sponsor[] | undefined>(NONE);
 
-/** Gives the live page, the saved pictures and the posters below it the tournament's sponsors, largest first. */
+/** Gives the live page, the saved pictures and the posters below it the tournament's sponsors, the title sponsor first. */
 export function SponsorsProvider({ sponsors, children }: { sponsors?: Sponsor[]; children: ReactNode }) {
   return <SponsorsContext.Provider value={sponsors}>{children}</SponsorsContext.Provider>;
 }

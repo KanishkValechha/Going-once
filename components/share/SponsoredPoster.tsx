@@ -76,17 +76,17 @@ export function SponsoredPoster({ share }: { share: Shareable }) {
               <div className="text-left">
                 <Table
                   compact
-                  groups={story.groups.map((g) => ({
-                    ...g,
-                    rows: g.rows.slice(0, PLACES[story.groups.length - 1] ?? 2),
+                  groups={story.groups.map((group) => ({
+                    ...group,
+                    rows: group.rows.slice(0, PLACES[story.groups.length - 1] ?? 2),
                   }))}
                 />
               </div>
             )}
             {(story.kind === 'live' || story.kind === 'results') && (
               <ul className="flex flex-col gap-3 text-left">
-                {story.matches.slice(0, MAX_SCORES).map((m) => (
-                  <Score key={m._id} match={m} all={story.matches} big={story.matches.length === 1} />
+                {story.matches.slice(0, MAX_SCORES).map((match) => (
+                  <Score key={match._id} match={match} all={story.matches} big={story.matches.length === 1} />
                 ))}
                 {story.matches.length > MAX_SCORES && (
                   <li className="text-center text-xl font-semibold text-white/90">

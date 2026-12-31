@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { inRows } from '@/components/sponsors/inRows';
 import { SponsorBoard } from '@/components/sponsors/SponsorBoard';
 import { useSponsors, type Sponsor } from '@/components/sponsors/SponsorsProvider';
+import { inRows } from '@/helpers/inRows';
 import { isDark } from '@/helpers/logo';
 import { cn } from '@/lib/utils';
 
@@ -72,21 +72,25 @@ function TakingTurns({ rows, className }: { rows: Sponsor[][]; className: string
   const before = (turn - 1) % rows.length;
   return (
     <div className={cn('grid size-full', className)}>
-      {rows.map((row, i) => (
+      {rows.map((row, index) => (
         <ul
-          key={i}
-          className={cn('flex min-h-0 min-w-0 [grid-area:1/1]', i === now ? 'z-1' : i !== before && 'invisible')}
+          key={index}
+          className={cn(
+            'flex min-h-0 min-w-0 [grid-area:1/1]',
+            index === now && 'z-1',
+            index !== now && index !== before && 'invisible',
+          )}
         >
-          {row.map((s, place) => (
+          {row.map((sponsor, column) => (
             <li
-              key={s._id}
-              style={{ animationDelay: `${place * 90}ms` }}
+              key={sponsor._id}
+              style={{ animationDelay: `${column * 90}ms` }}
               className={cn(
                 'min-w-0 flex-1 border-r-[3px] border-ink last:border-r-0',
-                turn > 0 && i === now && 'animate-board',
+                turn > 0 && index === now && 'animate-board',
               )}
             >
-              <SponsorBoard sponsor={s} />
+              <SponsorBoard sponsor={sponsor} />
             </li>
           ))}
         </ul>

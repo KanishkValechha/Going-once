@@ -1,9 +1,9 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { inRows } from '@/components/sponsors/inRows';
 import { SponsorLogo } from '@/components/sponsors/SponsorLogo';
 import { useSponsors } from '@/components/sponsors/SponsorsProvider';
+import { inRows } from '@/helpers/inRows';
 import { cn } from '@/lib/utils';
 
 /**
@@ -32,9 +32,9 @@ export function SponsorSheet({ only, className }: { only?: 'title' | 'others'; c
           <div className="flex flex-col gap-[0.6em]">
             {inRows(others, 4).map((row) => (
               <ul key={row[0]._id} className="flex items-center justify-center gap-x-[0.9em]">
-                {row.map((s) => (
-                  <li key={s._id}>
-                    <SponsorLogo sponsor={s} box={others.length > 3 ? [7, 4.2] : [9.5, 4.2]} />
+                {row.map((sponsor) => (
+                  <li key={sponsor._id}>
+                    <SponsorLogo sponsor={sponsor} box={others.length > 3 ? [7, 4.2] : [9.5, 4.2]} />
                   </li>
                 ))}
               </ul>

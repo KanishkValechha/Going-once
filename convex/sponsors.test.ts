@@ -71,6 +71,19 @@ test('a new title sponsor takes the place of the one before, and comes first', a
   ]);
 });
 
+test('saving only a logo leaves a newer name and title sponsor alone', async () => {
+  await save({ name: 'First', isTitle: true });
+  await save({ name: 'Second' });
+  const [{ _id: first }, { _id: second }] = await list();
+  await save({ sponsorId: first, name: 'First renamed', isTitle: undefined });
+  await save({ sponsorId: second, name: undefined, isTitle: true });
+  await organizer().action(api.sponsors.save, { tournamentId, sponsorId: first, logo: LOGO });
+  expect(await list()).toMatchObject([
+    { name: 'Second', isTitle: true, logoUrl: null },
+    { name: 'First renamed', isTitle: false, logoColor: '#0f4cd6' },
+  ]);
+});
+
 test('a full list takes no more sponsors, but the ones on it can still change', async () => {
   for (let i = 0; i < MAX_SPONSORS; i++) await save({ name: `Sponsor ${i}` });
   await expect(save({ name: 'One too many', logo: LOGO })).rejects.toThrow('Remove one first');
@@ -97,6 +110,7 @@ test('refuses a bad name and anything that is not a small JPEG', async () => {
   const large = new Uint8Array(LOGO_BYTES + 1);
   large.set(new Uint8Array(JPEG));
   await expect(save({ name: '  ' })).rejects.toThrow('Enter');
+  await expect(save({ name: undefined })).rejects.toThrow('Enter');
   await expect(save({ name: 'x'.repeat(41) })).rejects.toThrow('Keep the name');
   await expect(save({ logo: { ...LOGO, bytes: svg } })).rejects.toThrow("couldn't be read");
   await expect(save({ logo: { ...LOGO, bytes: large.buffer } })).rejects.toThrow('too large');

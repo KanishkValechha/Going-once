@@ -1,5 +1,5 @@
 import type { jsPDF } from 'jspdf';
-import { inRows } from '@/components/sponsors/inRows';
+import { inRows } from './inRows';
 import type { Sponsor } from '@/components/sponsors/SponsorsProvider';
 import { fitLogo } from './logo';
 

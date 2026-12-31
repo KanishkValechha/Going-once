@@ -10,8 +10,9 @@ const sponsorFields = {
   tournamentId: v.id('tournaments'),
   /** Left out for a new sponsor. */
   sponsorId: v.optional(v.id('sponsors')),
-  name: v.string(),
-  isTitle: v.boolean(),
+  // What is left out stays as it is, because another organizer may have changed it since.
+  name: v.optional(v.string()),
+  isTitle: v.optional(v.boolean()),
 };
 
 export const list = query({
@@ -45,7 +46,7 @@ function requireLogo({ bytes, color, ratio }: { bytes: ArrayBuffer; color: strin
   if (bytes.byteLength > LOGO_BYTES) throw new ConvexError('That logo is too large. Try another picture.');
 }
 
-/** Add a sponsor or change one. Without a `logo` it keeps the one it has. */
+/** Add a sponsor, or change what is sent of one. */
 export const save = action({
   args: { ...sponsorFields, logo: v.optional(v.object({ bytes: v.bytes(), color: v.string(), ratio: v.number() })) },
   handler: async (ctx, { logo, ...sponsor }): Promise<null> => {
@@ -70,18 +71,19 @@ export const record = internalMutation({
     ...sponsorFields,
     logo: v.optional(v.object({ logoStorageId: v.id('_storage'), logoColor: v.string(), logoRatio: v.number() })),
   },
-  handler: async (ctx, { tournamentId, sponsorId, isTitle, logo, ...args }) => {
+  handler: async (ctx, { tournamentId, sponsorId, logo, ...args }) => {
     await requireTournamentAccess(ctx, tournamentId);
-    const name = args.name.trim().replace(/\s+/g, ' ');
+    const sponsors = await sponsorRows(ctx, tournamentId);
+    const current = sponsors.find((s) => s._id === sponsorId);
+    if (sponsorId && !current) throw new ConvexError('Somebody removed this sponsor. You can add it again.');
+    if (!current && sponsors.length >= MAX_SPONSORS)
+      throw new ConvexError(`There is room for ${MAX_SPONSORS} sponsors. Remove one first.`);
+
+    const name = (args.name ?? current?.name ?? '').trim().replace(/\s+/g, ' ');
     if (!name) throw new ConvexError('Enter the sponsor’s name.');
     if (name.length > SPONSOR_NAME_LENGTH)
       throw new ConvexError(`Keep the name to ${SPONSOR_NAME_LENGTH} letters or fewer.`);
-
-    const sponsors = await sponsorRows(ctx, tournamentId);
-    const current = sponsors.find((s) => s._id === sponsorId);
-    if (sponsorId && !current) throw new ConvexError('Somebody removed this sponsor. Close this and add it again.');
-    if (!current && sponsors.length >= MAX_SPONSORS)
-      throw new ConvexError(`There is room for ${MAX_SPONSORS} sponsors. Remove one first.`);
+    const isTitle = args.isTitle ?? current?.isTitle ?? false;
 
     // There is one title sponsor, so the one before them steps down.
     const before = sponsors.find((s) => s.isTitle && s._id !== sponsorId);
