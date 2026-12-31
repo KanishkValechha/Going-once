@@ -3,7 +3,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 
 export type PickedPhoto = { file: File; previewUrl: string };
 
@@ -14,7 +13,7 @@ export function PhotoField({
   picked,
   onPick,
   fallback,
-  previewClassName,
+  preview,
 }: {
   noun: 'logo' | 'photo';
   currentUrl: string | null;
@@ -22,7 +21,8 @@ export function PhotoField({
   onPick: (photo: PickedPhoto | null) => void;
   /** Shown when there is no image yet. */
   fallback: ReactNode;
-  previewClassName?: string;
+  /** Shown in place of the image, when it needs more than a small square. */
+  preview?: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const previewUrl = picked?.previewUrl;
@@ -33,11 +33,7 @@ export function PhotoField({
   const src = previewUrl ?? currentUrl;
   return (
     <div className="flex items-center gap-4">
-      {src ? (
-        <img src={src} alt="" className={cn('size-14 rounded-lg bg-surface-2 object-cover', previewClassName)} />
-      ) : (
-        fallback
-      )}
+      {src ? (preview ?? <img src={src} alt="" className="size-14 rounded-lg bg-surface-2 object-cover" />) : fallback}
       <input
         ref={input}
         type="file"

@@ -27,6 +27,9 @@ import { cn } from '@/lib/utils';
 /** A picture has room for this many scores, or fewer above the sponsors. The link has the rest. */
 const MAX_SCORES = { plain: 3, sponsored: 2 };
 
+/** Above the sponsors, how many places fit in each of one, two, three or four tables. */
+const SPONSORED_ROWS = [7, 6, 2, 2];
+
 /**
  * A share as a tall picture, for an Instagram story or a WhatsApp status. Those
  * apps cover the top and bottom with their own buttons, so both ends stay empty.
@@ -56,9 +59,8 @@ export function SharePoster({ share }: { share: Shareable }) {
           className={cn(
             'display',
             // Three lines or so at most. A long name gets smaller instead of losing its end.
-            invited
-              ? 'text-[min(3.75rem,var(--name-fit),calc(var(--line-fit)*2.6))]'
-              : 'text-[min(2.125rem,var(--name-fit),calc(var(--line-fit)*2.6))]',
+            'text-[min(var(--largest),var(--name-fit),calc(var(--line-fit)*2.6))]',
+            nameSize(invited, sponsored),
           )}
         >
           {title}
@@ -67,12 +69,18 @@ export function SharePoster({ share }: { share: Shareable }) {
       {titleSponsor && (
         <div className="mt-4 flex items-center gap-4">
           <p className="text-lg font-semibold text-white/90">Title sponsor</p>
-          <SponsorLogo sponsor={titleSponsor} box={[17, 6]} isCard />
+          <SponsorLogo sponsor={titleSponsor} box={hasSheet ? [17, 6] : [21, 8]} isCard />
         </div>
       )}
       {/* The champion's panel says all of it. */}
       {story.kind !== 'champion' && (
-        <p className={cn('mt-3 font-semibold text-white/90', invited ? 'text-[1.75rem] leading-snug' : 'text-2xl')}>
+        <p
+          className={cn(
+            'font-semibold text-white/90',
+            titleSponsor ? 'mt-5' : 'mt-3',
+            invited && !sponsored ? 'text-[1.75rem] leading-snug' : 'text-2xl',
+          )}
+        >
           {story.kind === 'live' ? <LiveBadge onCourt className="px-3 py-1 text-xl" /> : share.headline}
         </p>
       )}
@@ -101,7 +109,7 @@ export function SharePoster({ share }: { share: Shareable }) {
             {share.invite.replace(/[:,].*$/, '')}
           </p>
           {(invited || !sponsored) && (
-            <p className={cn('mt-1.5 leading-snug text-white/90', invited ? 'text-2xl' : 'text-xl')}>
+            <p className={cn('mt-1.5 leading-snug text-white/90', invited && !sponsored ? 'text-2xl' : 'text-xl')}>
               Scan the code. No sign-in.
             </p>
           )}
@@ -110,6 +118,11 @@ export function SharePoster({ share }: { share: Shareable }) {
       <SponsorSheet withoutTitle className="-mx-10 mt-7 px-6 pt-4 pb-22" />
     </div>
   );
+}
+
+function nameSize(invited: boolean, sponsored: boolean) {
+  if (!invited) return '[--largest:2.125rem]';
+  return sponsored ? '[--largest:2.75rem]' : '[--largest:3.75rem]';
 }
 
 function qrSize(invited: boolean, sponsored: boolean) {
@@ -149,9 +162,7 @@ function Table({ groups }: { groups: StandingGroup[] }) {
   const shown = groups.slice(0, 4);
   const sponsored = useSponsors().length > 0;
   const pairs = shown.length > 2 || (sponsored && !one);
-  // The sponsors take the room of the lower places, and the link has those too.
-  const most = sponsored ? (shown.length > 2 ? 3 : 7) : Infinity;
-  const tight = !one || shown[0].rows.length > 6;
+  const tight = !one || shown[0].rows.length > (sponsored ? 3 : 6);
   return (
     <div className={cn('grid gap-3', pairs && 'grid-cols-2')}>
       {shown.map((g) => (
@@ -162,7 +173,7 @@ function Table({ groups }: { groups: StandingGroup[] }) {
         >
           {!one && <p className="heading pt-1.5 text-lg">{g.label}</p>}
           <ol className="divide-y divide-border">
-            {g.rows.slice(0, most).map((r, i) => (
+            {g.rows.slice(0, sponsored ? SPONSORED_ROWS[shown.length - 1] : undefined).map((r, i) => (
               <li key={r.teamId} className={cn('flex items-center gap-2.5', tight ? 'h-9' : 'h-14')}>
                 <Place n={i + 1} first={i === 0} />
                 {!pairs && <TeamBib id={r.teamId} name={r.name} size={tight ? 'xs' : 'sm'} />}
@@ -172,9 +183,6 @@ function Table({ groups }: { groups: StandingGroup[] }) {
                 <span className={cn('figure font-black!', tight ? 'text-2xl' : 'text-3xl')}>{r.points}</span>
               </li>
             ))}
-            {g.rows.length > most && (
-              <li className="py-1 font-semibold text-muted-foreground">and {g.rows.length - most} more</li>
-            )}
           </ol>
         </div>
       ))}

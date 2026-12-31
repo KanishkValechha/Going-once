@@ -45,7 +45,7 @@ export function Sponsors() {
           {title ? (
             <SponsorTile sponsor={title} onOpen={() => setOpen(title)} className="h-32" />
           ) : (
-            <AddTile label="Add title sponsor" onClick={() => setOpen('title')} className="h-32" />
+            <AddTile label="Add title sponsor" onClick={() => setOpen('title')} className="h-24" />
           )}
         </div>
       )}
@@ -195,7 +195,17 @@ function SponsorForm({
             picked={logo}
             onPick={(photo) => void pick(photo)}
             fallback={null}
-            previewClassName="h-16 w-auto max-w-44 object-contain"
+            preview={
+              <SponsorBoard
+                sponsor={{
+                  name,
+                  isTitle: false,
+                  logoUrl: logo?.previewUrl ?? sponsor?.logoUrl ?? null,
+                  logoColor: logo?.color ?? sponsor?.logoColor,
+                }}
+                className="h-20 w-36 rounded-lg border border-border"
+              />
+            }
           />
         </Field>
         <div>
