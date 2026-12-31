@@ -18,7 +18,7 @@ const PACE: Record<TournamentFormat, [moments: number, everyMs: number]> = {
 
 /** The format played out once with eight teams, and how many matches that takes. Give it the format as `key`. */
 export function FormatPicture({ format, sport }: { format: TournamentFormat; sport: Sport }) {
-  const { now, isOver, replay } = usePlay(...PACE[format]);
+  const { now, canReplay, replay } = usePlay(...PACE[format]);
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col justify-center lg:gap-8">
       <svg aria-hidden viewBox="0 0 360 200" className="max-lg:max-h-[min(14rem,25dvh)]">
@@ -42,7 +42,7 @@ export function FormatPicture({ format, sport }: { format: TournamentFormat; spo
           aria-label="Play again"
           title="Play again"
           onClick={replay}
-          className={isOver ? undefined : 'invisible'}
+          className={canReplay ? undefined : 'invisible'}
         >
           <RotateCcw className="size-5" />
         </Button>

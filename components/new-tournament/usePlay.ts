@@ -10,5 +10,5 @@ export function usePlay(moments: number, everyMs: number) {
     const timer = setTimeout(() => setNow(now + 1), everyMs);
     return () => clearTimeout(timer);
   }, [now, moments, everyMs]);
-  return { now, isOver: now >= moments, replay: () => setNow(0) };
+  return { now, canReplay: now >= moments && !isStill(), replay: () => setNow(0) };
 }

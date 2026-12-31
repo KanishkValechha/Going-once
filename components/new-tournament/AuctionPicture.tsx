@@ -39,7 +39,7 @@ export function AuctionPicture({ purse, squad, bidStep }: { purse: number; squad
       <section>
         <h3 className="font-semibold lg:text-xl">How the bids climb</h3>
         <ol className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 lg:mt-4 lg:gap-x-3">
-          {climb(bidStep).map((bid, i) => (
+          {climb(bidStep, most).map((bid, i) => (
             <li key={i} className="flex items-center gap-1.5 lg:gap-3">
               {i > 0 && <ArrowRight aria-hidden className="size-4 lg:size-5" />}
               <span key={bid} className="figure animate-bid-pop text-2xl lg:text-4xl">
@@ -53,9 +53,9 @@ export function AuctionPicture({ purse, squad, bidStep }: { purse: number; squad
   );
 }
 
-/** The first few bids on one player, as the auction console works them out. */
-function climb(bidStep: number): number[] {
+/** The first few bids on one player, as the auction console works them out, up to the most a team can bid. */
+function climb(bidStep: number, most: number): number[] {
   const bids = [nextBid(undefined, OPENING_BID, bidStep)];
   while (bids.length < BIDS_SHOWN) bids.push(nextBid(bids[bids.length - 1], OPENING_BID, bidStep));
-  return bids;
+  return bids.filter((bid) => bid <= most);
 }

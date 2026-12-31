@@ -17,6 +17,8 @@ import { Question } from './Question';
 import { QuestionButtons } from './QuestionButtons';
 import { useQuestions } from './useQuestions';
 
+const NOT_TRIED = { step: '', times: 0 };
+
 /** Asks for a new tournament one question at a time, then creates it. */
 export function Questions() {
   const create = useMutation(api.tournaments.create);
@@ -26,10 +28,12 @@ export function Questions() {
   const [answers, setAnswers] = useState(loadAnswers);
   const [busy, setBusy] = useState(false);
   /** The question somebody tried to pass with a wrong answer, and how often. */
-  const [tried, setTried] = useState({ step: '', times: 0 });
+  const [tried, setTried] = useState(NOT_TRIED);
   const { steps, index, firstProblem, isTooSoon, goTo, rewind } = useQuestions(answers);
   const step = steps[index];
   const isLast = index === steps.length - 1;
+  // An error is about the answer that was tried, so it is gone after a visit to another question.
+  if (tried.times > 0 && tried.step !== step) setTried(NOT_TRIED);
   const tries = tried.step === step ? tried.times : 0;
 
   useEffect(() => {

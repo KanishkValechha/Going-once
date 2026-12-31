@@ -2,29 +2,41 @@ import { useState, type ReactNode } from 'react';
 import { CourtLines } from '@/components/brand/CourtLines';
 import { Watermark } from '@/components/brand/Logo';
 import { readDraft } from '@/components/sport/RulesFields';
+import { setTarget } from '@/convex/lib/scoring';
 import { SPORTS, describeRules, type Rules, type Sport } from '@/convex/lib/sports';
 import { nameFit } from '@/helpers/fit';
 import { cn } from '@/lib/utils';
 import { AuctionPicture } from './AuctionPicture';
 import { FormatPicture } from './FormatPicture';
-import { problemWith, type Answers, type Step } from './answers';
+import { BLANK, problemWith, sportDefaults, type Answers, type Step } from './answers';
 
 /** What the answer means, on the blue side of the page. */
 export function Picture({ step, answers }: { step: Step; answers: Answers }) {
-  // Keeps the last numbers that made sense, so the picture stays put while a field is empty for a moment.
-  const [usable, setUsable] = useState(answers);
-  if (answers !== usable && !problemWith('rules', answers) && !problemWith('auction', answers)) setUsable(answers);
+  const { rules } = useLastUsable('rules', answers);
+  const { purse, squad, bidStep } = useLastUsable('auction', answers);
 
   if (step === 'format') {
     return <FormatPicture key={answers.format} format={answers.format} sport={answers.sport ?? 'other'} />;
   }
-  if (step === 'rules') return <RulesPicture rules={readDraft(usable.rules)} />;
+  if (step === 'rules') return <RulesPicture rules={readDraft(rules)} />;
   if (step === 'auction') {
-    return (
-      <AuctionPicture purse={Number(usable.purse)} squad={Number(usable.squad)} bidStep={Number(usable.bidStep)} />
-    );
+    return <AuctionPicture purse={Number(purse)} squad={Number(squad)} bidStep={Number(bidStep)} />;
   }
   return <NamePicture name={answers.name.trim()} asksSport={step === 'sport'} sport={answers.sport} />;
+}
+
+/**
+ * The answers when this question last had a good one, so its picture stays put while a field is empty for a moment. After
+ * a reload with a wrong one, that is what the sport comes with.
+ */
+function useLastUsable(step: Step, answers: Answers): Answers {
+  const [usable, setUsable] = useState<Answers>(() => ({
+    ...BLANK,
+    ...(answers.sport && sportDefaults(answers.sport)),
+  }));
+  if (answers === usable || problemWith(step, answers) !== null) return usable;
+  setUsable(answers);
+  return answers;
 }
 
 /** The name as it is painted on the court, then the sport's own lines and what comes with it. */
@@ -63,7 +75,7 @@ function ComesWith({ sport }: { sport: Sport | null }) {
 }
 
 function RulesPicture({ rules }: { rules: Rules }) {
-  if (rules.kind === 'sets') return <SetsPicture {...rules} />;
+  if (rules.kind === 'sets') return <SetsPicture rules={rules} />;
   if (rules.kind === 'innings') {
     return (
       <PictureText
@@ -104,9 +116,9 @@ function Overs({ count }: { count: number }) {
   );
 }
 
-function SetsPicture({ bestOf, setPoints, lastSetPoints }: Extract<Rules, { kind: 'sets' }>) {
+function SetsPicture({ rules }: { rules: Extract<Rules, { kind: 'sets' }> }) {
+  const { bestOf, setPoints } = rules;
   const needed = Math.ceil(bestOf / 2);
-  const target = (set: number) => (bestOf > 1 && set === bestOf - 1 ? lastSetPoints : setPoints);
   return (
     <PictureText
       title={needed === 1 ? 'Win the set, win the match' : `First to win ${needed} sets`}
@@ -125,7 +137,7 @@ function SetsPicture({ bestOf, setPoints, lastSetPoints }: Extract<Rules, { kind
               set < needed && 'bg-white text-court',
             )}
           >
-            {target(set)}
+            {setTarget(rules, set)}
           </span>
         ))}
       </div>

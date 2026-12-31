@@ -21,31 +21,40 @@ function startingPosition() {
  * reload stays on the same one.
  */
 export function useQuestions(answers: Answers) {
-  const [position, setPosition] = useState(startingPosition);
   const isLeaving = useRef(false);
   const isGone = useRef(false);
   const shownAt = useRef(0);
 
   const steps = stepsFor(answers.sport);
   const firstProblem = steps.findIndex((step) => problemWith(step, answers) !== null);
-  // Forward in the browser can't jump past a question that still needs an answer.
-  const index = Math.min(position, steps.length - 1, firstProblem === -1 ? position : firstProblem);
+  /** As far as the answers go. */
+  const furthest = firstProblem === -1 ? steps.length - 1 : firstProblem;
+  const [index, setIndex] = useState(() => Math.min(startingPosition(), furthest));
 
   useEffect(() => {
     const follow = () => {
-      if (!isLeaving.current) setPosition(positionInAddress());
+      if (isLeaving.current) return;
+      const position = positionInAddress();
+      // The browser's Forward can't pass a question that still needs an answer.
+      if (position > furthest) window.history.go(furthest - position);
+      else setIndex(position);
     };
     window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
+  }, [furthest]);
+
+  useEffect(() => {
     isGone.current = false;
     return () => {
-      window.removeEventListener('popstate', follow);
       isGone.current = true;
     };
   }, []);
 
+  // They only differ when the page opens on a question that can't be shown yet.
   useEffect(() => {
-    if (startingPosition() !== positionInAddress()) window.history.replaceState(null, '', window.location.pathname);
-  }, []);
+    if (index === positionInAddress()) return;
+    window.history.replaceState(null, '', index === 0 ? window.location.pathname : `?step=${index + 1}`);
+  }, [index]);
 
   useEffect(() => {
     shownAt.current = performance.now();
@@ -57,9 +66,9 @@ export function useQuestions(answers: Answers) {
     firstProblem,
     isTooSoon: () => performance.now() - shownAt.current < DOUBLE_ENTER_MS,
     goTo(next: number) {
-      if (next < position) return window.history.go(next - position);
-      for (let entry = position + 1; entry <= next; entry++) window.history.pushState(null, '', `?step=${entry + 1}`);
-      setPosition(next);
+      if (next < index) return window.history.go(next - index);
+      for (let entry = index + 1; entry <= next; entry++) window.history.pushState(null, '', `?step=${entry + 1}`);
+      setIndex(next);
     },
     /**
      * Goes back to the first question's entry, so whatever replaces it has none of the questions behind it. Resolves to
