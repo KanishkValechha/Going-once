@@ -172,8 +172,9 @@ test('the live page learns from the matches alone which stage the tournament is 
   await organizer().mutation(api.bracket.generate, { tournamentId, format: 'groups_knockout', advancePerGroup: 1 });
   const play = async () => {
     const { matches } = (await organizer().query(api.bracket.view, { tournamentId }))!;
-    for (const m of matches.filter((m) => m.status === 'ready')) {
-      await organizer().mutation(api.bracket.recordResult, { matchId: m._id, result: { kind: 'points', a: 2, b: 1 } });
+    for (const match of matches.filter((m) => m.status === 'ready')) {
+      const result = { kind: 'points' as const, a: 2, b: 1 };
+      await organizer().mutation(api.bracket.recordResult, { matchId: match._id, result });
     }
   };
   expect(await stage()).toMatchObject({ phase: 'matches' });
