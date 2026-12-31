@@ -181,6 +181,12 @@ in step across the stops, and only show what the app can do.
 - Scrolling plays the auction and the final, and their first step says so. Tab reaches a button in each ("Next call", "Next ball") that plays the same
   steps. It only shows while focused, on a row of its own.
 - On a wide screen the court sits beside the words. On a tall one it fits itself into the space above them.
+- On a phone `vh` is the screen without the address bar and `svh` the one with it. The canvas and the footer have to cover
+  the whole screen, so they use `vh`.
+- Phones have to scroll through this smoothly. So `runCourt.ts` measures the page when its size changes and not while it
+  scrolls, every picture goes to the graphics card before the court shows, and shadows on the floor are flat shapes
+  (`court/shade.ts`). The drawing rests a second after the last change: call `wake()` after changing the court without a
+  scroll, and have `awake()` in `scene.ts` say what still moves on its own.
 - three.js loads after the words. Until then they scroll past like any page, so import from `scene.ts` and `court/` only with `import()`,
   or as a type.
 - With reduced motion the court jumps between still scenes. Without WebGL, if a font or the court fails to load, or in a window too small to hold a scene and its

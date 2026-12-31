@@ -1,9 +1,9 @@
 import type { RefObject } from 'react';
 import { clamp, ease } from '@/components/landing/kit';
-import { fromLine, readSpot, restOn, toLine } from '@/components/landing/scroll';
+import { fromLine, restOn, spotAt, toLine, type Layout } from '@/components/landing/scroll';
 import type { createScene } from '@/components/landing/scene';
 
-export type Court = ReturnType<typeof createScene>;
+export type Court = Awaited<ReturnType<typeof createScene>>;
 
 /** What the buttons ask of the ball. They move the page at once, and the ball follows in its own time. */
 export type Asked = {
@@ -14,8 +14,9 @@ export type Asked = {
 };
 
 /** Takes the ball after the scroll position, a little behind it. Places are numbers like `toLine` gives. */
-export function followScroll(sections: HTMLElement[], court: Court, { jumped, trail }: Asked, reduced: boolean) {
-  let place = toLine(readSpot(sections));
+export function followScroll(layout: Layout, court: Court, { jumped, trail }: Asked, reduced: boolean) {
+  const end = layout.stops.length * 2 - 1;
+  let place = toLine(spotAt(layout, window.scrollY));
   let before = place;
   let back = false;
   let idle = 0;
@@ -36,13 +37,13 @@ export function followScroll(sections: HTMLElement[], court: Court, { jumped, tr
     const { by, from, seconds } = trail.current;
     const caught = ease((time - from) / 1000 / seconds);
     // Scrolled to either end in the meantime, there is no court left to catch up on.
-    if (caught < 1) return clamp(goal - by * (1 - caught), 0, sections.length * 2 - 1);
+    if (caught < 1) return clamp(goal - by * (1 - caught), 0, end);
     trail.current = null;
     return goal;
   }
 
-  return (time: number, dt: number) => {
-    const scroll = toLine(readSpot(sections));
+  return (now: Layout, y: number, time: number, dt: number) => {
+    const scroll = toLine(spotAt(now, y));
     const moved = Math.abs(scroll - before) > 0.001;
     if (moved) back = scroll < before;
     before = scroll;

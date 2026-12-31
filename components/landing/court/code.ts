@@ -18,7 +18,7 @@ function heightAt(k: number) {
 }
 
 /** Stop 4: a QR code that opens this page, in blocks. */
-export function buildCode({ keep, flat, cube, box }: Builder, stop: THREE.Group, code: boolean[][]) {
+export function buildCode({ keep, flat, shaded, box }: Builder, stop: THREE.Group, code: boolean[][]) {
   const n = code.length;
   const cell = 14 / n;
   // A code needs a border four blocks wide.
@@ -36,12 +36,9 @@ export function buildCode({ keep, flat, cube, box }: Builder, stop: THREE.Group,
       }
     }),
   );
-  const inkSide = flat('#24407f');
-  const inkFront = flat('#16285c');
-  const inkTop = flat(INK);
-  const blocks = keep(
-    new THREE.InstancedMesh(cube, [inkSide, inkSide, inkTop, inkSide, inkFront, inkSide], cells.length),
-  );
+  const side = '#24407f';
+  const block = shaded([side, side, INK, side, '#16285c', side]);
+  const blocks = keep(new THREE.InstancedMesh(block, flat('#fff', { vertexColors: true }), cells.length));
   blocks.castShadow = true;
   blocks.frustumCulled = false;
   stop.add(plate, blocks);
@@ -52,6 +49,7 @@ export function buildCode({ keep, flat, cube, box }: Builder, stop: THREE.Group,
     const wave = waveAt(frame);
     if (wave === drawnWave) return;
     drawnWave = wave;
+    blocks.visible = wave > 0;
     cells.forEach((q, i) => {
       const h = heightAt(clamp(wave * 1.3 - q.far));
       matrix.makeScale(cell * 1.01, h, cell * 1.01).setPosition(q.x, 0.5, q.z);
