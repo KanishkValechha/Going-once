@@ -29,13 +29,18 @@ export async function drawSponsors(doc: jsPDF, label: string, sponsors: Sponsor[
   y += 12;
 
   for (const row of rows) {
-    const cards = row.map((sponsor) => ({ sponsor, ...fitLogo(sponsor, box) }));
+    const cards = await Promise.all(
+      row.map(async (sponsor) => {
+        const logo = sponsor.logoUrl ? await loadLogo(sponsor.logoUrl) : null;
+        return { sponsor, logo, ...fitLogo({ ...sponsor, logoUrl: logo && sponsor.logoUrl }, box) };
+      }),
+    );
     const rowWidth = cards.reduce((sum, card) => sum + card.width * EM, GAP * (row.length - 1));
     let x = (pageWidth - rowWidth) / 2;
-    for (const { sponsor, ...card } of cards) {
+    for (const { sponsor, logo, ...card } of cards) {
       const width = card.width * EM;
       const height = card.height * EM;
-      await drawSponsor(doc, sponsor, {
+      drawSponsor(doc, sponsor, logo, {
         x,
         y: y + (rowHeight - height) / 2,
         width,
@@ -47,6 +52,16 @@ export async function drawSponsors(doc: jsPDF, label: string, sponsors: Sponsor[
     y += rowHeight + GAP;
   }
   return y + GAP;
+}
+
+/** Null if it doesn't load. The squads matter more than one logo, so the PDF shows the name instead. */
+async function loadLogo(url: string) {
+  try {
+    const response = await fetch(url);
+    return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
 }
 
 type Place = { x: number; y: number; width: number; height: number; padding: number };
@@ -65,9 +80,13 @@ function drawName(doc: jsPDF, name: string, { x, y, width, height }: Omit<Place,
   doc.text(lines, x + width / 2, top, { align: 'center', baseline: 'middle' });
 }
 
-async function drawSponsor(doc: jsPDF, sponsor: Sponsor, { x, y, width, height, padding }: Place) {
-  const { name, logoUrl, logoColor = '#ffffff' } = sponsor;
-  if (!logoUrl) {
+function drawSponsor(
+  doc: jsPDF,
+  { name, logoColor = '#ffffff' }: Sponsor,
+  logo: Uint8Array | null,
+  { x, y, width, height, padding }: Place,
+) {
+  if (!logo) {
     drawName(doc, name, { x, y, width, height });
     return;
   }
@@ -75,6 +94,5 @@ async function drawSponsor(doc: jsPDF, sponsor: Sponsor, { x, y, width, height, 
     doc.setFillColor(logoColor);
     doc.roundedRect(x, y, width, height, padding, padding, 'F');
   }
-  const logo = new Uint8Array(await (await fetch(logoUrl)).arrayBuffer());
   doc.addImage(logo, 'JPEG', x + padding, y + padding, width - padding * 2, height - padding * 2);
 }

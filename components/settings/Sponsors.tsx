@@ -138,8 +138,9 @@ function SponsorForm({
     setBusy(null);
   }
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setBusy('saving');
     const picked = logo && { bytes: await logo.file.arrayBuffer(), color: logo.color, ratio: logo.ratio };
     const ok = await attempt(
@@ -147,10 +148,11 @@ function SponsorForm({
       'Could not save the sponsor. Try again.',
     );
     setBusy(null);
-    if (ok) onClose();
+    // Closed early, there may be another sponsor open by now.
+    if (ok && form.isConnected) onClose();
   }
 
-  async function removeSponsor() {
+  async function removeSponsor(button: HTMLButtonElement) {
     if (!sponsor) return;
     const sure = await confirm({
       title: `Remove ${sponsor.name}?`,
@@ -158,8 +160,9 @@ function SponsorForm({
       action: 'Remove sponsor',
       destructive: true,
     });
-    if (sure && (await attempt(() => remove({ sponsorId: sponsor._id }), `Could not remove ${sponsor.name}`)))
-      onClose();
+    if (!sure) return;
+    const removed = await attempt(() => remove({ sponsorId: sponsor._id }), `Could not remove ${sponsor.name}`);
+    if (removed && button.isConnected) onClose();
   }
 
   return (
@@ -227,7 +230,7 @@ function SponsorForm({
         <Button
           variant="destructive-quiet"
           disabled={!!busy}
-          onClick={() => void removeSponsor()}
+          onClick={(e) => void removeSponsor(e.currentTarget)}
           className="-ml-4 self-start"
         >
           <Trash2 /> Remove sponsor

@@ -62,7 +62,7 @@ export function SharePictureDialog({
             <img src={picture.src} alt={`${still.title}. ${still.headline}`} className="size-full" />
           ) : failed ? (
             <p role="alert" className="p-6 text-center text-muted-foreground">
-              The picture didn’t work. Close this and try again.
+              The picture didn’t work. Reload the page and try again.
             </p>
           ) : (
             <Spinner label="Making the picture" offline />
