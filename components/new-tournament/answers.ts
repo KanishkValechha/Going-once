@@ -71,24 +71,27 @@ export function auctionProblem(answers: Answers): { field: 'purse' | 'squad' | '
 
 const KEY = 'new-tournament';
 
-/** The stored answers a tournament is being created from. */
-let sent: string | null = null;
+/** Stored answers that a tournament is being created from. */
+const sending = new Set<string>();
 
 /** Answers from before a reload, or from before leaving with the browser's back button. */
 export function loadAnswers(): Answers {
   const stored = sessionStorage.getItem(KEY);
   // Coming back while they are on their way must not send them twice. A reload may have stopped them, so it has them again.
-  return stored === null || stored === sent ? BLANK : (JSON.parse(stored) as Answers);
+  return stored === null || sending.has(stored) ? BLANK : (JSON.parse(stored) as Answers);
 }
 
+/**
+ * Call this when the stored answers are sent, and what it returns once they have made a tournament or failed. That drops
+ * them if they made one, but not newer ones. If they failed they are there to try again.
+ */
 export function startSending() {
-  sent = sessionStorage.getItem(KEY);
-}
-
-/** Drops the answers that made a tournament, but not newer ones. If it failed they are there to try again. */
-export function endSending(isCreated: boolean) {
-  if (isCreated && sessionStorage.getItem(KEY) === sent) forgetAnswers();
-  sent = null;
+  const sent = sessionStorage.getItem(KEY)!;
+  sending.add(sent);
+  return (isCreated: boolean) => {
+    sending.delete(sent);
+    if (isCreated && sessionStorage.getItem(KEY) === sent) forgetAnswers();
+  };
 }
 
 export function storeAnswers(answers: Answers) {

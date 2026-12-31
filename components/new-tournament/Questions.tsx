@@ -11,16 +11,7 @@ import { NewTournamentFrame } from '@/components/shell/Frames';
 import { useConfirm } from '@/components/ui/confirm';
 import { attempt } from '@/helpers/errors';
 import { same } from '@/helpers/useEdits';
-import {
-  BLANK,
-  endSending,
-  forgetAnswers,
-  loadAnswers,
-  problemWith,
-  startSending,
-  storeAnswers,
-  type Answers,
-} from './answers';
+import { BLANK, forgetAnswers, loadAnswers, problemWith, startSending, storeAnswers, type Answers } from './answers';
 import { Picture } from './Picture';
 import { Question } from './Question';
 import { QuestionButtons } from './QuestionButtons';
@@ -84,7 +75,7 @@ export function Questions() {
       return;
     }
     setBusy(true);
-    startSending();
+    const endSending = startSending();
     const ok = await attempt(async () => {
       const id = await create({
         name: answers.name.trim(),
