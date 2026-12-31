@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { siteCode, useMedia, useReducedMotion } from '@/components/landing/kit';
+import { siteCode } from '@/components/landing/kit';
 import { BEATS, FINAL_BEATS, GAMES } from '@/components/landing/story';
 import type { Asked, Court } from '@/components/landing/followScroll';
 import { runCourt, type Showing } from '@/components/landing/runCourt';
 import { SCORED, coveredBy, dwellOf, stopsOf } from '@/components/landing/scroll';
+import { useMedia, useReducedMotion } from '@/helpers/useMedia';
 
 /** Too small to hold a scene and its words at once, as a phone-size page is at high zoom. It gets the plain page. */
 const CRAMPED = '(max-width: 22.4375rem) and (max-height: 23.6875rem), (max-height: 19.9375rem)';

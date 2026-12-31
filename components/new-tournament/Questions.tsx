@@ -54,6 +54,8 @@ export function Questions() {
   });
 
   function change(patch: Partial<Answers>) {
+    // The answers are already on their way.
+    if (busy) return;
     const next = { ...answers, ...patch };
     setAnswers(next);
     storeAnswers(next);
@@ -73,6 +75,8 @@ export function Questions() {
       return;
     }
     setBusy(true);
+    // Somebody who leaves and comes back meanwhile starts a new tournament, and can't send this one twice.
+    forgetAnswers();
     const ok = await attempt(async () => {
       const id = await create({
         name: answers.name.trim(),
@@ -84,14 +88,12 @@ export function Questions() {
         minBidIncrement: Number(answers.bidStep),
       });
       toast.success(`${answers.name.trim()} is ready`);
-      await leaveFor(`/admin/${id}`);
+      if (await rewind()) router.replace(`/admin/${id}`);
     }, 'Could not create the tournament');
-    if (!ok) setBusy(false);
-  }
-
-  async function leaveFor(path: string) {
-    forgetAnswers();
-    if (await rewind()) router.replace(path);
+    if (ok) return;
+    setBusy(false);
+    // Unless a newer one was started meanwhile.
+    if (loadAnswers() === BLANK) storeAnswers(answers);
   }
 
   async function close(event: MouseEvent) {
@@ -104,7 +106,9 @@ export function Questions() {
       action: 'Discard changes',
       destructive: true,
     });
-    if (discard) await leaveFor('/admin');
+    if (!discard) return;
+    forgetAnswers();
+    if (await rewind()) router.replace('/admin');
   }
 
   return (
