@@ -38,6 +38,16 @@ function computeChampion(
   return final?.status === 'done' ? nameOf(final.winnerTeamId) : null;
 }
 
+/**
+ * A bracket whose playable matches are all done is `completed`; any matches at
+ * all is `matches`; otherwise `auction`.
+ */
+function phaseOf(matches: Pick<Doc<'matches'>, 'teamAId' | 'teamBId' | 'status'>[]): Phase {
+  const playable = matches.filter((m) => m.teamAId && m.teamBId);
+  if (playable.length > 0 && playable.every((m) => m.status === 'done')) return 'completed';
+  return matches.length > 0 ? 'matches' : 'auction';
+}
+
 async function loadMatches(ctx: QueryCtx, tournamentId: Id<'tournaments'>) {
   return await ctx.db
     .query('matches')
@@ -46,9 +56,10 @@ async function loadMatches(ctx: QueryCtx, tournamentId: Id<'tournaments'>) {
 }
 
 /**
- * Which stage the live client should render, plus the tournament name and (when
- * finished) the champion. A bracket whose playable matches are all done is
- * `completed`; any bracket/matches at all is `matches`; otherwise `auction`.
+ * The stage, the tournament name and (when finished) the champion, for the link's
+ * preview. An open page takes the stage from `bracket`: following this as well
+ * would run twice as much for every viewer on every point. Pages opened before
+ * the deploy still do.
  */
 export const phase = query({
   args: { token: v.string() },
@@ -57,12 +68,7 @@ export const phase = query({
     if (!tournament) return { phase: 'invalid' as Phase };
 
     const matches = await loadMatches(ctx, tournament._id);
-    const playable = matches.filter((m) => m.teamAId && m.teamBId);
-    const done = playable.filter((m) => m.status === 'done').length;
-
-    let phase: Phase = 'auction';
-    if (playable.length > 0 && done === playable.length) phase = 'completed';
-    else if (matches.length > 0) phase = 'matches';
+    const phase = phaseOf(matches);
 
     let champion: string | null = null;
     if (phase === 'completed') {
@@ -96,7 +102,8 @@ export const phase = query({
 
 /**
  * Token-gated equivalent of `bracket.view` — enriched matches and league/group
- * standings for the live client's Matches and Table tabs.
+ * standings for the live client's Matches and Table tabs — with the stage and
+ * the tournament's own details, which are there before any matches are drawn.
  */
 export const bracket = query({
   args: { token: v.string() },
@@ -104,8 +111,14 @@ export const bracket = query({
     const tournament = await resolveViewer(ctx, args.token);
     if (!tournament) return { valid: false as const };
     const data = await buildBracketView(ctx, tournament._id);
-    if (!data) return { valid: true as const, bracket: null };
-    return { valid: true as const, ...data };
+    const info = {
+      valid: true as const,
+      phase: phaseOf(data?.matches ?? []),
+      tournamentName: tournament.name,
+      sport: rulesOf(tournament).sport,
+      status: tournament.status,
+    };
+    return data ? { ...info, ...data } : { ...info, bracket: null };
   },
 });
 
