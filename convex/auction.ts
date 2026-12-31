@@ -269,16 +269,14 @@ export const placeBid = mutation({
     const openingBid = playerMinBid(tournament, player);
     const automatic = nextBid(state.currentBid, openingBid, tournament.minBidIncrement);
     const amount = args.overrideAmount ?? automatic;
-    if (args.overrideAmount !== undefined) {
-      if (state.currentBid === undefined && args.overrideAmount < openingBid) {
-        throw notCounted(`Bids on ${player.name} now open at ${openingBid.toLocaleString('en-US')}`);
-      }
-      if (state.currentBid !== undefined && args.overrideAmount <= state.currentBid) {
-        throw new ConvexError('Override must exceed the current bid');
-      }
-      // An older tournament can still have a fraction as its bid step, and that is what the console sends.
-      checkAmount('bid', args.overrideAmount, automatic);
+    if (state.currentBid === undefined && amount < openingBid) {
+      throw notCounted(`Bids on ${player.name} now open at ${openingBid.toLocaleString('en-US')}`);
     }
+    if (state.currentBid !== undefined && amount <= state.currentBid) {
+      throw new ConvexError('Override must exceed the current bid');
+    }
+    // The automatic bid can be a fraction in an older tournament, because its bid step can.
+    checkAmount('bid', amount, automatic);
 
     // Hard limit: a team may not bid past what it can pay while still affording
     // the minimum for its remaining roster slots. Rejected before any write.

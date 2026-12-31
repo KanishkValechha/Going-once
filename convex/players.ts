@@ -148,7 +148,8 @@ async function assignToTeam(
   player: Doc<'players'>,
   { teamId, price }: { teamId: Id<'teams'>; price: number },
 ) {
-  checkAmount('price', price, player.soldPrice);
+  // Never at a saved price below zero, which would pay their next team.
+  checkAmount('price', price, Math.max(0, player.soldPrice ?? 0));
   if ((await lotOf(ctx, player))?.phase === 'bidding') {
     throw new ConvexError(`${player.name} is up for bidding. Mark them sold or unsold in Auction, then assign them.`);
   }

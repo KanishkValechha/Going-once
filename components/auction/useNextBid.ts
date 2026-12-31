@@ -31,7 +31,8 @@ export function useNextBid({
   const amount = typed === null ? auto : Number(typed);
   const problem = whyNot();
   function whyNot() {
-    if (typed === null || amount === auto) return null;
+    if (typed === null) return null;
+    if (typed !== '' && amount === auto) return null;
     if (typed === '' || amount < floor) return `At least ${formatAmount(floor)}`;
     // Shorter than the server's words, so it fits beside the box on a phone.
     return Number.isInteger(amount) ? null : 'No fractions';

@@ -149,6 +149,20 @@ describe('a tournament that already has an odd amount', () => {
     expect(await t.run((ctx) => ctx.db.get('teams', bears))).toMatchObject({ remainingBudget: 901 });
   });
 
+  test('cannot move a player to a team that their old price would pay', async () => {
+    const bears = await organizer().mutation(api.teams.create, { tournamentId, name: 'Bears' });
+    await t.run((ctx) => ctx.db.patch('players', asha, { status: 'sold', soldToTeamId: lions, soldPrice: -20 }));
+    const deal = { teamId: bears, price: -20 };
+    await expect(organizer().mutation(api.players.update, { playerId: asha, deal })).rejects.toThrow('The price must');
+  });
+
+  test('never goes down by a step below zero', async () => {
+    await older({ minBidIncrement: -50 });
+    await bringUp();
+    await bid();
+    await expect(bid()).rejects.toThrow('must exceed the current bid');
+  });
+
   // The console sends the automatic bid as an amount. Older pages leave it out.
   test.each(['sent', 'left out'])('still goes up by a step of 2.5, with the automatic bid %s', async (how) => {
     await older({ minBidIncrement: 2.5 });
