@@ -53,19 +53,24 @@ the knockout moves above the groups. Names in `.display` never break inside a wo
 
 ## New tournament
 
-`/admin/new` asks one question at a time: the name, the sport, its match rules if there is anything to set, the format and
-the auction. The question is on the white side, and the blue side shows what the answer means. On a phone the picture sits
-above the question. The files are in `components/new-tournament`: `answers.ts` has the answers and the order of the
-questions, `useQuestions.ts` which one is up.
+`/admin/new` asks one question at a time: the name, the sport, its match rules if there is anything to set, the auction,
+what players fill in to sign up, and the entry fee if there is one. The format is asked when the matches are drawn. The
+question is on the white side, and the blue side shows what the answer means. On a phone the picture sits above the
+question. The files are in `components/new-tournament`: `answers.ts` has the answers and the order of the questions,
+`useQuestions.ts` which one is up.
 
 - Only the name and the sport need an answer. The rest starts with the usual one, so Enter goes past it. "Skip" does too,
   and drops whatever was changed. It passes one question, never the ones after it, so nobody creates a tournament before
-  they are done with it. On the last question it creates the tournament.
-- Show, don't explain. A picture uses the real rules: the draw from `convex/lib/seeding.ts`, the highest bid from
-  `convex/lib/budget.ts` and the next bid from `convex/lib/increment.ts`. When one of those changes, so does the picture.
-- Every format is shown with the same eight teams, so the numbers of matches compare.
-- Picking an answer never goes on by itself, because the picture that answers "is this the one?" plays after the pick. It
-  also never moves the choices away from the finger.
+  they are done with it.
+- No sign-up form is made unless the organizer asks for one. The question about it says what is always asked and starts
+  with nothing else ticked. "I’ll add players myself" creates the tournament without a form.
+- A playing role is picked from a dropdown that starts with the sport's own roles. "Add your own" adds any other question,
+  starting as a dropdown with its choices in view. Both open in a dialog, so the question itself stays one screen.
+- The entry fee is a question of its own, so nobody shares a free form by mistake. Its picture has the real payment QR code.
+- Show, don't explain. A picture uses the real rules: the highest bid from `convex/lib/budget.ts` and the next
+  bid from `convex/lib/increment.ts`. When one of those changes, so does the picture.
+- Picking an answer never goes on by itself, because the picture shows what it means after the pick. It also never moves
+  the choices away from the finger.
 - Each question has its own `?step=` in the address, so the browser's Back goes to the one before. The answers survive
   Back and a reload. Only the close button drops them, and it asks first.
 - On a small phone (`short:`) a question, its picture and the buttons fit without scrolling. Check that when you add one.
@@ -79,8 +84,10 @@ None of them waits for another.
 - `nextStep()` in `helpers/tournament.ts` picks the suggestion from what is there: sign-ups to review first, then players,
   then teams, then the auction. With two teams and a player up it is always the auction. When you add a way to start, add
   it to `<SetupOptions>` too.
-- "Show the QR code" is one tap. `useSignupQr()` makes the form and opens it the first time, with free entry. It never
-  opens a form that somebody closed.
+- While the form is open and nobody has signed up, Home and Sign-ups show `<InvitePlayers>`: WhatsApp, the QR code, Share
+  and Edit the form. After that `<SignupForm>` is one line with two buttons. What the form asks, the preview and closing it
+  are behind "Edit the form", so don't repeat them outside it.
+- `<MakeForm>` makes a form later, with the same questions as a new tournament.
 - When the numbers don't fit, offer the squad size that does beside the main step, with `<FitSquads>`. It is never the
   yellow button, because more players may still come. The size comes from `squadSizeThatFits()` in `convex/lib/budget.ts`.
   Don't send people to Settings for it.
@@ -247,18 +254,18 @@ landing page and the page for a wrong link go without, since nothing on them is 
 6. **Say what happens.** Buttons name the action ("Draw matches", not "Submit"). Errors say what to
    do next. Confirm only when something is lost. A double tap must never answer a question it opened. `useConfirm()` sees
    to that. A question that replaces what was on the screen calls `ignoreSecondTap()`.
-7. **Motion marks a change, or explains a choice.** The bid pops, the SOLD stamp lands, the live dot blinks. A picture
-   that explains a choice, like the formats for a new tournament, plays once when it is picked, takes about five seconds
-   and stops on a frame that says it all. Reduced motion shows only that frame. Sponsors' boards take turns, below
-   everything people came to read. Nothing else moves. A number is never faded out, not even for a frame, and reduced-motion settings turn it all off.
+7. **Motion marks a change.** The bid pops, the SOLD stamp lands, the live dot blinks. Sponsors' boards take turns, below
+   everything people came to read. Nothing else moves. A number is never faded out, not even for a frame, and
+   reduced-motion settings turn it all off.
 
 ## Sharing
 
 There are four places to share from: the live page, the live link panel in a tournament's header and
-Home, the Table page, and the registration form, from Sign-ups or while setting up. Each one shares what it is about, so don't add a button to a match, a team or a
-card. `shareTournament()` in `helpers/share.ts` picks the news: the champion, the match in play, the
-results of the latest knockout round, the table, or an invitation when nothing has happened yet.
-`shareRegistration()` invites players to sign up, with the entry fee and the closing time.
+Home, the Table page, and the sign-up form, from Home or Sign-ups. Each one shares what it is about,
+so don't add a button to a match, a team or a card. `shareTournament()` in `helpers/share.ts` picks
+the news: the champion, the match in play, the results of the latest knockout round, the table, or
+an invitation when nothing has happened yet. `shareRegistration()` invites players to sign up, with
+the entry fee and the closing time.
 
 - WhatsApp comes first, because that is where most of our tournaments are organized. Then the link by
   itself, then the other apps, in one row where they fit. "More" is the phone's own share sheet, and only shows where
@@ -329,7 +336,8 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Player role, with suggestions     | `<RoleInput>`                         |
 | Start, score and finish a match   | `useScorePad()`                       |
 | Nothing here yet                  | `<EmptyState>`                        |
-| QR code for sign-ups              | `useSignupQr()`                       |
+| List of choices to edit           | `<ChoiceList>`                        |
+| Share or edit the sign-up form    | `<InvitePlayers>`, `<SignupForm>`     |
 | Squad size that fits the numbers  | `<FitSquads>`                         |
 | Still loading                     | `<LoadingNote>`, under a real band    |
 | Share a tournament                | `<ShareButton>`, `<ShareOptions>`     |

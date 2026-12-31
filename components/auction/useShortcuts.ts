@@ -11,7 +11,8 @@ export function useShortcuts(onKey: (key: string) => boolean) {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
       if (document.querySelector('[role="dialog"]')) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest('input:not([type="radio"]), textarea, select, [contenteditable="true"]')) return;
+      if (target?.closest('input:not([type="radio"], [type="checkbox"]), textarea, select, [contenteditable="true"]'))
+        return;
       const key = e.key === ' ' ? 'space' : e.key.toLowerCase();
       if ((key === 'space' || key === 'enter') && target?.closest('button, a')) return;
       if (onKey(key)) e.preventDefault();

@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { CourtLines } from '@/components/brand/CourtLines';
 import { Watermark } from '@/components/brand/Logo';
+import { FeePicture, FormPicture } from '@/components/registration/FormPicture';
 import { readDraft } from '@/components/sport/RulesFields';
 import { setTarget } from '@/convex/lib/scoring';
 import { SPORTS, describeRules, type Rules, type Sport } from '@/convex/lib/sports';
 import { nameFit } from '@/helpers/fit';
 import { cn } from '@/lib/utils';
 import { AuctionPicture } from './AuctionPicture';
-import { FormatPicture } from './FormatPicture';
 import { BLANK, problemWith, sportDefaults, type Answers, type Step } from './answers';
 
 /** What the answer means, on the blue side of the page. */
@@ -15,13 +15,14 @@ export function Picture({ step, answers }: { step: Step; answers: Answers }) {
   const { rules } = useLastUsable('rules', answers);
   const { purse, squad, bidStep } = useLastUsable('auction', answers);
 
-  if (step === 'format') {
-    return <FormatPicture key={answers.format} format={answers.format} sport={answers.sport ?? 'other'} />;
-  }
   if (step === 'rules') return <RulesPicture rules={readDraft(rules)} />;
   if (step === 'auction') {
     return <AuctionPicture purse={Number(purse)} squad={Number(squad)} bidStep={Number(bidStep)} />;
   }
+  if (step === 'signup' && answers.sport) {
+    return <FormPicture name={answers.name.trim()} choices={answers.signup} sport={answers.sport} />;
+  }
+  if (step === 'fee') return <FeePicture name={answers.name.trim()} choices={answers.signup} />;
   return <NamePicture name={answers.name.trim()} asksSport={step === 'sport'} sport={answers.sport} />;
 }
 

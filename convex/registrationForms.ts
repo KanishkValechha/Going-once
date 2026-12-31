@@ -3,12 +3,8 @@ import { mutation, query, MutationCtx } from './_generated/server';
 import { Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
 import { cleanConfig, DEFAULT_CONFIG, fail, formConfigValidator, isFull } from './lib/registration';
-import { getFormByTournament } from './lib/registrationStore';
+import { getFormByTournament, insertForm, newFormToken } from './lib/registrationStore';
 import { listSponsors } from './lib/sponsors';
-
-function newFormToken(): string {
-  return `rf_${crypto.randomUUID().replace(/-/g, '')}`;
-}
 
 async function requireForm(ctx: MutationCtx, tournamentId: Id<'tournaments'>) {
   return (await getFormByTournament(ctx, tournamentId)) ?? fail('Set up the registration form first.');
@@ -24,23 +20,23 @@ export const get = query({
 });
 
 /**
- * Create the form with default questions. It starts closed so the organizer can edit it first, unless they want to `open`
- * it straight away. A form that is already there stays as it is, and a finished tournament gets a closed one.
+ * Create the form. It starts closed unless the organizer wants to `open` it straight away. A form that is already there
+ * stays as it is, and a finished tournament gets a closed one. Only pages from before `config` leave it out.
  */
 export const create = mutation({
-  args: { tournamentId: v.id('tournaments'), open: v.optional(v.boolean()) },
+  args: {
+    tournamentId: v.id('tournaments'),
+    open: v.optional(v.boolean()),
+    config: v.optional(formConfigValidator),
+  },
   handler: async (ctx, args) => {
     await requireTournamentAccess(ctx, args.tournamentId);
     const existing = await getFormByTournament(ctx, args.tournamentId);
     if (existing) return existing._id;
     const tournament = await ctx.db.get('tournaments', args.tournamentId);
-    return await ctx.db.insert('registrationForms', {
-      tournamentId: args.tournamentId,
-      token: newFormToken(),
+    return await insertForm(ctx, args.tournamentId, {
+      config: args.config ?? DEFAULT_CONFIG,
       isOpen: args.open === true && tournament?.status !== 'completed',
-      ...DEFAULT_CONFIG,
-      pendingCount: 0,
-      approvedCount: 0,
     });
   },
 });

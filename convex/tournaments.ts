@@ -8,6 +8,8 @@ import { fillKnockout, type KnockoutChange } from './lib/knockout';
 import { MAX_ON_AIR } from './lib/limits';
 import { guardLeadingBid } from './lib/leadingBid';
 import { whyNotOnAir } from './lib/onAir';
+import { formConfigValidator } from './lib/registration';
+import { insertForm } from './lib/registrationStore';
 import { SPORTS, rulesOf, rulesProblem, rulesValidator, sportValidator, type Rules } from './lib/sports';
 import { upsertUserByEmail } from './users';
 
@@ -201,6 +203,8 @@ export const create = mutation({
     rosterSize: v.optional(v.number()),
     minBidIncrement: v.optional(v.number()),
     minBid: v.optional(v.number()),
+    /** Makes the sign-up form in the same step, open, so there is never a tournament with half of what was asked for. */
+    signupForm: v.optional(formConfigValidator),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -229,6 +233,7 @@ export const create = mutation({
       userId: user._id,
       addedBy: user._id,
     });
+    if (args.signupForm) await insertForm(ctx, tournamentId, { config: args.signupForm, isOpen: true });
     return tournamentId;
   },
 });

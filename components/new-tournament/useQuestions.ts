@@ -31,7 +31,7 @@ export function useQuestions(answers: Answers) {
   const isGone = useRef(false);
   const shownAt = useRef(0);
 
-  const steps = stepsFor(answers.sport);
+  const steps = stepsFor(answers);
   const firstProblem = steps.findIndex((step) => problemWith(step, answers) !== null);
   /** As far as the answers go. */
   const furthest = firstProblem === -1 ? steps.length - 1 : firstProblem;
