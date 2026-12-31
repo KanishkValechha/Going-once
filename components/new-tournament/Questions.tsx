@@ -11,7 +11,7 @@ import { NewTournamentFrame } from '@/components/shell/Frames';
 import { useConfirm } from '@/components/ui/confirm';
 import { attempt } from '@/helpers/errors';
 import { same } from '@/helpers/useEdits';
-import { BLANK, forgetAnswers, loadAnswers, problemWith, startSending, storeAnswers, type Answers } from './answers';
+import { BLANK, loadAnswers, problemWith, startSending, storeAnswers, type Answers } from './answers';
 import { Picture } from './Picture';
 import { Question } from './Question';
 import { QuestionButtons } from './QuestionButtons';
@@ -75,7 +75,7 @@ export function Questions() {
       return;
     }
     setBusy(true);
-    const endSending = startSending();
+    const endSending = startSending(answers);
     const ok = await attempt(async () => {
       const id = await create({
         name: answers.name.trim(),
@@ -106,7 +106,7 @@ export function Questions() {
       destructive: true,
     });
     if (!discard) return;
-    forgetAnswers();
+    storeAnswers(BLANK);
     if (await rewind()) router.replace('/admin');
   }
 
@@ -154,7 +154,10 @@ function focusAnswer(form: HTMLFormElement) {
 
 function focusProblem(form: HTMLFormElement) {
   const inputs = [...form.querySelectorAll('input')];
-  (inputs.find((input) => !input.value || !input.checkValidity()) ?? inputs[0]).focus();
+  const wrong =
+    inputs.find((input) => input.ariaInvalid === 'true') ??
+    inputs.find((input) => !input.value || !input.checkValidity());
+  (wrong ?? inputs[0]).focus();
   // The buttons at the bottom of a small phone would cover it.
   form.querySelector('[id$="-error"]')?.scrollIntoView({ block: 'center' });
 }

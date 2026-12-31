@@ -11,12 +11,15 @@ function positionInAddress() {
 }
 
 /**
- * A reload stays on its question. A link straight to one starts at the first, because the browser has no questions to go
- * back to.
+ * A reload stays on its question. An address that was typed or pasted starts at the first one, because the questions
+ * before it aren't in the browser's history to go back to. So does every reload in a browser that can't tell, like Safari
+ * before 26.2.
  */
 function startingPosition() {
-  const [load] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-  return load.type === 'navigate' ? 0 : positionInAddress();
+  const position = positionInAddress();
+  const history = window.navigation as Navigation | undefined;
+  const first = history?.entries()[history.currentEntry!.index - position];
+  return first?.sameDocument ? position : 0;
 }
 
 /**

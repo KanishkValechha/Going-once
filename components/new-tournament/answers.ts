@@ -1,5 +1,6 @@
 import type { TournamentFormat } from '@/types';
 import { draftOf, readDraft, type RulesDraft } from '@/components/sport/RulesFields';
+import { amountProblem } from '@/convex/lib/amounts';
 import { SPORTS, rulesProblem, type Sport } from '@/convex/lib/sports';
 import { formatAmount } from '@/helpers/format';
 
@@ -40,8 +41,6 @@ export function sportDefaults(sport: Sport): Partial<Answers> {
   return { sport, rules: draftOf(SPORTS[sport].rules), squad: String(SPORTS[sport].squad) };
 }
 
-const isWhole = (n: number) => Number.isSafeInteger(n) && n > 0;
-
 /** What has to change before going on, or null when the answer is fine. */
 export function problemWith(step: Step, answers: Answers): string | null {
   if (step === 'name') return answers.name.trim() ? null : 'Give your tournament a name.';
@@ -54,13 +53,19 @@ export function problemWith(step: Step, answers: Answers): string | null {
   return null;
 }
 
+/** Each auction number, and what the shared rules call it. */
+const AMOUNTS = [
+  { field: 'purse', amount: 'purse' },
+  { field: 'squad', amount: 'squad' },
+  { field: 'bidStep', amount: 'step' },
+] as const;
+
 /** The auction number to change, and why. */
 export function auctionProblem(answers: Answers): { field: 'purse' | 'squad' | 'bidStep'; text: string } | null {
-  if (!isWhole(Number(answers.purse))) return { field: 'purse', text: 'Use a whole number for the purse, like 10000.' };
-  if (!isWhole(Number(answers.squad)))
-    return { field: 'squad', text: 'Use a whole number for the squad size, like 11.' };
-  if (!isWhole(Number(answers.bidStep)))
-    return { field: 'bidStep', text: 'Use a whole number for the bid step, like 100.' };
+  for (const { field, amount } of AMOUNTS) {
+    const problem = amountProblem(amount, Number(answers[field]));
+    if (problem) return { field, text: `${problem}.` };
+  }
   const cheapest = Number(answers.squad) * OPENING_BID;
   if (Number(answers.purse) >= cheapest) return null;
   return {
@@ -71,33 +76,45 @@ export function auctionProblem(answers: Answers): { field: 'purse' | 'squad' | '
 
 const KEY = 'new-tournament';
 
-/** Stored answers that a tournament is being created from. */
-const sending = new Set<string>();
+/** The answers so far. They outlive the page they are typed on, and session storage has a copy for a reload. */
+let current: Answers | null = null;
+
+/** Answers that a tournament is being created from. */
+const sending = new Set<Answers>();
 
 /** Answers from before a reload, or from before leaving with the browser's back button. */
 export function loadAnswers(): Answers {
-  const stored = sessionStorage.getItem(KEY);
+  current ??= readCopy();
   // Coming back while they are on their way must not send them twice. A reload may have stopped them, so it has them again.
-  return stored === null || sending.has(stored) ? BLANK : (JSON.parse(stored) as Answers);
+  return sending.has(current) ? BLANK : current;
 }
 
 /**
- * Call this when the stored answers are sent, and what it returns once they have made a tournament or failed. That drops
- * them if they made one, but not newer ones. If they failed they are there to try again.
+ * Call this when the answers are sent, and what it returns once they have made a tournament or failed. That drops them if
+ * they made one, but not newer ones. If they failed they are there to try again.
  */
-export function startSending() {
-  const sent = sessionStorage.getItem(KEY)!;
-  sending.add(sent);
+export function startSending(answers: Answers) {
+  sending.add(answers);
   return (isCreated: boolean) => {
-    sending.delete(sent);
-    if (isCreated && sessionStorage.getItem(KEY) === sent) forgetAnswers();
+    sending.delete(answers);
+    if (isCreated && current === answers) storeAnswers(BLANK);
   };
 }
 
 export function storeAnswers(answers: Answers) {
-  sessionStorage.setItem(KEY, JSON.stringify(answers));
+  current = answers;
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(answers));
+  } catch {
+    // Storage can be blocked in private windows. Only a reload needs it.
+  }
 }
 
-export function forgetAnswers() {
-  sessionStorage.removeItem(KEY);
+function readCopy(): Answers {
+  try {
+    const copy = sessionStorage.getItem(KEY);
+    return copy === null ? BLANK : (JSON.parse(copy) as Answers);
+  } catch {
+    return BLANK;
+  }
 }
