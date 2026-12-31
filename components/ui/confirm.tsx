@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { ignoreSecondTap } from '@/helpers/doubleTap';
 
 type ConfirmOptions = {
   title: string;
@@ -34,6 +35,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     focusedBefore.current = document.activeElement;
     setOptions(next);
     setOpen(true);
+    ignoreSecondTap();
     return new Promise<boolean>((resolve) => {
       resolver.current = resolve;
     });

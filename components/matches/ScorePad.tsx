@@ -10,6 +10,7 @@ import { useConfirm } from '@/components/ui/confirm';
 import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { currentPeriod } from '@/convex/lib/scoring';
+import { ignoreSecondTap } from '@/helpers/doubleTap';
 import { attempt } from '@/helpers/errors';
 import {
   knockoutChangeLine,
@@ -113,6 +114,11 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
       change ? { description: knockoutChangeLine(change, data), duration: 8000 } : undefined,
     );
     onClose();
+  }
+
+  function askIfFinal() {
+    ignoreSecondTap();
+    setMode('confirm');
   }
 
   async function start(battingFirst?: Side) {
@@ -259,7 +265,7 @@ function MatchPad({ match, data, newTeams, onClose }: PadProps & { newTeams: boo
     );
   }
 
-  const pad = { match, names, scoring, onEnd: () => setMode('confirm'), onUndoStart: () => void undoStart() };
+  const pad = { match, names, scoring, onEnd: askIfFinal, onUndoStart: () => void undoStart() };
   return (
     <>
       {header('Keep the score')}
