@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Pencil, Plus } from 'lucide-react';
 import { Kbd } from '@/components/auction/Kbd';
 import { QuestionDialog, RolesDialog } from '@/components/registration/QuestionDialog';
@@ -25,6 +26,8 @@ export function SignupQuestions({
   /** Number keys pick a question. Only while creating a tournament. */
   hasKeys?: boolean;
 }) {
+  const addButton = useRef<HTMLButtonElement>(null);
+
   function toggle(key: ChoiceKey) {
     const isAsked = value.asks.includes(key);
     onChange({ ...value, asks: isAsked ? value.asks.filter((ask) => ask !== key) : [...value.asks, key] });
@@ -36,6 +39,12 @@ export function SignupQuestions({
       ? [...value.questions, saved]
       : value.questions.map((own) => (own.id === saved.id ? saved : own));
     onChange({ ...value, questions });
+  }
+
+  function removeQuestion(id: string) {
+    flushSync(() => onChange({ ...value, questions: value.questions.filter((own) => own.id !== id) }));
+    // The button that opened the dialog is gone, so a keyboard would start again at the top of the page.
+    addButton.current?.focus();
   }
 
   return (
@@ -91,13 +100,13 @@ export function SignupQuestions({
             }
             question={own}
             onSave={saveQuestion}
-            onRemove={() => onChange({ ...value, questions: value.questions.filter(({ id }) => id !== own.id) })}
+            onRemove={() => removeQuestion(own.id)}
           />
         ))}
         {value.questions.length < MAX_QUESTIONS && (
           <QuestionDialog
             trigger={
-              <button className={cn(TILE, FREE, 'gap-2.5 border-dashed px-3 text-left text-court')}>
+              <button ref={addButton} className={cn(TILE, FREE, 'gap-2.5 border-dashed px-3 text-left text-court')}>
                 <Plus className="size-5 shrink-0" />
                 Add your own
               </button>

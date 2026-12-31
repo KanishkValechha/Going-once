@@ -24,7 +24,7 @@ export function ChoiceList({
 
   /** Swaps one box for others, or for none. */
   function replace(index: number, ...next: string[]) {
-    const changed = [...boxes.slice(0, index), ...next, ...boxes.slice(index + 1)].slice(0, LIMITS.options);
+    const changed = [...boxes.slice(0, index), ...next, ...boxes.slice(index + 1)];
     onChange(changed.join('\n').replace(/\n+$/, ''));
   }
 
@@ -34,7 +34,9 @@ export function ChoiceList({
     const pasted = lines.map((line) => line.trim().slice(0, LIMITS.option)).filter(Boolean);
     if (pasted.length < 2) return;
     event.preventDefault();
-    replace(index, ...(boxes[index] ? [boxes[index]] : []), ...pasted);
+    // Only as many as still fit, so none of the choices already here is lost.
+    const fitting = pasted.slice(0, Math.max(0, LIMITS.options - choices.length));
+    replace(index, ...(boxes[index] ? [boxes[index]] : []), ...fitting);
   }
 
   function goToNext(event: KeyboardEvent<HTMLInputElement>, index: number) {
@@ -44,36 +46,43 @@ export function ChoiceList({
   }
 
   return (
-    <ul className="flex flex-col gap-2">
-      {boxes.map((choice, i) => (
-        <li key={i} className="relative">
-          <Input
-            id={i === 0 ? id : undefined}
-            aria-label={`Choice ${i + 1}`}
-            {...(i === 0 && invalid)}
-            value={choice}
-            maxLength={LIMITS.option}
-            autoComplete="off"
-            enterKeyHint="next"
-            placeholder={i === 0 ? 'First choice' : 'Add another'}
-            onChange={(event) => replace(i, event.target.value)}
-            onPaste={(event) => paste(event, i)}
-            onKeyDown={(event) => goToNext(event, i)}
-            className="pr-12"
-          />
-          {i < choices.length && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Remove ${choice || `choice ${i + 1}`}`}
-              onClick={() => replace(i)}
-              className="absolute top-0 right-0"
-            >
-              <X />
-            </Button>
-          )}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="flex flex-col gap-2">
+        {boxes.map((choice, i) => (
+          <li key={i} className="relative">
+            <Input
+              id={i === 0 ? id : undefined}
+              aria-label={`Choice ${i + 1}`}
+              {...(i === 0 && invalid)}
+              value={choice}
+              maxLength={LIMITS.option}
+              autoComplete="off"
+              enterKeyHint="next"
+              placeholder={i === 0 ? 'First choice' : 'Add another'}
+              onChange={(event) => replace(i, event.target.value)}
+              onPaste={(event) => paste(event, i)}
+              onKeyDown={(event) => goToNext(event, i)}
+              className="pr-12"
+            />
+            {i < choices.length && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Remove ${choice || `choice ${i + 1}`}`}
+                onClick={() => replace(i)}
+                className="absolute top-0 right-0"
+              >
+                <X />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {choices.length >= LIMITS.options && (
+        <p role="status" className="mt-1.5 text-[0.9375rem] text-muted-foreground">
+          The list is full. It can have {LIMITS.options} choices.
+        </p>
+      )}
+    </>
   );
 }
