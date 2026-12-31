@@ -1,6 +1,5 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
 import { encode } from 'uqr';
 
 /** Sample teams. The colours are the first three training bibs. */
@@ -19,23 +18,6 @@ export const ease = (t: number) => {
 /** How far `n` is between two points, eased, from 0 to 1. */
 export const span = (n: number, from: number, to: number) => ease((n - from) / (to - from));
 export const money = (n: number) => n.toLocaleString('en-US');
-
-const REDUCED = '(prefers-reduced-motion: reduce)';
-export function useReducedMotion() {
-  return useMedia(REDUCED);
-}
-
-export function useMedia(query: string) {
-  return useSyncExternalStore(
-    (notify) => {
-      const media = window.matchMedia(query);
-      media.addEventListener('change', notify);
-      return () => media.removeEventListener('change', notify);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-}
 
 /** The dark squares of a QR code that opens this site. */
 export function siteCode(): boolean[][] {

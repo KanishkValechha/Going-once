@@ -1,0 +1,125 @@
+import type { TournamentFormat } from '@/types';
+import { draftOf, readDraft, type RulesDraft } from '@/components/sport/RulesFields';
+import type { Id } from '@/convex/_generated/dataModel';
+import { amountProblem } from '@/convex/lib/amounts';
+import { SPORTS, rulesProblem, type Sport } from '@/convex/lib/sports';
+import { formatAmount } from '@/helpers/format';
+
+/** What has been answered so far. Numbers stay as typed until the tournament is created. */
+export type Answers = {
+  name: string;
+  sport: Sport | null;
+  rules: RulesDraft;
+  format: TournamentFormat;
+  purse: string;
+  squad: string;
+  bidStep: string;
+};
+
+export type Step = 'name' | 'sport' | 'rules' | 'format' | 'auction';
+
+/** What a new tournament opens every player at. */
+export const OPENING_BID = 100;
+
+export const BLANK: Answers = {
+  name: '',
+  sport: null,
+  rules: draftOf(SPORTS.other.rules),
+  format: 'round_robin',
+  purse: '10000',
+  squad: String(SPORTS.other.squad),
+  bidStep: '100',
+};
+
+/** The questions in order. Football and the like have no match rules to set. */
+export function stepsFor(sport: Sport | null): Step[] {
+  const hasRules = sport === 'other' || (sport !== null && SPORTS[sport].rules.kind !== 'points');
+  return hasRules ? ['name', 'sport', 'rules', 'format', 'auction'] : ['name', 'sport', 'format', 'auction'];
+}
+
+/** Picking a sport fills in its usual rules and squad size. */
+export function sportDefaults(sport: Sport): Partial<Answers> {
+  return { sport, rules: draftOf(SPORTS[sport].rules), squad: String(SPORTS[sport].squad) };
+}
+
+/** What has to change before going on, or null when the answer is fine. */
+export function problemWith(step: Step, answers: Answers): string | null {
+  if (step === 'name') return answers.name.trim() ? null : 'Give your tournament a name.';
+  if (step === 'sport') return answers.sport ? null : 'Pick a sport first.';
+  if (step === 'rules') {
+    const problem = rulesProblem(readDraft(answers.rules));
+    return problem && `${problem}.`;
+  }
+  if (step === 'auction') return auctionProblem(answers)?.text ?? null;
+  return null;
+}
+
+/** Each auction number, and what the shared rules call it. */
+const AMOUNTS = [
+  { field: 'purse', amount: 'purse' },
+  { field: 'squad', amount: 'squad' },
+  { field: 'bidStep', amount: 'step' },
+] as const;
+
+/** The auction number to change, and why. */
+export function auctionProblem(answers: Answers): { field: 'purse' | 'squad' | 'bidStep'; text: string } | null {
+  for (const { field, amount } of AMOUNTS) {
+    const problem = amountProblem(amount, Number(answers[field]));
+    if (problem) return { field, text: `${problem}.` };
+  }
+  const cheapest = Number(answers.squad) * OPENING_BID;
+  if (Number(answers.purse) >= cheapest) return null;
+  return {
+    field: 'purse',
+    text: `A squad of ${answers.squad} costs at least ${formatAmount(cheapest)}, because every player opens at ${OPENING_BID}. Raise the purse or shrink the squad.`,
+  };
+}
+
+const PREFIX = 'new-tournament:';
+
+/**
+ * The answers so far, by who is answering, because the next person can sign in on the same tab. They outlive the page they
+ * are typed on, and session storage has a copy for a reload.
+ */
+const drafts = new Map<Id<'users'>, Answers>();
+
+/** Answers that a tournament is being created from. */
+const sending = new Set<Answers>();
+
+/** Answers from before a reload, or from before leaving with the browser's back button. */
+export function loadAnswers(userId: Id<'users'>): Answers {
+  const answers = drafts.get(userId) ?? readCopy(userId);
+  drafts.set(userId, answers);
+  // Coming back while they are on their way must not send them twice. A reload may have stopped them, so it has them again.
+  return sending.has(answers) ? BLANK : answers;
+}
+
+/**
+ * Call this when the answers are sent, and what it returns once they have made a tournament or failed. That drops them if
+ * they made one, but not newer ones. If they failed they are there to try again.
+ */
+export function startSending(userId: Id<'users'>, answers: Answers) {
+  sending.add(answers);
+  return (isCreated: boolean) => {
+    sending.delete(answers);
+    if (isCreated && drafts.get(userId) === answers) storeAnswers(userId, BLANK);
+  };
+}
+
+export function storeAnswers(userId: Id<'users'>, answers: Answers) {
+  drafts.set(userId, answers);
+  try {
+    sessionStorage.setItem(PREFIX + userId, JSON.stringify(answers));
+  } catch {
+    // Storage can be blocked in private windows. Only a reload needs it.
+  }
+}
+
+function readCopy(userId: Id<'users'>): Answers {
+  try {
+    const copy = sessionStorage.getItem(PREFIX + userId);
+    return copy === null ? BLANK : (JSON.parse(copy) as Answers);
+  } catch {
+    return BLANK;
+  }
+}

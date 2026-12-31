@@ -51,11 +51,29 @@ the court of the sport they won, and
 the knockout moves above the groups. Names in `.display` never break inside a word: put them in an
 `@container` and cap the size with `nameFit()` from `helpers/fit.ts`. Bids use `figureFit()`.
 
+## New tournament
+
+`/admin/new` asks one question at a time: the name, the sport, its match rules if there is anything to set, the format and
+the auction. The question is on the white side, and the blue side shows what the answer means. On a phone the picture sits
+above the question. The files are in `components/new-tournament`: `answers.ts` has the answers and the order of the
+questions, `useQuestions.ts` which one is up.
+
+- Only the name and the sport need an answer. The rest starts with the usual one, so Enter goes past it, and "Create now"
+  skips what is left. Somebody making their fifth tournament needs no more clicks than one form would take.
+- Show, don't explain. A picture uses the real rules: the draw from `convex/lib/seeding.ts`, the highest bid from
+  `convex/lib/budget.ts` and the next bid from `convex/lib/increment.ts`. When one of those changes, so does the picture.
+- Every format is shown with the same eight teams, so the numbers of matches compare.
+- Picking an answer never goes on by itself, because the picture that answers "is this the one?" plays after the pick. It
+  also never moves the choices away from the finger.
+- Each question has its own `?step=` in the address, so the browser's Back goes to the one before. The answers survive
+  Back and a reload. Only the close button drops them, and it asks first.
+- On a small phone (`short:`) a question, its picture and the buttons fit without scrolling. Check that when you add one.
+
 ## Loading
 
 Don't let a page go blank or turn white while its data loads. Open it with the real header, the real band and the title if
 we know it, so the page keeps its shape when the data arrives. `components/shell/Frames.tsx` has a frame for the dashboard, for
-People, for every page of a tournament and for the auction console. A full load shows the same frame while it signs you
+People, for a new tournament, for every page of a tournament and for the auction console. A full load shows the same frame while it signs you
 in and checks that you're invited. Never show "You're not on the list yet" before the server has said so. If the check
 fails, say that instead.
 
@@ -190,7 +208,9 @@ landing page and the page for a wrong link go without, since nothing on them is 
 6. **Say what happens.** Buttons name the action ("Draw matches", not "Submit"). Errors say what to
    do next. Confirm only when something is lost. A double tap must never answer a question it opened. `useConfirm()` sees
    to that. A question that replaces what was on the screen calls `ignoreSecondTap()`.
-7. **Motion marks a change.** The bid pops, the SOLD stamp lands, the live dot blinks. Nothing else
+7. **Motion marks a change, or explains a choice.** The bid pops, the SOLD stamp lands, the live dot blinks. A picture
+   that explains a choice, like the formats for a new tournament, plays once when it is picked, takes about five seconds
+   and stops on a frame that says it all. Reduced motion shows only that frame. Nothing else
    moves. A number is never faded out, not even for a frame, and reduced-motion settings turn it all off.
 
 ## Sharing
@@ -265,6 +285,7 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Group of fields with a heading    | `<FormSection>`                       |
 | Settings with a sensible default  | `<Preset>`                            |
 | Choose a sport and its rules      | `<SportPicker>`, `<RulesFields>`      |
+| Choose a format                   | `<FormatPicker>`                      |
 | Player role, with suggestions     | `<RoleInput>`                         |
 | Start, score and finish a match   | `useScorePad()`                       |
 | Nothing here yet                  | `<EmptyState>`                        |

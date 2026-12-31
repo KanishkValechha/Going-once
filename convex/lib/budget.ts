@@ -4,8 +4,12 @@ import { Doc } from '../_generated/dataModel';
 // existed (the field is optional in the schema).
 const DEFAULT_MIN_BID = 100;
 
+/** Only what the sums need, so the app can do them for a tournament that doesn't exist yet. */
+type Purse = Pick<Doc<'teams'>, 'playersWon' | 'remainingBudget'>;
+type SquadRules = Pick<Doc<'tournaments'>, 'rosterSize' | 'minBid'>;
+
 /** The tournament-wide minimum/opening bid for a regular (non-captain) player. */
-function baseMinBid(tournament: Doc<'tournaments'>): number {
+function baseMinBid(tournament: Pick<Doc<'tournaments'>, 'minBid'>): number {
   return tournament.minBid ?? DEFAULT_MIN_BID;
 }
 
@@ -34,7 +38,7 @@ export function isSquadFull(team: Doc<'teams'>, tournament: Doc<'tournaments'>):
  * remainingRequiredSlots = rosterSize - playersWon  (includes the current lot)
  * The current lot consumes one slot, so the reserve covers (slots - 1) more.
  */
-export function maxAffordableBid(team: Doc<'teams'>, tournament: Doc<'tournaments'>): number {
+export function maxAffordableBid(team: Purse, tournament: SquadRules): number {
   const remainingSlots = tournament.rosterSize - team.playersWon;
   if (remainingSlots <= 0) return 0; // roster already full
   const reserveForOtherSlots = (remainingSlots - 1) * baseMinBid(tournament);

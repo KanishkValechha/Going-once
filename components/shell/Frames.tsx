@@ -1,10 +1,11 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import type { Tournament } from '@/types';
+import { Watermark } from '@/components/brand/Logo';
 import { AppHeader } from '@/components/shell/AppHeader';
 import { Band, PageBody, TitleBand } from '@/components/shell/Band';
 import { LoadingNote } from '@/components/shell/LoadingNote';
@@ -64,6 +65,44 @@ export function TournamentFrame({ id, tournament, live }: { id: string; tourname
         {title ? <TabFrame title={title} label={label} art={art} /> : <HomeBand label={label} art={art} />}
       </WorkspaceShell>
     </SportProvider>
+  );
+}
+
+/** The questions for a new tournament: one on the white side, and a picture of the answer on the blue side. */
+export function NewTournamentFrame({
+  onClose,
+  picture = <Watermark />,
+  children = <LoadingNote label="Opening the questions" />,
+}: {
+  /** Runs before leaving, and can stop it. */
+  onClose?: (event: MouseEvent) => void;
+  picture?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-dvh flex-col bg-court [--header:calc(3.5rem+env(safe-area-inset-top))] lg:[--header:calc(4rem+env(safe-area-inset-top))]">
+      <header className="page-header pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center justify-between gap-2 pr-2 pl-4 sm:pl-6 lg:h-16 lg:pr-4">
+          <h1 className="heading text-lg lg:text-xl">New tournament</h1>
+          <Button variant="court-ghost" size="icon" asChild>
+            <Link href="/admin" prefetch aria-label="Close" onClick={onClose}>
+              <X className="size-5" />
+            </Link>
+          </Button>
+        </div>
+      </header>
+      <main className="flex flex-1 flex-col lg:grid lg:grid-cols-2">
+        <section
+          aria-label="Preview"
+          className="court px-4 *:max-lg:pb-4 sm:px-6 lg:order-last lg:flex lg:p-10 xl:p-14"
+        >
+          {picture}
+        </section>
+        <div className="flex flex-1 flex-col bg-background px-4 pt-5 sm:px-6 short:pt-3 lg:px-10 lg:pt-[clamp(1rem,15vh-5rem,5rem)] lg:pb-4 xl:px-14">
+          <div className="mx-auto flex w-full max-w-xl flex-1 flex-col">{children}</div>
+        </div>
+      </main>
+    </div>
   );
 }
 

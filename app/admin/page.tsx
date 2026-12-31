@@ -1,12 +1,14 @@
 'use client';
 
 import type { ComponentProps } from 'react';
+import Link from 'next/link';
 import { useQuery } from 'convex/react';
+import { Plus } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import { DashboardFrame } from '@/components/shell/Frames';
 import { LoadingNote } from '@/components/shell/LoadingNote';
-import { CreateTournament } from '@/components/tournaments/CreateTournament';
 import { TournamentCard, TournamentRow } from '@/components/tournaments/TournamentCard';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { MAX_ON_AIR } from '@/convex/lib/limits';
 import { isFinished } from '@/helpers/tournament';
@@ -24,14 +26,14 @@ export default function Dashboard() {
 
   return (
     // An empty dashboard has its button in the middle of the page instead.
-    <DashboardFrame action={tournaments && (tournaments.length > 0 ? <CreateTournament /> : null)}>
+    <DashboardFrame action={tournaments && (tournaments.length > 0 ? <NewTournamentLink /> : null)}>
       {tournaments === undefined ? (
         <LoadingNote label="Loading tournaments" />
       ) : tournaments.length === 0 ? (
         <EmptyState
           title="No tournaments yet"
-          body="Give it a name and a format. You’ll add teams and players next."
-          action={<CreateTournament />}
+          body="Name it and pick a sport. You’ll add teams and players next."
+          action={<NewTournamentLink />}
           className="py-16"
         />
       ) : (
@@ -47,6 +49,16 @@ export default function Dashboard() {
         </div>
       )}
     </DashboardFrame>
+  );
+}
+
+function NewTournamentLink() {
+  return (
+    <Button variant="ball" size="lg" asChild>
+      <Link href="/admin/new" prefetch>
+        <Plus /> New tournament
+      </Link>
+    </Button>
   );
 }
 

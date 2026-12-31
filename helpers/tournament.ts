@@ -21,6 +21,18 @@ export const FORMAT_ORDER: TournamentFormat[] = [
   'groups_knockout',
 ];
 
+const pairs = (n: number) => (n * (n - 1)) / 2;
+
+/** How many matches a format makes, not counting byes. */
+export function countMatches(format: TournamentFormat, teams: number, groups: number, advance: number): number {
+  if (format === 'round_robin') return pairs(teams);
+  if (format === 'double_round_robin') return pairs(teams) * 2;
+  if (format === 'single_elimination') return teams - 1;
+  let total = groups * advance - 1;
+  for (let g = 0; g < groups; g++) total += pairs(Math.floor(teams / groups) + (g < teams % groups ? 1 : 0));
+  return total;
+}
+
 export type Progress = {
   teamCount: number;
   playerCount: number;
