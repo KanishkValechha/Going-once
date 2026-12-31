@@ -13,6 +13,8 @@ type Ask = {
   step: Step;
   answers: Answers;
   change: (patch: Partial<Answers>) => void;
+  isReading: boolean;
+  setIsReading: (isReading: boolean) => void;
   /** Why the answer can't be used, once somebody has tried to go on with it. */
   problem: string | null;
 };
@@ -69,7 +71,7 @@ function Heading({ children, step }: { children: ReactNode; step: Step }) {
   );
 }
 
-function Answer({ step, answers, change, problem, title }: Ask & { title: ReactNode }) {
+function Answer({ step, answers, change, isReading, setIsReading, problem, title }: Ask & { title: ReactNode }) {
   if (step === 'name') {
     return (
       <>
@@ -102,7 +104,13 @@ function Answer({ step, answers, change, problem, title }: Ask & { title: ReactN
     return (
       <>
         <Heading step={step}>{title}</Heading>
-        <FeeFields value={answers.signup} onChange={(signup) => change({ signup })} showProblem={problem !== null} />
+        <FeeFields
+          value={answers.signup}
+          onChange={(signup) => change({ signup })}
+          isReading={isReading}
+          setIsReading={setIsReading}
+          showProblem={problem !== null}
+        />
       </>
     );
   }

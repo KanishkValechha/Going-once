@@ -20,6 +20,7 @@ export function MakeForm() {
   const [choices, setChoices] = useState(NAME_AND_NUMBER);
   const [showProblem, setShowProblem] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [isReading, setIsReading] = useState(false);
   const hasFee = choices.asks.includes('fee');
 
   async function make() {
@@ -61,8 +62,16 @@ export function MakeForm() {
             value={choices}
             onChange={setChoices}
           />
-          {hasFee && <FeeFields value={choices} onChange={setChoices} showProblem={showProblem} />}
-          <Button type="submit" size="lg" className="sm:self-start">
+          {hasFee && (
+            <FeeFields
+              value={choices}
+              onChange={setChoices}
+              isReading={isReading}
+              setIsReading={setIsReading}
+              showProblem={showProblem}
+            />
+          )}
+          <Button type="submit" size="lg" disabled={hasFee && isReading} className="sm:self-start">
             {busy ? 'Making the form…' : 'Make the form and get the link'}
           </Button>
         </fieldset>

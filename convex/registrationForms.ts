@@ -104,7 +104,8 @@ export const publicForm = query({
       description: form.description,
       feeAmount: form.feeAmount,
       upiId: form.upiId,
-      upiPhone: form.upiPhone,
+      // Somebody's own number, so only players who have to pay get it.
+      upiPhone: form.feeAmount === undefined ? undefined : form.upiPhone,
       payeeName: form.payeeName,
       utrMode: form.utrMode,
       screenshotMode: form.screenshotMode,

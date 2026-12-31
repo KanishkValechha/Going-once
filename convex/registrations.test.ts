@@ -273,6 +273,8 @@ describe('payment', () => {
     // A page from before phone numbers leaves it out, which isn't the same as emptying it.
     await save(PAID);
     expect((await form()).upiPhone).toBe('9000000000');
+    await save({ ...PAID, feeAmount: undefined });
+    expect((await t.query(api.registrationForms.publicForm, { token }))?.upiPhone).toBeUndefined();
     await save({ ...PAID, upiPhone: '' });
     expect((await form()).upiPhone).toBeUndefined();
   });

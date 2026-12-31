@@ -7,10 +7,14 @@ import { Input } from '@/components/ui/input';
 export function FeeFields({
   value,
   onChange,
+  isReading,
+  setIsReading,
   showProblem,
 }: {
   value: SignupChoices;
   onChange: (choices: SignupChoices) => void;
+  isReading: boolean;
+  setIsReading: (isReading: boolean) => void;
   showProblem: boolean;
 }) {
   const problem = showProblem ? feeProblem(value) : null;
@@ -33,6 +37,8 @@ export function FeeFields({
         <PayTo
           value={value}
           onChange={(patch) => onChange({ ...value, ...patch })}
+          isReading={isReading}
+          setIsReading={setIsReading}
           problem={problem?.field === 'feeAmount' ? null : problem}
         />
       </div>

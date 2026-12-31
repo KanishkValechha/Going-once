@@ -30,12 +30,14 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   const form = useRef<HTMLFormElement>(null);
   const [answers, setAnswers] = useState(() => loadAnswers(userId));
   const [busy, setBusy] = useState(false);
+  const [isReading, setIsReading] = useState(false);
   /** The question somebody tried to pass with a wrong answer, and how often. */
   const [tried, setTried] = useState(NOT_TRIED);
   const { steps, index, isTooSoon, goTo, rewind } = useQuestions(answers);
   const step = steps[index];
   const isLast = index === steps.length - 1;
   const usual = usualAnswer(step, answers);
+  const isWaiting = step === 'fee' && isReading;
   // An error is about the answer that was tried, so it is gone after a visit to another question.
   if (tried.times > 0 && tried.step !== step) setTried(NOT_TRIED);
   const tries = tried.step === step ? tried.times : 0;
@@ -71,7 +73,7 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   }
 
   function goOn() {
-    if (busy || isTooSoon()) return;
+    if (busy || isWaiting || isTooSoon()) return;
     if (problemWith(step, answers)) return setTried({ step, times: tries + 1 });
     if (isLast) void finish(toFormConfig(answers.signup, answers.sport ?? 'other'));
     else goTo(index + 1);
@@ -141,10 +143,13 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
           total={steps.length}
           answers={answers}
           change={change}
+          isReading={isReading}
+          setIsReading={setIsReading}
           problem={tries > 0 ? problemWith(step, answers) : null}
         />
         <QuestionButtons
           busy={busy}
+          isWaiting={isWaiting}
           isLast={isLast}
           onBack={index > 0 ? () => goTo(index - 1) : undefined}
           onSkip={usual ? () => skip(usual) : undefined}

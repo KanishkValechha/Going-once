@@ -20,16 +20,20 @@ type PayToDraft = { upiId: string; upiPhone: string; payeeName: string };
 export function PayTo({
   value,
   onChange,
+  isReading,
+  setIsReading,
   problem = null,
 }: {
   value: PayToDraft;
   onChange: (patch: Partial<PayToDraft>) => void;
+  /** A picked QR code isn't in the value yet. Whoever sends the value has to wait for it. */
+  isReading: boolean;
+  setIsReading: (isReading: boolean) => void;
   /** What to put right, once somebody has tried to go on. */
   problem?: ReturnType<typeof payToProblem>;
 }) {
   const [opened, setOpened] = useState({ upiId: value.upiId !== '', upiPhone: value.upiPhone !== '' });
   const [readId, setReadId] = useState<string | null>(null);
-  const [reading, setReading] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const uploadButton = useRef<HTMLButtonElement>(null);
@@ -50,30 +54,27 @@ export function PayTo({
 
   async function pick(file: File | undefined) {
     if (!file) return;
-    setReading(true);
+    setIsReading(true);
     setFailure(null);
-    // Until the new code is read, nobody can go on with the ID it replaces.
-    if (value.upiId) onChange({ upiId: '' });
     try {
       const payee = readUpiCode(await readQrCodes(file));
       flushSync(() => {
         fillIn(payee);
         // A disabled button can't get the focus.
-        setReading(false);
+        setIsReading(false);
       });
       // The button that was pressed is gone, so a keyboard would start again at the top of the page.
       if (document.activeElement === document.body) uploadButton.current?.focus({ preventScroll: true });
     } catch (e) {
-      setReading(false);
-      if (latest.current?.value.upiId) return;
-      latest.current?.onChange({ upiId: value.upiId });
+      setIsReading(false);
+      if (latest.current?.value.upiId !== value.upiId) return;
       setFailure(errorMessage(e, 'Could not read the picture. Check your connection and try again.'));
     }
   }
 
   /** What was typed while the picture was being read stays. */
   function fillIn(payee: { upiId: string; payeeName: string }) {
-    if (!latest.current || latest.current.value.upiId) return;
+    if (latest.current?.value.upiId !== value.upiId) return;
     const hasNewName = latest.current.value.payeeName !== value.payeeName;
     latest.current.onChange(hasNewName ? { upiId: payee.upiId } : payee);
     setReadId(payee.upiId);
@@ -95,12 +96,12 @@ export function PayTo({
       ref={uploadButton}
       id="pay-qr"
       variant={isEmpty ? 'default' : 'ghost'}
-      disabled={reading}
+      disabled={isReading}
       onClick={() => input.current?.click()}
       className={isEmpty ? 'w-full px-2' : 'px-2 text-court'}
       {...invalidProps('pay-qr', wrong?.field === 'qr')}
     >
-      <QrCode /> {uploadLabel(reading, value.upiId !== '')}
+      <QrCode /> {uploadLabel(isReading, value.upiId !== '')}
     </Button>
   );
 
@@ -117,7 +118,10 @@ export function PayTo({
           <Input
             id="pay-upiId"
             value={value.upiId}
-            onChange={(e) => change({ upiId: e.target.value })}
+            onChange={(e) => {
+              setIsReading(false);
+              change({ upiId: e.target.value });
+            }}
             placeholder="name@bank"
             autoFocus={value.upiId === ''}
             autoCapitalize="none"

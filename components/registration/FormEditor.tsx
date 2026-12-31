@@ -111,6 +111,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
   const revision = form.revision ?? 0;
   const [base, setBase] = useState(unsaved?.base ?? revision);
   const [saving, setSaving] = useState(false);
+  const [isReading, setIsReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<FormConfig | null>(null);
 
@@ -260,7 +261,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
                   placeholder="Free"
                 />
               </Field>
-              <PayTo value={draft} onChange={change} />
+              <PayTo value={draft} onChange={change} isReading={isReading} setIsReading={setIsReading} />
             </div>
             {hasFee && (
               <div className="divide-y divide-border border-y border-border">
@@ -387,7 +388,7 @@ export function FormEditor({ form }: { form: Doc<'registrationForms'> }) {
         <Button variant="secondary" onClick={openPreview}>
           <Eye /> Preview
         </Button>
-        <Button onClick={() => void handleSave()} disabled={saving || !isDirty}>
+        <Button onClick={() => void handleSave()} disabled={saving || isReading || !isDirty}>
           {saving ? 'Saving…' : 'Save form'}
         </Button>
       </div>
