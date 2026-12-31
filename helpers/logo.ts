@@ -13,19 +13,28 @@ type Pixels = { data: Uint8ClampedArray; width: number; height: number };
 const isNear = (data: Uint8ClampedArray, i: number, color: number[]) =>
   color.every((channel, c) => Math.abs(data[i + c] - channel) <= NOISE);
 
-/** What to put behind a see-through logo: white, or ink when the logo itself is white. Null if it isn't see-through. */
+const brightness = ([red, green, blue]: number[]) => red * 0.299 + green * 0.587 + blue * 0.114;
+
+/**
+ * What to put behind a see-through logo: white, or ink when it has white parts that would disappear on white. Null if
+ * it isn't see-through. Only the parts next to the empty space count, because white words on a red badge are safe.
+ */
 export function backing({ data }: Pixels) {
-  let solid = 0;
+  const isClear = (i: number) => data[i + 3] < 32;
+  let outline = 0;
   let white = 0;
-  let clear = 0;
+  let dark = 0;
+  let hasClear = false;
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 32) clear++;
-    if (data[i + 3] < 200) continue;
-    solid++;
+    if (isClear(i)) hasClear = true;
+    // Three pixels away, past the soft edge of a shape.
+    if (data[i + 3] < 200 || !(isClear(i - 12) || isClear(i + 12))) continue;
+    outline++;
     if (isNear(data, i, WHITE)) white++;
+    if (brightness([...data.slice(i, i + 3)]) < 60) dark++;
   }
-  if (clear === 0) return null;
-  return solid > 0 && white / solid > 0.6 ? INK : WHITE;
+  if (!hasClear) return null;
+  return white > dark && white / outline > 0.05 ? INK : WHITE;
 }
 
 /**
@@ -70,8 +79,7 @@ const hex = (color: number[]) => `#${color.map((channel) => channel.toString(16)
 
 /** Whether white words are easier to read on this colour than dark ones. */
 export function isDark(color: string) {
-  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  return red * 0.299 + green * 0.587 + blue * 0.114 < 150;
+  return brightness([1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))) < 150;
 }
 
 /** The space around a logo that brings its own background colour, in `em`. */
@@ -102,7 +110,10 @@ export async function prepareLogo(file: File): Promise<{ file: File; color: stri
     const image = new Image();
     image.src = url;
     await image.decode();
-    const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+    const side = Math.max(image.naturalWidth, image.naturalHeight);
+    if (side === 0) throw new Error('The picture has no size');
+    // An SVG stays sharp at any size, so a small one is drawn large.
+    const scale = file.type === 'image/svg+xml' ? MAX_SIDE / side : Math.min(1, MAX_SIDE / side);
     const width = Math.max(1, Math.round(image.naturalWidth * scale));
     const height = Math.max(1, Math.round(image.naturalHeight * scale));
 

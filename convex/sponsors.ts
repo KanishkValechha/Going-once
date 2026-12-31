@@ -2,6 +2,7 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import { action, internalMutation, internalQuery, mutation, query } from './_generated/server';
 import { requireTournamentAccess } from './lib/auth';
+import { isJpeg } from './lib/images';
 import { listSponsors, LOGO_BYTES, MAX_SPONSORS, SPONSOR_NAME_LENGTH, sponsorRows } from './lib/sponsors';
 import { resolveViewer } from './lib/viewer';
 
@@ -38,11 +39,8 @@ export const precheck = internalQuery({
   },
 });
 
-/** The browser turns every logo into a JPEG, so anything else didn't come from our form. */
 function requireLogo({ bytes, color, ratio }: { bytes: ArrayBuffer; color: string; ratio: number }) {
-  const head = new Uint8Array(bytes.slice(0, 3));
-  const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
-  if (!isJpeg || !/^#[0-9a-f]{6}$/.test(color) || !(ratio > 0 && ratio < Infinity))
+  if (!isJpeg(bytes) || !/^#[0-9a-f]{6}$/.test(color) || !(ratio > 0 && ratio < Infinity))
     throw new ConvexError("That logo couldn't be read. Try another picture.");
   if (bytes.byteLength > LOGO_BYTES) throw new ConvexError('That logo is too large. Try another picture.');
 }

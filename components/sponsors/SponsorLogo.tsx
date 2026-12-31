@@ -1,4 +1,5 @@
 import type { Sponsor } from '@/components/sponsors/SponsorsProvider';
+import { nameWidth } from '@/helpers/fit';
 import { fitLogo } from '@/helpers/logo';
 import { cn } from '@/lib/utils';
 
@@ -6,15 +7,18 @@ import { cn } from '@/lib/utils';
 export function SponsorLogo({ sponsor, box }: { sponsor: Sponsor; box: [width: number, height: number] }) {
   const { name, logoUrl, logoColor, logoRatio } = sponsor;
   const { width, padding } = fitLogo(sponsor, box);
-  if (!logoUrl)
+  if (!logoUrl) {
+    // Smaller when its longest word is wider than the box.
+    const size = Math.min(1, width / Math.max(...name.split(' ').map(nameWidth)));
     return (
       <span
-        style={{ maxWidth: `${width}em` }}
-        className="heading inline-flex shrink-0 text-center leading-tight wrap-break-word text-ink"
+        style={{ fontSize: `${size}em`, maxWidth: `${width / size}em` }}
+        className="heading block text-center leading-tight text-ink"
       >
         {name}
       </span>
     );
+  }
   return (
     <span
       style={{ backgroundColor: logoColor, padding: `${padding}em` }}

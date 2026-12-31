@@ -11,7 +11,7 @@ import { Band, PageBody } from '@/components/shell/Band';
 import { HomeBand } from '@/components/shell/Frames';
 import { ShareLiveLink } from '@/components/shell/LiveLink';
 import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
-import { useSponsors } from '@/components/sponsors/SponsorsProvider';
+import { useSponsors, useSponsorsLoaded } from '@/components/sponsors/SponsorsProvider';
 import { FinishTournament } from '@/components/settings/FinishTournament';
 import { LiveBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -230,8 +230,9 @@ function LiveLinkCard() {
 function SponsorsCard() {
   const { id } = useTournament();
   const sponsors = useSponsors();
+  const loaded = useSponsorsLoaded();
   return (
-    <section>
+    <section className={loaded ? undefined : 'invisible'}>
       <h2 className="heading mb-2 text-2xl">Sponsors</h2>
       <p className="mb-4 text-muted-foreground">
         {sponsors.length > 0

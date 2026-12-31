@@ -140,7 +140,7 @@ the auction stays up until the matches can replace it in one step. When you add 
 ## Sponsors
 
 A tournament has up to eight sponsors, and one of them can be the title sponsor. They are added in Settings, and Home links
-there. Without any, every screen is as it was before they existed.
+there. Without any, the pages for the public and the pictures leave no space for them.
 
 - The title sponsor is named above their logo and gets the most room. The others share one size.
 - On the live page and the sign-up page, `<SponsorBoards>` stand where the blue ends, like the boards along a pitch. The words
@@ -151,7 +151,7 @@ there. Without any, every screen is as it was before they existed.
 - Between players on the big screen, and in anything saved, `<SponsorSheet>` shows everyone at once on white. In a
   saved table or the squads PDF the title sponsor is at the top and the others at the end.
 - Never crop, stretch or recolour a logo. `prepareLogo()` cuts away the empty space around it and finds its background colour,
-  which fills the rest of the board. `fitLogo()` gives wide and tall logos the same area.
+  which fills the rest of the board. A see-through logo with white words gets a dark one. `fitLogo()` gives wide and tall logos the same area.
 - Every logo is stored as a JPEG made in the browser, because an SVG can carry scripts.
 
 ## Landing page

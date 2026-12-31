@@ -1,6 +1,7 @@
 'use client';
 
 import { LogoOne } from '@/components/brand/Logo';
+import { useSponsors } from '@/components/sponsors/SponsorsProvider';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { type BracketView, type StandingGroup } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
@@ -31,8 +32,9 @@ export function Standings({
   const rows = groups[0].rows.length;
   const split = stage && groups.length === 1 && rows > PROJECTOR_ROWS;
   const half = Math.ceil(rows / 2);
-  // Several scores leave a projector less room underneath.
-  const dense = stage && data.matches.filter((m) => m.isLive).length > 1;
+  // Several scores leave a projector less room underneath, and so does one with the sponsors' boards below it.
+  const hasBoards = useSponsors().length > 0;
+  const dense = stage && data.matches.filter((m) => m.isLive).length > (hasBoards ? 0 : 1);
   return (
     <div className="@container flex flex-col gap-6">
       {split && (

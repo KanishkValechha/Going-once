@@ -81,7 +81,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
         <p className="max-w-md text-lg text-white/85 lg:max-w-2xl lg:text-2xl">
           Bids show up here the moment they’re called.
         </p>
-        <SponsorSheet className="mt-[2cqh] rounded-2xl px-[2em] py-[1.25em] text-[min(1.75rem,2.3cqh)] max-lg:hidden" />
+        <SponsorSheet className="mt-[2cqh] rounded-2xl px-[2em] py-[1.25em] text-[min(1.75rem,2.3cqh,2.4cqw)] max-lg:hidden" />
       </section>
     );
   }

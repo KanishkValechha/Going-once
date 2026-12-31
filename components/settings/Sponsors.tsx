@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import { useTournament } from '@/components/shell/TournamentContext';
 import { SponsorBoard } from '@/components/sponsors/SponsorBoard';
-import { useSponsors, type Sponsor } from '@/components/sponsors/SponsorsProvider';
+import { useSponsors, useSponsorsLoaded, type Sponsor } from '@/components/sponsors/SponsorsProvider';
 import { PhotoField, type PickedPhoto } from '@/components/squads/PhotoField';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 /** A place for the title sponsor and places for the others. An empty one is the button that fills it. */
 export function Sponsors() {
   const sponsors = useSponsors();
+  const loaded = useSponsorsLoaded();
   /** The sponsor being changed, or which kind is being added. */
   const [open, setOpen] = useState<Sponsor | 'title' | 'other' | null>(null);
   const title = sponsors.find((s) => s.isTitle);
@@ -38,7 +39,7 @@ export function Sponsors() {
   const hasRoom = sponsors.length < MAX_SPONSORS;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={cn('flex flex-col gap-6', !loaded && 'invisible')}>
       {(title || hasRoom) && (
         <div>
           <h3 className="mb-2 font-semibold">Title sponsor</h3>
@@ -120,30 +121,32 @@ function SponsorForm({
   const [isTitle, setIsTitle] = useState(startAsTitle);
   const [logo, setLogo] = useState<(PickedPhoto & { color: string; ratio: number }) | null>(null);
   const otherTitle = useSponsors().find((s) => s.isTitle && s._id !== sponsor?._id);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'logo' | 'saving' | null>(null);
   const newLabel = startAsTitle ? 'Add title sponsor' : 'Add sponsor';
   const changed = name.trim() !== (sponsor?.name ?? '') || isTitle !== startAsTitle || logo !== null;
 
   async function pick(photo: PickedPhoto | null) {
     if (!photo) return;
     URL.revokeObjectURL(photo.previewUrl);
+    setBusy('logo');
     try {
       const { file, ...look } = await prepareLogo(photo.file);
       setLogo({ file, ...look, previewUrl: URL.createObjectURL(file) });
     } catch {
       toast.error('That file didn’t open as a picture. Try a JPG or PNG, or a screenshot of the logo.');
     }
+    setBusy(null);
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    setBusy('saving');
     const picked = logo && { bytes: await logo.file.arrayBuffer(), color: logo.color, ratio: logo.ratio };
     const ok = await attempt(
       () => save({ tournamentId: id, sponsorId: sponsor?._id, name, isTitle, logo: picked ?? undefined }),
       'Could not save the sponsor. Try again.',
     );
-    setBusy(false);
+    setBusy(null);
     if (ok) onClose();
   }
 
@@ -162,7 +165,7 @@ function SponsorForm({
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      data-unsaved={changed && !busy}
+      data-unsaved={busy === 'logo' || (changed && !busy)}
       className="flex flex-col gap-5"
       aria-label={sponsor ? sponsor.name : 'New sponsor'}
     >
@@ -170,7 +173,7 @@ function SponsorForm({
         <DialogTitle>{sponsor?.name ?? newLabel}</DialogTitle>
         <DialogDescription className="sr-only">Their name and logo.</DialogDescription>
       </DialogHeader>
-      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
+      <fieldset disabled={!!busy} className="flex min-w-0 flex-col gap-5">
         <Field label="Sponsor’s name" htmlFor="sponsor-name">
           <Input
             id="sponsor-name"
@@ -223,7 +226,7 @@ function SponsorForm({
       {sponsor && (
         <Button
           variant="destructive-quiet"
-          disabled={busy}
+          disabled={!!busy}
           onClick={() => void removeSponsor()}
           className="-ml-4 self-start"
         >
@@ -232,12 +235,12 @@ function SponsorForm({
       )}
       <DialogFooter>
         <DialogClose asChild>
-          <Button variant="secondary" disabled={busy}>
+          <Button variant="secondary" disabled={!!busy}>
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={busy || !name.trim() || !changed}>
-          {busy ? 'Saving…' : 'Save sponsor'}
+        <Button type="submit" disabled={!!busy || !name.trim() || !changed}>
+          {busy === 'saving' ? 'Saving…' : 'Save sponsor'}
         </Button>
       </DialogFooter>
     </form>

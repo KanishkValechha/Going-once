@@ -24,6 +24,18 @@ test('a white logo on nothing gets a dark board, any other one a white board', (
   expect(backing(picture(WHITE, RED))).toBeNull();
 });
 
+test('white words get a dark board beside a coloured mark, but not inside one', () => {
+  const row = (...parts: [color: number[], width: number][]) => {
+    const pixels = parts.flatMap(([[red, green, blue, alpha = 255], width]) =>
+      Array.from({ length: width }, () => [red, green, blue, alpha]),
+    );
+    return backing({ data: new Uint8ClampedArray(pixels.flat()), width: pixels.length, height: 1 });
+  };
+  expect(row([RED, 6], [CLEAR, 4], [WHITE, 3], [CLEAR, 4])).toEqual(INK);
+  expect(row([CLEAR, 4], [RED, 5], [WHITE, 6], [RED, 5], [CLEAR, 4])).toEqual(WHITE);
+  expect(row([INK, 9], [CLEAR, 4], [WHITE, 2], [CLEAR, 4])).toEqual(WHITE);
+});
+
 test('the board takes the colour around the logo, and the empty space goes', () => {
   const pixels = picture(RED, WHITE);
   expect(edgeColor(pixels)).toEqual({ color: RED, isFlat: true });

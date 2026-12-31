@@ -190,7 +190,8 @@ function MatchPhase({
   ];
 
   const live = data.matches.some((m) => m.isLive);
-  const sponsored = useSponsors().length > 0;
+  const sponsors = useSponsors();
+  const hasTitle = sponsors.some((s) => s.isTitle);
   return (
     <>
       <LiveHeader
@@ -218,8 +219,11 @@ function MatchPhase({
         detail={playedLine(final ? total : done, total)}
         matches={data.matches}
         onSelect={onSelect}
-        // The boards take that room, so a four-team table still fits under them.
-        className={cn('max-w-none pt-2! lg:px-10 lg:pt-4!', sponsored && !champion ? 'tv:pb-1' : 'tv:pb-11')}
+        // The boards take that room, except for what the title sponsor's tab needs.
+        className={cn(
+          'max-w-none pt-2! lg:px-10 lg:pt-4!',
+          sponsors.length === 0 || hasTitle || champion ? 'tv:pb-11' : 'tv:pb-1',
+        )}
       >
         {champion && <ChampionBanner {...champion} stage />}
       </MatchBand>
