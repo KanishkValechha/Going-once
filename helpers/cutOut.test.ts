@@ -34,8 +34,12 @@ test('clears the white around a logo that has a hole in it', () => {
 });
 
 test('keeps a square that is the logo itself, with letters cut out of it', () => {
-  const found = cutOut(draw(['rrrrr', 'r.r.r', 'rrrrr']))!;
-  expect(found.box).toEqual({ x: 0, y: 0, width: 5, height: 3 });
+  const row = (middle: string) => 'r'.repeat(100) + middle.repeat(50) + 'r'.repeat(100);
+  const pixels = draw([...Array<string>(50).fill(row('r')), ...Array<string>(50).fill(row('.')), row('r')]);
+  // A speck of dirt on it doesn't change that.
+  pixels.data.set(COLORS.g, (20 * 250 + 20) * 4);
+  const found = cutOut(pixels)!;
+  expect(found.box).toEqual({ x: 0, y: 0, width: 250, height: 101 });
   expect(hueOf(found.color)).toBe(hueOf('#c8141e'));
 });
 

@@ -24,19 +24,16 @@ test('a score is easy to read on a shirt in any colour', () => {
   }
 });
 
-test('a tournament without a logo has a readable shirt from its name', () => {
+test('without a logo, or with one in black and white, the shirt is court blue', () => {
   for (const name of ['Monsoon Cup', 'Sunday Premier League', 'नवयुवक कबड्डी महोत्सव', '2026', '']) {
-    expectReadable(kitFor(name, NONE));
+    expect(kitFor(name, NONE).cloth).toBe('#0f4cd6');
   }
+  expect(withLogo().cloth).toBe('#0f4cd6');
 });
 
 test('next year’s cup looks like this year’s', () => {
   const now = kitFor('Monsoon Cup 2026', NONE);
   expect(kitFor('Monsoon Cup 2027', NONE)).toEqual({ ...now, name: 'Monsoon Cup 2027' });
-});
-
-test('a logo without colour keeps the colour that comes with the name', () => {
-  expect(withLogo().cloth).toBe(kitFor('Cup', NONE).cloth);
 });
 
 test('a picked pattern stays, whatever the name', () => {

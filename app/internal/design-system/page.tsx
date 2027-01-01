@@ -217,14 +217,13 @@ function SportSection() {
   );
 }
 
-/** Each one gets its colour from its own name. */
 const TOURNAMENTS = ['Monsoon Cup', 'Riverside League', 'Harbour Trophy', 'Office Smash', 'Hilltop Open'];
 
 function ShirtSection() {
   return (
     <Section
       title="Shirts"
-      rule="What a tournament’s public pages wear instead of blue, in the colours of its logo. Without a logo, its name picks them."
+      rule="What a tournament’s public pages wear, in the colours of its logo. Without a logo it is blue, like these."
     >
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {PATTERNS.map((pattern, i) => (

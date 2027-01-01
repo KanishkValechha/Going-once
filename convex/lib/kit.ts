@@ -29,7 +29,7 @@ export function logoType(bytes: ArrayBuffer): 'image/png' | 'image/webp' | null 
   return head.startsWith('RIFF') && head.endsWith('WEBP') ? 'image/webp' : null;
 }
 
-/** What the public pages need to dress up. The name fills in whatever isn't here (see helpers/kit). */
+/** What the public pages need to dress up. helpers/kit fills in whatever isn't here. */
 export async function kitOf(ctx: QueryCtx, tournament: Doc<'tournaments'>) {
   const pattern = tournament.pattern ?? null;
   if (!tournament.logo) return { logo: null, pattern };

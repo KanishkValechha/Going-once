@@ -53,12 +53,12 @@ the knockout moves above the groups. Names in `.display` never break inside a wo
 
 ## The shirt
 
-The pages that players and spectators open, the sign-up form and the live page, wear the tournament's own kit instead of
-court blue. The top is a shirt: cloth in the colour of the logo with a pattern in two shades of it, the logo as the crest,
-a collar with Going Once on the label in the neck, and a hem in the logo's second colour. Everything organizers work in
-stays blue, so they always know which side they are on.
+The pages that players and spectators open, the sign-up form and the live page, wear the tournament's own kit. The top is
+a shirt: cloth in the colour of the logo with a pattern in two shades of it, the logo as the crest, a collar with Going
+Once on the label in the neck, and a hem in the logo's second colour. What organizers work in never wears one.
 
-- A tournament without a logo has a shirt too. Its name picks the colour, the pattern and the letters on the crest. The
+- The colour only ever comes from a logo. Without one, or with one in black, white or grey, the shirt is court blue.
+- Until there is a logo, the crest has the name's letters. The name also picks the pattern, until somebody else does. The
   year isn't part of that, so next year's cup looks like this one.
 - `<KitProvider>` turns everything that is `court` inside it into the cloth's colour, so use the same classes as anywhere
   else. `<Shirt>` is the art behind a panel, and `<Crest>` the logo or the letters. Dialogs open outside it and stay blue.
@@ -269,7 +269,8 @@ landing page and the page for a wrong link go without, since nothing on them is 
    white there. The crowd's screen keeps them yellow. When a player is
    sold the stamp is the yellow thing, so the price turns white.
 2. **Blue is the stage.** `court` is for what is happening now: the player up for bidding, the live
-   match, the next step. Everything else is white. On a tournament's public pages its shirt takes the place of blue.
+   match, the next step. Everything else is white. On a tournament's public pages the colour of its logo takes the place of
+   blue.
 3. **Red means live or destructive.** `live` is for something happening right now. `destructive` is
    for deleting, a wicket or an error. Red isn't a brand colour, so it still means something when it
    turns up. It is hard to read on blue, so use `<LiveBadge onCourt />` there, which is white with

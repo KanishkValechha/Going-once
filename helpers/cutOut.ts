@@ -38,11 +38,12 @@ function backgroundOf(pixels: Pixels): Rgb | null {
 /** A square of one colour with see-through letters in it. There the square is the logo, not its background. */
 function isStencil(data: Uint8ClampedArray, color: Rgb) {
   let hasHoles = false;
+  let others = 0;
   for (let i = 0; i < data.length; i += 4) {
     if (isSeeThrough(data, i)) hasHoles = true;
-    else if (data[i + 3] >= SOLID && !isNear(data, i, color, FLOOD_NOISE)) return false;
+    else if (data[i + 3] >= SOLID && !isNear(data, i, color, FLOOD_NOISE)) others++;
   }
-  return hasHoles;
+  return hasHoles && others < (data.length / 4) * SPECK;
 }
 
 /** Makes the background see-through, coming in from the edges so that the same colour inside the logo stays. */

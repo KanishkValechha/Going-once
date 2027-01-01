@@ -55,7 +55,7 @@ export default defineSchema({
     // Legacy: superseded by the per-captain `players.captainMinBid`. Kept
     // optional so older tournament docs that set it still validate. Unused.
     captainMinBid: v.optional(v.number()),
-    // What the public pages wear. Without a logo, or a pattern somebody picked, they get theirs from the name.
+    // What the public pages wear. Without a logo it is blue, and without a picked pattern the name decides.
     logo: v.optional(v.object({ storageId: v.id('_storage'), ...logoDetails })),
     pattern: v.optional(patternValidator),
     createdBy: v.id('users'),

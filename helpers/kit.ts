@@ -24,8 +24,8 @@ export type Kit = {
   trim: string;
 };
 
-/** Cloth for tournaments whose logo has no colour. None of them is near live red or ball yellow. */
-const NAME_HUES = [152, 300, 20, 195, 340, 262, 50];
+/** Court blue, as in globals.css, for a tournament without a logo or with one in black, white or grey. */
+const BLUE = { cloth: '#0f4cd6', shade: '#0b3eb3', light: '#1f5ae0', tint: '#e4ecfd', trim: '#a9c8ff' };
 /** Enough for small white words on a projector in a bright hall. */
 const CLOTH_CONTRAST = 7.5;
 
@@ -48,25 +48,23 @@ function clothIn(color: Lch) {
   };
 }
 
-/** The kit for a name and whatever the organizer has added to it. */
+/** The kit for a name and whatever the organizer has added to it. Its colour only ever comes from a logo. */
 export function kitFor(name: string, { logo, pattern }: SavedKit): Kit {
   // The year isn't part of it, so next year's cup looks like this one.
   const letters = teamCode(name.replace(/\d+/g, ''));
   const pick = [...letters].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) >>> 0, 7);
-  const nameHue = NAME_HUES[pick % NAME_HUES.length];
-  const color = logo?.color ? toLch(fromHex(logo.color)) : null;
   return {
     name,
     logo,
     letters,
     pattern: pattern ?? PATTERNS[pick % PATTERNS.length],
-    ...clothIn(color ?? { light: 0.47, chroma: 0.13, hue: nameHue }),
-    trim: trimFor(color, logo?.trim, nameHue),
+    ...(logo?.color ? colorsFrom(toLch(fromHex(logo.color)), logo.trim) : BLUE),
   };
 }
 
-function trimFor(color: Lch | null, trim: string | undefined, nameHue: number) {
-  if (!color) return toHex({ light: 0.86, chroma: 0.1, hue: (nameHue + 150) % 360 });
+const colorsFrom = (color: Lch, trim?: string) => ({ ...clothIn(color), trim: trimFor(color, trim) });
+
+function trimFor(color: Lch, trim?: string) {
   if (isYellow(color)) return bright(color);
   return trim ? bright(toLch(fromHex(trim))) : toHex({ light: 0.87, chroma: 0.08, hue: color.hue });
 }
