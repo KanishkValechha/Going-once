@@ -110,6 +110,7 @@
   --animate-stamp: stamp 0.45s cubic-bezier(0.2, 1.3, 0.5, 1) both;
   --animate-late: late 0.01s 0.5s backwards;
   --animate-blink: blink 1.4s ease-in-out infinite;
+  --animate-board: board 0.8s cubic-bezier(0.65, 0, 0.35, 1) both;
 }
 
 @layer base {
@@ -268,6 +269,16 @@
 @utility under-header {
   margin-top: calc(-1 * var(--header));
   padding-top: var(--header);
+}
+
+/* A sponsor's board rolling up over the one before it. */
+@keyframes board {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
 }
 
 @keyframes bid-pop {

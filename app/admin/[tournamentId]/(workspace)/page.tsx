@@ -12,6 +12,7 @@ import { Band, PageBody } from '@/components/shell/Band';
 import { HomeBand } from '@/components/shell/Frames';
 import { ShareLiveLink } from '@/components/shell/LiveLink';
 import { useTournament, useTournamentQuery } from '@/components/shell/TournamentContext';
+import { useSponsors, useSponsorsLoaded } from '@/components/sponsors/SponsorsProvider';
 import { FinishTournament } from '@/components/settings/FinishTournament';
 import { LiveBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -70,6 +71,7 @@ export default function TournamentHome() {
         <RunOrder isStillSettingUp={isStillSettingUp} />
         <div className="flex flex-col gap-10 lg:pt-4">
           <LiveLinkCard />
+          <SponsorsCard />
           {allPlayed && !isOver && (
             <section>
               <h2 className="heading mb-4 text-2xl">All matches played</h2>
@@ -212,6 +214,28 @@ function LiveLinkCard() {
           in.
         </p>
       )}
+    </section>
+  );
+}
+
+/** The way to them from here, because Settings is a long page. */
+function SponsorsCard() {
+  const { id } = useTournament();
+  const sponsors = useSponsors();
+  const loaded = useSponsorsLoaded();
+  return (
+    <section className={loaded ? undefined : 'invisible'}>
+      <h2 className="heading mb-2 text-2xl">Sponsors</h2>
+      <p className="mb-4 text-muted-foreground">
+        {sponsors.length > 0
+          ? sponsors.map((s) => s.name).join(', ')
+          : 'Have any? Their logos show on the live page and the pictures you share.'}
+      </p>
+      <Button variant="secondary" asChild>
+        <Link href={`/admin/${id}/settings#sponsors`} prefetch>
+          {sponsors.length > 0 ? 'Edit sponsors' : 'Add sponsors'}
+        </Link>
+      </Button>
     </section>
   );
 }

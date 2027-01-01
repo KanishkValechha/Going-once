@@ -79,6 +79,18 @@ export default defineSchema({
     playersWon: v.number(),
   }).index('by_tournament', ['tournamentId']),
 
+  // Businesses whose logos show wherever the tournament does. Few and rarely changed (see lib/sponsors).
+  sponsors: defineTable({
+    tournamentId: v.id('tournaments'),
+    name: v.string(),
+    logoStorageId: v.optional(v.id('_storage')),
+    // The logo's own background, as #rrggbb. It fills the rest of the sponsor's board.
+    logoColor: v.optional(v.string()),
+    // Its width divided by its height, so it can be sized before it loads.
+    logoRatio: v.optional(v.number()),
+    isTitle: v.boolean(),
+  }).index('by_tournament', ['tournamentId']),
+
   // Players are the auction lots.
   players: defineTable({
     tournamentId: v.id('tournaments'),

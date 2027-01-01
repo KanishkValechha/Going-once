@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { CourtLines, TileLines } from '@/components/brand/CourtLines';
 import { Logo, LogoOne } from '@/components/brand/Logo';
 import { Place } from '@/components/matches/StandingsTable';
@@ -24,6 +25,19 @@ import { cn } from '@/lib/utils';
 /** A picture has room for this many scores. The link has the rest. */
 const MAX_SCORES = 3;
 
+/** The blue of a tall picture and the lines in its corner. */
+export function PosterFrame({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn('poster court flex h-240 w-135 flex-col', className)}>
+      {/* Chrome reports a different `display` for cut-off text than the one that cuts it off, and the picture copies that. */}
+      <style>{'.poster [class*=line-clamp] { display: -webkit-box !important; }'}</style>
+      {/* Turned over, so the corner of the court is at the top and the QR code sits on plain blue. */}
+      <CourtLines className="top-0 bottom-auto size-72 -scale-y-100 max-lg:block xl:size-72" />
+      {children}
+    </div>
+  );
+}
+
 /**
  * A share as a tall picture, for an Instagram story or a WhatsApp status. Those
  * apps cover the top and bottom with their own buttons, so both ends stay empty.
@@ -36,11 +50,7 @@ export function SharePoster({ share }: { share: Shareable }) {
   const { story, title, url } = share;
   const invited = story.kind === 'link';
   return (
-    <div className="poster court flex h-240 w-135 flex-col px-10 pt-22 pb-24">
-      {/* Chrome reports a different `display` for cut-off text than the one that cuts it off, and the picture copies that. */}
-      <style>{'.poster [class*=line-clamp] { display: -webkit-box !important; }'}</style>
-      {/* Turned over, so the corner of the court is at the top and the QR code sits on plain blue. */}
-      <CourtLines className="top-0 bottom-auto size-72 -scale-y-100 max-lg:block xl:size-72" />
+    <PosterFrame className="px-10 pt-22 pb-24">
       <Logo className="h-12 self-start" />
       <div className="@container mt-7">
         <p
@@ -91,7 +101,7 @@ export function SharePoster({ share }: { share: Shareable }) {
           </p>
         </div>
       </div>
-    </div>
+    </PosterFrame>
   );
 }
 
@@ -119,12 +129,12 @@ function Winner({ id, name, how, detail }: Champion) {
   );
 }
 
-function Table({ groups }: { groups: StandingGroup[] }) {
+export function Table({ groups, compact = false }: { groups: StandingGroup[]; compact?: boolean }) {
   const one = groups.length === 1;
   // More than four groups can't all fit, and the link has the rest.
   const shown = groups.slice(0, 4);
-  const pairs = shown.length > 2;
-  const tight = !one || shown[0].rows.length > 6;
+  const pairs = shown.length > (compact ? 1 : 2);
+  const tight = compact || !one || shown[0].rows.length > 6;
   return (
     <div className={cn('grid gap-3', pairs && 'grid-cols-2')}>
       {shown.map((g) => (
@@ -152,7 +162,7 @@ function Table({ groups }: { groups: StandingGroup[] }) {
   );
 }
 
-function Score({ match, all, big }: { match: Match; all: Match[]; big: boolean }) {
+export function Score({ match, all, big }: { match: Match; all: Match[]; big: boolean }) {
   const sport = useSport();
   // While it's on, yellow marks who is in front. Once it's over it's whoever won.
   const top = match.isLive ? sideOnTop(match) : match.winnerTeamId === match.teamAId ? 'A' : 'B';

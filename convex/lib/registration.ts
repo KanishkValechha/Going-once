@@ -84,8 +84,6 @@ export const LIMITS = {
   maxPlayers: 1000,
   // Sign-ups waiting for review. The form is public, so cap how far a script could fill it.
   pending: 1000,
-  // Convex caps a bytes value at 1MB. The browser shrinks images to fit.
-  imageBytes: 900_000,
 } as const;
 
 export const DEFAULT_CONFIG: FormConfig = {

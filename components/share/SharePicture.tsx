@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { ImageDown, Share2 } from 'lucide-react';
 import { CopyLinkButton } from '@/components/share/CopyLinkButton';
 import { SharePoster } from '@/components/share/SharePoster';
+import { SponsoredPoster } from '@/components/share/SponsoredPoster';
+import { useSponsors, useSponsorsLoaded } from '@/components/sponsors/SponsorsProvider';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
@@ -35,6 +37,7 @@ export function SharePictureDialog({
   const [still] = useState(share);
   const [picture, setPicture] = useState<Picture | null>(null);
   const [failed, setFailed] = useState(false);
+  const isReady = useSponsorsLoaded();
   const canShare = !!picture && !!navigator.canShare?.({ files: [picture.file] });
 
   useEffect(() => () => void (picture && URL.revokeObjectURL(picture.src)), [picture]);
@@ -59,7 +62,7 @@ export function SharePictureDialog({
             <img src={picture.src} alt={`${still.title}. ${still.headline}`} className="size-full" />
           ) : failed ? (
             <p role="alert" className="p-6 text-center text-muted-foreground">
-              The picture didn’t work. Close this and try again.
+              The picture didn’t work. Reload the page and try again.
             </p>
           ) : (
             <Spinner label="Making the picture" offline />
@@ -84,7 +87,7 @@ export function SharePictureDialog({
           </div>
         </div>
       </DialogContent>
-      {!picture && !failed && (
+      {isReady && !picture && !failed && (
         <OffScreenPoster
           share={still}
           onDone={(file) => (file ? setPicture({ file, src: URL.createObjectURL(file) }) : setFailed(true))}
@@ -95,6 +98,7 @@ export function SharePictureDialog({
 }
 
 function OffScreenPoster({ share, onDone }: { share: Shareable; onDone: (file: File | null) => void }) {
+  const Poster = useSponsors().length > 0 ? SponsoredPoster : SharePoster;
   const ref = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
 
@@ -112,7 +116,7 @@ function OffScreenPoster({ share, onDone }: { share: Shareable; onDone: (file: F
   return createPortal(
     <div aria-hidden inert className="pointer-events-none fixed top-0 left-[-9999px]">
       <div ref={ref}>
-        <SharePoster share={share} />
+        <Poster share={share} />
       </div>
     </div>,
     document.body,
