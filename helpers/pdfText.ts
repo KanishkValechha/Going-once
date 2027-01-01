@@ -6,6 +6,9 @@ const HELVETICA = /^[\t\r\n\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ�
 /** Pixels per point. Text this sharp still looks printed on paper, at 288 dots per inch. */
 const SHARPNESS = 4;
 
+/** How much of a line comes before the point it is written at. */
+const SHARE_BEFORE = { left: 0, justify: 0, center: 0.5, right: 1 };
+
 /**
  * Makes everything written to `doc` come out right in any script. jsPDF can't join letters or reorder vowel signs, so
  * the browser draws each line that Helvetica can't, with the phone's or computer's own fonts, as on the screen.
@@ -15,28 +18,29 @@ export function supportEveryScript(doc: jsPDF) {
   const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const { text: write, splitTextToSize, getStringUnitWidth } = doc;
 
-  /** The size of a line in pixels, from the point it is written at. Leaves the pen set up to draw it. */
-  function measure(line: string, { align = 'left', baseline = 'alphabetic' }: TextOptionsLight = {}) {
+  /** The size of a line in pixels. Leaves the pen set up to draw it. */
+  function measure(line: string, baseline: CanvasTextBaseline = 'alphabetic') {
     pen.font = `${doc.getFont().fontStyle} ${doc.getFontSize() * SHARPNESS}px Helvetica, Arial, sans-serif`;
-    pen.textAlign = align === 'justify' ? 'left' : align;
     pen.textBaseline = baseline;
     return pen.measureText(line);
   }
 
-  function draw(line: string, x: number, y: number, options?: TextOptionsLight) {
-    const size = measure(line, options);
-    const left = Math.ceil(size.actualBoundingBoxLeft) + 1;
+  function draw(line: string, x: number, y: number, { align, baseline }: TextOptionsLight = {}) {
+    const size = measure(line, baseline);
+    // Letters can reach past the width. In a line with Urdu and English, Firefox only reports the edges of one part.
+    const left = Math.ceil(Math.max(size.actualBoundingBoxLeft, 0)) + 1;
     const top = Math.ceil(size.actualBoundingBoxAscent) + 1;
-    pen.canvas.width = left + Math.ceil(size.actualBoundingBoxRight) + 1;
+    pen.canvas.width = left + Math.ceil(Math.max(size.actualBoundingBoxRight, size.width)) + 1;
     pen.canvas.height = top + Math.ceil(size.actualBoundingBoxDescent) + 1;
     // A canvas forgets its font when its size changes.
-    measure(line, options);
+    measure(line, baseline);
     pen.fillStyle = doc.getTextColor();
     pen.fillText(line, left, top);
+    const before = size.width * SHARE_BEFORE[align ?? 'left'];
     doc.addImage(
       pen.canvas,
       'PNG',
-      x - left / SHARPNESS,
+      x - (before + left) / SHARPNESS,
       y - top / SHARPNESS,
       pen.canvas.width / SHARPNESS,
       pen.canvas.height / SHARPNESS,

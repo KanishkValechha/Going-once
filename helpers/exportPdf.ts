@@ -48,10 +48,11 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
   supportEveryScript(doc);
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 40;
+  const textWidth = pageWidth - margin * 2;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(24);
-  const title: string[] = doc.splitTextToSize(summary.tournamentName, pageWidth - margin * 2);
+  const title: string[] = doc.splitTextToSize(summary.tournamentName, textWidth);
   const bandHeight = 124 + title.length * 28;
   doc.setFillColor(...ACCENT);
   doc.rect(0, 0, pageWidth, bandHeight, 'F');
@@ -79,18 +80,24 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
     doc.setTextColor(INK);
-    doc.text(team.name, margin, cursorY);
+    const teamName: string[] = doc.splitTextToSize(team.name, textWidth);
+    doc.text(teamName, margin, cursorY);
+    cursorY += (teamName.length - 1) * doc.getLineHeight();
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
     doc.setTextColor(MUTED);
-    const meta = [
-      team.captainName ? `Captain: ${team.captainName}` : 'No captain',
+    const captain = team.captainName ? `Captain: ${team.captainName}` : 'No captain';
+    const numbers = [
       `Players: ${team.playerCount}`,
       `Spent: ${formatAmount(team.spent)}`,
       `Left: ${formatAmount(team.remainingBudget)}`,
     ].join('     ');
-    doc.text(meta, margin, cursorY + 16);
+    const oneLine = `${captain}     ${numbers}`;
+    const details: string[] =
+      doc.getTextWidth(oneLine) <= textWidth ? [oneLine] : [...doc.splitTextToSize(captain, textWidth), numbers];
+    doc.text(details, margin, cursorY + 16);
+    cursorY += (details.length - 1) * doc.getLineHeight();
 
     autoTable(doc, {
       startY: cursorY + 26,
@@ -162,6 +169,6 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
   const safeName = summary.tournamentName
     .replace(/[^\p{L}\p{M}\p{N}\u200c\u200d_.-]+/gu, '-')
     .slice(0, 70)
-    .replace(/^-+|-+$/g, '');
+    .replace(/^[^\p{L}\p{N}]+|-+$/gu, '');
   doc.save(`${safeName || 'auction'}-results.pdf`);
 }
