@@ -30,6 +30,7 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   const form = useRef<HTMLFormElement>(null);
   const [answers, setAnswers] = useState(() => loadAnswers(userId));
   const [busy, setBusy] = useState(false);
+  const [isReading, setIsReading] = useState(false);
   /** The question somebody tried to pass with a wrong answer, and how often. */
   const [tried, setTried] = useState(NOT_TRIED);
   const { steps, index, isTooSoon, goTo, rewind } = useQuestions(answers);
@@ -71,7 +72,7 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   }
 
   function goOn() {
-    if (busy || isTooSoon()) return;
+    if (busy || isReading || isTooSoon()) return;
     if (problemWith(step, answers)) return setTried({ step, times: tries + 1 });
     if (isLast) void finish(toFormConfig(answers.signup, answers.sport ?? 'other'));
     else goTo(index + 1);
@@ -141,10 +142,13 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
           total={steps.length}
           answers={answers}
           change={change}
+          isReading={isReading}
+          setIsReading={setIsReading}
           problem={tries > 0 ? problemWith(step, answers) : null}
         />
         <QuestionButtons
           busy={busy}
+          isReading={isReading}
           isLast={isLast}
           onBack={index > 0 ? () => goTo(index - 1) : undefined}
           onSkip={usual ? () => skip(usual) : undefined}
@@ -168,7 +172,7 @@ function focusAnswer(form: HTMLFormElement) {
 function focusProblem(form: HTMLFormElement) {
   const inputs = [...form.querySelectorAll('input')];
   const wrong =
-    inputs.find((input) => input.ariaInvalid === 'true') ??
+    form.querySelector<HTMLElement>('[aria-invalid="true"]') ??
     inputs.find((input) => !input.value || !input.checkValidity());
   (wrong ?? inputs[0]).focus();
   // The buttons at the bottom of a small phone would cover it.

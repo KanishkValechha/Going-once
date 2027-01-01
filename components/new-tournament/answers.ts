@@ -135,7 +135,9 @@ function readCopy(userId: Id<'users'>): Answers {
   try {
     const copy = sessionStorage.getItem(PREFIX + userId);
     // One from before a deploy may not have every answer.
-    return copy === null ? BLANK : { ...BLANK, ...(JSON.parse(copy) as Partial<Answers>) };
+    if (copy === null) return BLANK;
+    const answers = JSON.parse(copy) as Partial<Answers>;
+    return { ...BLANK, ...answers, signup: { ...BLANK.signup, ...answers.signup } };
   } catch {
     return BLANK;
   }

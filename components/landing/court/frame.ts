@@ -24,7 +24,10 @@ export type Frame = Spot & {
   dt: number;
   /** For people who ask for less motion. */
   still: boolean;
+  /** The window. */
   size: Size;
+  /** The canvas, which on a phone goes on behind the address bar. */
+  canvas: Size;
   flight: Flight;
   /** How far the ball and camera are through the flight, eased. */
   flown: number;

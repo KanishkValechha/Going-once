@@ -1,12 +1,25 @@
 import type { RefObject } from 'react';
 import { clamp, ease, lerp, span } from '@/components/landing/kit';
 import { BEATS, FINAL_BEATS, OWN, beatAt, gameAt, hasScored, pose, type Spot } from '@/components/landing/story';
+import type { Blue } from '@/components/landing/court/blue';
 import type { Room } from '@/components/landing/court/frame';
 import { followScroll, type Asked, type Court } from '@/components/landing/followScroll';
-import { LEAVE, arriveAt, coveredBy, fromLine, keep, stopsOf, topOf } from '@/components/landing/scroll';
+import {
+  LEAVE,
+  arriveAt,
+  coveredBy,
+  fromLine,
+  keep,
+  measure,
+  stopsOf,
+  topOf,
+  topOfLogo,
+} from '@/components/landing/scroll';
 
 /** Seconds words take to fade. It runs on a clock, so wherever the page stops they are never left half there. */
 const FADE = 0.2;
+/** Seconds without a change before the drawing stops. Long enough for everything that eases into place to get there. */
+const QUIET = 1;
 
 type Page = {
   root: HTMLElement;
@@ -22,12 +35,11 @@ export type Showing = {
   game: number;
   scored: boolean;
   chase: number;
-  /** The upper of the two stops the ball is between, and whether it is on the way back up. Null while it is at one. */
-  between: { at: number; back: boolean } | null;
+  /** The way the ball is on, or was on last: the upper of the two stops it is between, and whether it is going back up. */
+  way: number;
+  back: boolean;
   covered: number;
   midway: boolean;
-  /** The page moved on its own scroll, not after a button. */
-  scrolled: boolean;
 };
 type Moment = {
   spot: Spot;
@@ -47,46 +59,68 @@ type Moment = {
   step: number;
 };
 
-/** How far past the words the plain blue behind them reaches at rest, in hundredths of the window's width. */
-function atRest(at: number) {
-  // A phone on its side has the circle right behind the first words. The later scenes stand close to theirs.
-  if (at === 0) return window.matchMedia('(max-height: 33.75rem)').matches ? 0 : -5;
-  return window.matchMedia('(max-width: 47.5rem), (max-height: 33.75rem)').matches ? -8 : -5;
+/** Lines on the screen to a tenth of a pixel, which is as far as anyone can see them move. */
+const roughly = (lines: object | null) => Object.values(lines ?? {}).map((line: number) => Math.round(line * 10));
+
+/** What is where in the window. Reading it makes the browser lay out the page, so not while scrolling. */
+function look(words: HTMLElement[], { root, canvas, bar, chapters, caption }: Page) {
+  const style = getComputedStyle(root);
+  const [first] = words;
+  const last = words[words.length - 1];
+  const small = window.matchMedia('(max-width: 47.5rem), (max-height: 33.75rem)').matches;
+  return {
+    window: { w: canvas.clientWidth, h: window.innerHeight },
+    canvas: { w: canvas.clientWidth, h: canvas.clientHeight },
+    vw: window.innerWidth / 100,
+    /** The words are below the court, not beside it. */
+    tall: window.innerHeight >= window.innerWidth,
+    /** The top of each stop's words. */
+    tops: words.map((el) => el.offsetTop),
+    lastBottom: last.offsetTop + last.offsetHeight,
+    /** Where the words end on a wide screen, and how far past that the blue behind them reaches at rest, in vw. */
+    side: first.offsetLeft + first.offsetWidth,
+    // A phone on its side has the circle right behind the first words. The later scenes stand close to theirs.
+    rest: words.map((_, at) => {
+      if (at === 0) return window.matchMedia('(max-height: 33.75rem)').matches ? 0 : -5;
+      return small ? -8 : -5;
+    }),
+    ceiling: bar.offsetHeight,
+    logoTop: topOfLogo(bar),
+    chaptersTop: chapters.getBoundingClientRect().top,
+    /** Where the court fades out on a tall screen between stops: above the caption, clear of the chapters. */
+    below: caption.offsetTop + 10,
+    /** The blue behind the logo: how far down it is solid, and how soon it is gone after that. */
+    lid: parseFloat(style.getPropertyValue('--bar')),
+    haze: parseFloat(style.getPropertyValue('--haze')),
+  };
 }
 
-/** Draws the court and fades the words as the page scrolls, until the function it returns is called. */
+/**
+ * Draws the court and fades the words as the page scrolls, and rests when nothing moves. `stop` ends it, and `wake` is
+ * for a change that comes from anything but a scroll.
+ */
 export function runCourt(
   court: Court,
-  { root, canvas, bar, chapters, caption }: Page,
+  page: Page,
   asked: Asked,
   sport: RefObject<string>,
   reduced: boolean,
   show: (showing: Showing) => void,
+  /** Called while the page moves on its own scroll, not after a button. */
+  onScrolled: () => void,
 ) {
+  const { root, bar, caption } = page;
   const sections = stopsOf(root);
   const words = sections.map((el) => el.querySelector<HTMLElement>('[data-words]')!);
   const footer = root.querySelector('footer')!;
 
-  // On a tall screen the court gets whatever is left between the logo and the words.
-  let tops: number[] = [];
-  let ceiling = 0;
-  /** Where the court fades out on a tall screen between stops: above the caption, clear of the chapters. */
-  let below = 0;
+  let layout = measure(root);
+  let view = look(words, page);
+  /** How many times the window has changed size. */
   let resized = 0;
-  const resize = () => {
-    court.resize(canvas.clientWidth, canvas.clientHeight);
-    resized++;
-    tops = words.map((el) => el.offsetTop);
-    ceiling = bar.offsetHeight;
-    below = caption.offsetTop + 10;
-  };
-  const sizes = new ResizeObserver(resize);
-  [canvas, bar, ...words].forEach((el) => sizes.observe(el));
-  resize();
+  let kept = keep(layout, window.scrollY);
+  const follow = followScroll(layout, court, asked, reduced);
 
-  const follow = followScroll(sections, court, asked, reduced);
-  let kept = keep(sections);
-  let heights = '';
   /** How far each stop's words have faded in, and the line shown between stops. */
   const shown = words.map(() => 0);
   let captioned = 0;
@@ -95,21 +129,35 @@ export function runCourt(
   /** How solid the plain blue behind the words is on a wide one. */
   let veil = 1;
   let first = true;
-  let last = performance.now();
+  let last = 0;
+  /** The next frame, or 0 while nothing moves. */
   let frame = 0;
-  let drawn = '';
-  let same = 0;
+  /** Everything the last picture was drawn from. */
+  let drawn: unknown[] = [];
+  /** Seconds since anything changed. */
+  let quiet = 0;
+  let way: Pick<Showing, 'way' | 'back'> = { way: 0, back: false };
 
-  /** A window that changes height changes how far everything is down the page, so go back to where it was. */
-  function stayPut() {
-    const now = sections.map((el) => el.offsetHeight).join();
-    if (now !== heights && heights) window.scrollTo({ top: topOf(sections, kept), behavior: 'instant' });
-    heights = now;
-    kept = keep(sections);
+  /** A window that changes size changes how far everything is down the page, so go back to where it was. */
+  function resize() {
+    const heights = layout.stops.map((stop) => stop.height).join();
+    layout = measure(root);
+    view = look(words, page);
+    if (layout.stops.map((stop) => stop.height).join() !== heights) {
+      window.scrollTo({ top: topOf(layout, kept), behavior: 'instant' });
+    }
+    resized++;
+    court.resize(view.window, view.canvas);
+    wake();
+  }
+  function wake() {
+    quiet = 0;
+    frame ||= requestAnimationFrame(draw);
   }
 
-  /** Moves the edges of the plain blue behind the words. Returns the part of a tall screen left for the court. */
-  function moveBlue({ spot, due, clear, others, instant, dt, step }: Moment): Room {
+  /** Moves the plain blue behind the words. Returns where it is, and the part of a tall screen left for the court. */
+  function moveBlue({ spot, due, clear, others, instant, dt, step }: Moment): { blue: Blue; room: Room } {
+    const { vw, tall, tops, side, rest, ceiling, below, lid, haze } = view;
     // Between stops the court takes the whole screen, once the words are out of its way.
     let floor = tops[due];
     if (clear) floor = others > 0.4 ? edge : below;
@@ -122,30 +170,34 @@ export function runCourt(
     const [near1, near2] = spot.at > 0 ? [0.6, 0.76] : [0.85, 1];
     // It only grows once the words are going, or it would cut into the court they are describing.
     const [far1, far2] = spot.at > 0 ? [0.1, 0.2] : [0, 0.1];
-    const least = lerp(atRest(spot.at), atRest(spot.at + 1), span(spot.leg, near1, near2));
+    const least = lerp(rest[spot.at], rest[spot.at + 1] ?? 0, span(spot.leg, near1, near2));
     const reach = lerp(least, 3, span(spot.leg, far1, far2) * (1 - span(spot.leg, near1, near2)));
     // With no words up there is nothing to protect, so the court runs the full width.
     veil = clamp(veil + (!clear || others > 0.3 ? step : -step));
 
-    root.style.setProperty('--edge', `${edge.toFixed(1)}px`);
-    root.style.setProperty('--soft', `${soft.toFixed(0)}px`);
-    root.style.setProperty('--reach', `${reach.toFixed(2)}vw`);
-    root.style.setProperty('--veil', ease(veil).toFixed(3));
-
-    // An open keyboard pushes the page up, so the court moves into what is still on screen.
-    return { top: Math.max(ceiling, (window.visualViewport?.offsetTop ?? 0) + 8), bottom: edge - gap };
+    const solid = side + reach * vw;
+    return {
+      blue: {
+        top: { solid: lid, gone: lid + haze },
+        below: tall ? { solid: edge - 4, gone: edge - soft } : null,
+        beside: tall ? null : { solid, gone: solid + 8 * vw, strength: ease(veil) },
+      },
+      // An open keyboard pushes the page up, so the court moves into what is still on screen.
+      room: { top: Math.max(ceiling, (window.visualViewport?.offsetTop ?? 0) + 8), bottom: edge - gap },
+    };
   }
 
-  function drawCourt(spot: Spot, place: number, time: number, dt: number, room: Room) {
-    const shot = [place, room.top.toFixed(1), room.bottom.toFixed(1), resized, sport.current].join();
-    // With nothing moving there is nothing to draw, which spares a phone's battery.
-    same = shot === drawn ? same + dt : 0;
-    if (reduced ? same === 0 : same < 1 || court.awake()) court.render(spot, time / 1000, dt, reduced, room);
+  function drawCourt(spot: Spot, place: number, time: number, dt: number, { blue, room }: ReturnType<typeof moveBlue>) {
+    const shot: unknown[] = [place, resized, sport.current, ...[room, blue.below, blue.beside].flatMap(roughly)];
+    // Still scenes have nothing that eases into place or moves on its own.
+    const moved = shot.some((part, i) => part !== drawn[i]);
+    if (moved || (!reduced && court.awake())) quiet = 0;
+    if (moved || !reduced) court.render(spot, time / 1000, dt, reduced, room, blue);
     drawn = shot;
   }
 
   function fadeWords({ spot, due, others, instant, landed, goal, step }: Moment) {
-    const portrait = window.innerHeight >= window.innerWidth;
+    const { tall, tops } = view;
     words.forEach((el, i) => {
       // New words wait for the old ones to go and, on a tall screen, for the floor to be back under them.
       // After a long jump they also wait for the ball to land and the scene to be whole.
@@ -153,9 +205,11 @@ export function runCourt(
         instant ||
         // Whoever got here with Tab has to see where they are at once.
         el.contains(document.activeElement) ||
-        (court.flown() > 0.9 && others < 0.05 && (portrait ? Math.abs(edge - tops[i]) < 60 : veil > 0.7));
-      if (i !== due) shown[i] = landed ? 0 : clamp(shown[i] - step);
-      else if (ready || shown[i] > 0) shown[i] = clamp(shown[i] + step);
+        (court.flown() > 0.9 && others < 0.05 && (tall ? Math.abs(edge - tops[i]) < 60 : veil > 0.7));
+      const was = shown[i];
+      if (i !== due) shown[i] = landed ? 0 : clamp(was - step);
+      else if (ready || was > 0) shown[i] = clamp(was + step);
+      if (shown[i] === was && !instant) return;
       const seen = ease(shown[i]);
       el.style.opacity = seen.toFixed(3);
       const gone = seen < 0.1;
@@ -177,27 +231,29 @@ export function runCourt(
     // Waiting on a whole stop, not on a control in it, it moves along with the page.
     const waiting = sections.findIndex((el) => el === document.activeElement);
     // The name form only exists for the visitor's own sport.
-    const naming = game !== OWN && root.querySelector('form')?.contains(document.activeElement);
+    const naming = game !== OWN && document.activeElement?.closest('[data-stop] form');
     if ((waiting >= 0 && waiting !== stop) || naming) sections[stop].focus({ preventScroll: true });
   }
 
   /** The footer slides over the last button, or the link to copy by hand, before the page has left it. */
   function coverLastWords(end: number) {
     const final = words[words.length - 1];
-    const under = end < final.getBoundingClientRect().bottom;
+    const under = end < view.lastBottom;
     if (under && !final.hasAttribute('data-covered') && final.contains(document.activeElement)) {
       footer.focus({ preventScroll: true });
     }
     final.toggleAttribute('data-covered', under);
   }
 
-  const draw = (time: number) => {
-    frame = requestAnimationFrame(draw);
-    // The first frame can be stamped before the scene was ready, so time never runs backwards.
+  function draw(time: number) {
+    // After a rest the first frame is an ordinary one, however long it was.
     const dt = clamp((time - last) / 1000, 0, 0.05);
     last = time;
-    stayPut();
-    const { place, goal, back, landed, scrolled } = follow(time, dt);
+    quiet += dt;
+    // Read once, before anything is written, so the browser never has to lay out the page twice.
+    const y = window.scrollY;
+    kept = keep(layout, y);
+    const { place, goal, back, landed, scrolled } = follow(layout, y, time, dt);
     const spot = reduced ? pose(fromLine(place)) : fromLine(place);
 
     // Words stay put and fade between stops. On a tall screen the court needs their space, so they go sooner
@@ -232,31 +288,48 @@ export function runCourt(
     const stop = !ends && arrived ? spot.at + 1 : spot.at;
     const game = gameAt(through(2)).index;
     moveFocus(stop, game);
-    const end = footer.getBoundingClientRect().top;
+    const end = layout.end - y;
     coverLastWords(end);
+    if (spot.leg > 0) way = { way: spot.at, back };
+    if (scrolled) onScrolled();
     show({
       stop,
       beat: reduced ? BEATS.length - 1 : beatAt(through(1)),
       game,
       scored: hasScored(through(2)),
       chase: FINAL_BEATS.findLastIndex((b) => through(3) >= b),
-      between: spot.leg > 0 ? { at: spot.at, back } : null,
-      covered: coveredBy(end, ceiling, chapters),
-      midway: words[0].hasAttribute('data-gone') && end > window.innerHeight * 0.7,
-      scrolled,
+      ...way,
+      covered: coveredBy(end, view.logoTop, view.chaptersTop),
+      midway: words[0].hasAttribute('data-gone') && end > view.window.h * 0.7,
     });
-  };
+    frame = quiet < QUIET ? requestAnimationFrame(draw) : 0;
+  }
+
+  const sizes = new ResizeObserver(resize);
+  [...sections, ...words, bar].forEach((el) => sizes.observe(el));
+  const listening = new AbortController();
+  const { signal } = listening;
+  window.addEventListener('resize', resize, { signal });
+  window.addEventListener('scroll', wake, { signal, passive: true });
+  // The keyboard moves the court, and whoever gets to words with Tab has to see them.
+  ['scroll', 'resize'].forEach((name) => window.visualViewport?.addEventListener(name, wake, { signal }));
+  root.addEventListener('focusin', wake, { signal });
+  court.resize(view.window, view.canvas);
   // From here on the words are pinned over each other, and the first frame hides all but one.
   root.dataset.live = '';
-  frame = requestAnimationFrame(draw);
+  wake();
 
-  return () => {
-    cancelAnimationFrame(frame);
-    delete root.dataset.live;
-    words.forEach((el) => {
-      el.style.removeProperty('opacity');
-      ['data-gone', 'data-faint', 'data-covered'].forEach((name) => el.removeAttribute(name));
-    });
-    sizes.disconnect();
+  return {
+    wake,
+    stop() {
+      cancelAnimationFrame(frame);
+      listening.abort();
+      sizes.disconnect();
+      delete root.dataset.live;
+      words.forEach((el) => {
+        el.style.removeProperty('opacity');
+        ['data-gone', 'data-faint', 'data-covered'].forEach((name) => el.removeAttribute(name));
+      });
+    },
   };
 }

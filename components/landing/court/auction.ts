@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { TEAMS, clamp, lerp, money, span } from '@/components/landing/kit';
 import { BEATS, BIDS, BOUNCE, HOP, LAST_BID, SOLD, beatAt } from '@/components/landing/story';
 import { BALL, type Builder } from '@/components/landing/court/builder';
@@ -60,7 +60,7 @@ export function buildAuction({ paint, type, fit, floorText, decal, box }: Builde
   // Where the names would be too small to read, only the letters, and larger. Only painted if a window needs them.
   let bareLids: typeof lids | null = null;
   const slabs = TEAMS.map((t, i) => {
-    const m = box(t.bg, undefined, lids[i]);
+    const m = box(t.bg, { on: 'top', map: lids[i] });
     m.position.set(...slabAt(i));
     m.scale.set(SLAB.w, 1, SLAB.d);
     stop.add(m);
@@ -89,15 +89,12 @@ export function buildAuction({ paint, type, fit, floorText, decal, box }: Builde
     const tight = size.w > size.h ? size.w < 600 : size.h < 500 || size.w < 350;
     const tops = tight ? (bareLids ??= TEAMS.map((t) => lid(t, true))) : lids;
     slabs.forEach((s, i) => {
-      const skin = (s.material as THREE.MeshBasicMaterial[])[2];
-      if (skin.map !== tops[i]) skin.map = tops[i];
+      s.wear(tops[i]);
       const want = SLAB_HEIGHT + (i === leader ? LIFT : 0);
       s.scale.y = still ? want : lerp(s.scale.y, want, 1 - Math.exp(-dt * 16));
     });
-    const p = prices[beat === SOLD ? BIDS.length : clamp(beat, 0, LAST_BID)];
-    if (price.material.map !== p) price.material.map = p;
-    const c = calls[clamp(beat - LAST_BID, 0, 3)];
-    if (call.material.map !== c) call.material.map = c;
+    price.material.map = prices[beat === SOLD ? BIDS.length : clamp(beat, 0, LAST_BID)];
+    call.material.map = calls[clamp(beat - LAST_BID, 0, 3)];
     const loud = beat === SOLD ? 1.6 : 1;
     // The caption lands once the ball has gone past, so the two never cross.
     call.material.opacity = at === 0 ? span(leg, 0.7, 0.84) : 1;

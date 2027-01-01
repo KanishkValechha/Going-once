@@ -5,6 +5,8 @@ import type { Builder } from '@/components/landing/court/builder';
 import { GAP, type Frame } from '@/components/landing/court/frame';
 
 const [royals, hawks, strikers] = TEAMS;
+/** The corners of one dash, as the two triangles it is drawn with. */
+const DASH = 6;
 
 /** The draw, painted along the way to the semifinal and again, with Royals through, on the way to the final. */
 function buildDraw({ paint, type, decal }: Builder, decided: boolean) {
@@ -57,51 +59,50 @@ function buildDraw({ paint, type, decal }: Builder, decided: boolean) {
 
 /** What is painted on the floor between the stops. */
 export function buildWay(builder: Builder, scene: THREE.Scene) {
-  const { flat, line } = builder;
+  const { line, lines } = builder;
   // Two sidelines run the whole way, with dashes between the stops. All of it shows only while the ball
   // is travelling, so nothing is painted under the words.
   const end = -(STOPS - 1) * GAP - 40;
-  const trail = flat('#fff', { depthWrite: false, transparent: true });
-  const sidelines = [line(-15.5, 60, -15.5, end, 0.36), line(15.5, 60, 15.5, end, 0.36)];
-  sidelines.forEach((l) => (l.material = trail));
-  scene.add(...sidelines);
-  const dashes = Array.from({ length: STOPS - 1 }, (_, i) =>
-    Array.from({ length: 7 }, (_, k) => line(0, -20 - k * 5 - i * GAP, 0, -22.4 - k * 5 - i * GAP, 0.36)),
-  );
-  // The two in the middle have the draw instead.
-  scene.add(...dashes[0], ...dashes[STOPS - 2]);
+  const sidelines = lines([line(-15.5, 60, -15.5, end, 0.36), line(15.5, 60, 15.5, end, 0.36)], { transparent: true });
+  // The two ways in the middle have the draw instead.
+  const dashes = [0, STOPS - 2].map((way) => ({
+    way,
+    set: Array.from({ length: 7 }, (_, k) =>
+      lines([line(0, -20 - k * 5 - way * GAP, 0, -22.4 - k * 5 - way * GAP, 0.36)]),
+    ),
+  }));
   // The line a long jump follows, over the courts it leaves out.
-  const route = Array.from({ length: Math.ceil(((STOPS - 1) * GAP) / 5) }, (_, k) =>
-    line(0, -k * 5, 0, -2.4 - k * 5, 0.36),
+  const route = lines(
+    Array.from({ length: Math.ceil(((STOPS - 1) * GAP) / 5) }, (_, k) => line(0, -k * 5, 0, -2.4 - k * 5, 0.36)),
+    { transparent: true },
   );
-  route.forEach((d) => (d.material = trail));
-  scene.add(...route);
+  scene.add(sidelines, ...dashes.flatMap(({ set }) => set), route);
   const draws = [false, true].map((decided) => buildDraw(builder, decided));
   scene.add(...draws);
 
   function show({ at, leg, flight, flown }: Frame) {
     const [near, far] = [Math.min(flight.from, at), Math.max(flight.from, at)];
     const cruising = flight.t < 1 && Math.abs(flight.look.z - -at * GAP) > GAP / 2 ? Math.sin(flown * Math.PI) : 0;
-    trail.opacity = Math.max(
+    const opacity = Math.max(
       cruising,
       // Gone before the words come in, so the near sideline never runs into them.
       at === 0 ? 1 - span(leg, 0.56, 0.74) : span(leg, 0.08, 0.2) * (1 - span(leg, 0.54, 0.7)),
     );
-    route.forEach((d, k) => {
-      const z = -k * 5;
-      // Only between the two courts, so it never crosses the one it left or the one it is going to.
-      d.visible = cruising > 0 && z < -near * GAP - 20 && z > -far * GAP + 16;
-    });
+    [sidelines, route].forEach((l) => (l.material.opacity = opacity));
+    sidelines.visible = opacity > 0;
+    // Only between the two courts, so it never crosses the one it left or the one it is going to.
+    route.visible = cruising > 0;
+    const first = Math.floor((near * GAP + 20) / 5) + 1;
+    const last = Math.ceil((far * GAP - 16) / 5) - 1;
+    route.geometry.setDrawRange(first * DASH, Math.max(0, last - first + 1) * DASH);
     // Leaving the first screen most of them are far off, so they come together. One or two alone look like a mistake.
-    const first = (k: number) => (at === 0 ? 0.27 + k * 0.012 : 0.08 + k * 0.07);
+    const from = (k: number) => (at === 0 ? 0.27 + k * 0.012 : 0.08 + k * 0.07);
     draws.forEach((m, i) => {
       m.material.opacity = at === i + 1 ? span(leg, 0.06, 0.2) * (1 - span(leg, 0.62, 0.78)) : 0;
       m.visible = m.material.opacity > 0;
     });
-    dashes.forEach((set, i) =>
-      set.forEach((d, k) =>
-        d.userData.grow(i === at ? span(leg, first(k), first(k) + 0.12) * (1 - span(leg, 0.66, 0.84)) : 0),
-      ),
+    dashes.forEach(({ way, set }) =>
+      set.forEach((d, k) => d.grow(way === at ? span(leg, from(k), from(k) + 0.12) * (1 - span(leg, 0.66, 0.84)) : 0)),
     );
   }
 

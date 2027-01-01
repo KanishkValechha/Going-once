@@ -46,7 +46,6 @@ export function Landing({ visitor }: { visitor: WayInState }) {
         Skip to content
       </button>
       <canvas ref={canvas} className={s.canvas} aria-hidden onPointerDown={court.kick} />
-      <div className={s.fade} aria-hidden />
       <p ref={caption} className={s.way} aria-hidden>
         {court.way}
       </p>

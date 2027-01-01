@@ -67,6 +67,9 @@ question. The files are in `components/new-tournament`: `answers.ts` has the ans
 - A playing role is picked from a dropdown that starts with the sport's own roles. "Add your own" adds any other question,
   starting as a dropdown with its choices in view. Both open in a dialog, so the question itself stays one screen.
 - The entry fee is a question of its own, so nobody shares a free form by mistake. Its picture has the real payment QR code.
+- `<PayTo>` asks where the fee goes, here and in "Edit the form". Uploading a QR code is the one big button. A UPI ID and a
+  phone number are links under it, and their fields only show once somebody wants them. We keep the ID and the name from the
+  code, never the picture. A phone number can't go in a QR code, so players copy it.
 - Show, don't explain. A picture uses the real rules: the highest bid from `convex/lib/budget.ts` and the next
   bid from `convex/lib/increment.ts`. When one of those changes, so does the picture.
 - Picking an answer never goes on by itself, because the picture shows what it means after the pick. It also never moves
@@ -195,6 +198,12 @@ in step across the stops, and only show what the app can do.
 - Scrolling plays the auction and the final, and their first step says so. Tab reaches a button in each ("Next call", "Next ball") that plays the same
   steps. It only shows while focused, on a row of its own.
 - On a wide screen the court sits beside the words. On a tall one it fits itself into the space above them.
+- On a phone `vh` is the screen without the address bar and `svh` the one with it. The canvas and the footer have to cover
+  the whole screen, so they use `vh`.
+- Phones have to scroll through this smoothly. So `runCourt.ts` measures the page when its size changes and not while it
+  scrolls, every picture goes to the graphics card before the court shows, and shadows on the floor are flat shapes
+  (`court/shade.ts`). The drawing rests a second after the last change: call `wake()` after changing the court without a
+  scroll, and have `awake()` in `scene.ts` say what still moves on its own.
 - three.js loads after the words. Until then they scroll past like any page, so import from `scene.ts` and `court/` only with `import()`,
   or as a type.
 - With reduced motion the court jumps between still scenes. Without WebGL, if a font or the court fails to load, or in a window too small to hold a scene and its
@@ -338,6 +347,7 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Nothing here yet                  | `<EmptyState>`                        |
 | List of choices to edit           | `<ChoiceList>`                        |
 | Share or edit the sign-up form    | `<InvitePlayers>`, `<SignupForm>`     |
+| Where the entry fee goes          | `<PayTo>`                             |
 | Squad size that fits the numbers  | `<FitSquads>`                         |
 | Still loading                     | `<LoadingNote>`, under a real band    |
 | Share a tournament                | `<ShareButton>`, `<ShareOptions>`     |
@@ -389,4 +399,5 @@ Follow it when another form gets that long.
 - **Captain**: who leads a team. Each team has one, so there are never more captains than teams.
 - **Title sponsor**: the one sponsor who comes first. Everyone else is just a sponsor, with no other levels.
 - **Sign-ups**: people who filled in the registration form. They become players once approved.
+- Add a description or a hint only when somebody would get stuck without it. A clear label or button needs none.
 - Use sentence case. Say points, not credits. Say sold and unsold, not won and passed.

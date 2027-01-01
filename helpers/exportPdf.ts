@@ -4,6 +4,7 @@ import { G, LOGO_BOX, LOGO_RATIO, ONE, WORDS } from '@/components/brand/paths';
 import type { Sponsor } from '@/components/sponsors/SponsorsProvider';
 import { formatAmount } from './format';
 import { drawSponsors } from './pdfSponsors';
+import { supportEveryScript } from './pdfText';
 
 /** Shape returned by `api.exports.auctionSummary`. */
 type AuctionSummary = {
@@ -45,16 +46,19 @@ const tableEnd = (doc: jsPDF) => (doc as unknown as { lastAutoTable: { finalY: n
 /**
  * Build and download the auction-results PDF: a blue heading, the title sponsor,
  * then one block per team (captain, spend, remaining budget, full roster table),
- * any unsold players and the other sponsors. Text is drawn natively so it stays crisp and selectable.
+ * any unsold players and the other sponsors. English stays crisp and selectable.
+ * `supportEveryScript` draws the names Helvetica can't.
  */
 export async function downloadAuctionPdf(summary: AuctionSummary, sponsors: Sponsor[]) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  supportEveryScript(doc);
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 40;
+  const textWidth = pageWidth - margin * 2;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(24);
-  const title: string[] = doc.splitTextToSize(summary.tournamentName, pageWidth - margin * 2);
+  const title: string[] = doc.splitTextToSize(summary.tournamentName, textWidth);
   const bandHeight = 124 + title.length * 28;
   doc.setFillColor(...ACCENT);
   doc.rect(0, 0, pageWidth, bandHeight, 'F');
@@ -78,27 +82,39 @@ export async function downloadAuctionPdf(summary: AuctionSummary, sponsors: Spon
   );
 
   for (const team of summary.teams) {
-    // Keep a team's heading with at least its first rows on the same page.
-    if (cursorY > doc.internal.pageSize.getHeight() - 120) {
-      doc.addPage();
-      cursorY = 56;
-    }
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.setTextColor(INK);
-    doc.text(team.name, margin, cursorY);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.setTextColor(MUTED);
-    const meta = [
-      team.captainName ? `Captain: ${team.captainName}` : 'No captain',
+    const captain = team.captainName ? `Captain: ${team.captainName}` : 'No captain';
+    const numbers = [
       `Players: ${team.playerCount}`,
       `Spent: ${formatAmount(team.spent)}`,
       `Left: ${formatAmount(team.remainingBudget)}`,
     ].join('     ');
-    doc.text(meta, margin, cursorY + 16);
+    const oneLine = `${captain}     ${numbers}`;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    const details: string[] =
+      doc.getTextWidth(oneLine) <= textWidth ? [oneLine] : [...doc.splitTextToSize(captain, textWidth), numbers];
+    const extraDetailsHeight = (details.length - 1) * doc.getLineHeight();
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    const teamName: string[] = doc.splitTextToSize(team.name, textWidth);
+    const extraNameHeight = (teamName.length - 1) * doc.getLineHeight();
+
+    // Keep a team's heading with at least its first rows on the same page.
+    if (cursorY + extraNameHeight + extraDetailsHeight > doc.internal.pageSize.getHeight() - 120) {
+      doc.addPage();
+      cursorY = 56;
+    }
+
+    doc.setTextColor(INK);
+    doc.text(teamName, margin, cursorY);
+    cursorY += extraNameHeight;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(MUTED);
+    doc.text(details, margin, cursorY + 16);
+    cursorY += extraDetailsHeight;
 
     autoTable(doc, {
       startY: cursorY + 26,
@@ -168,6 +184,11 @@ export async function downloadAuctionPdf(summary: AuctionSummary, sponsors: Spon
     });
   }
 
-  const safeName = summary.tournamentName.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
+  // Keeps the two invisible joiners some Indian names need. Cut short, because most devices allow 255 bytes and an
+  // Indian letter takes three.
+  const safeName = summary.tournamentName
+    .replace(/[^\p{L}\p{M}\p{N}\u200c\u200d_.-]+/gu, '-')
+    .slice(0, 70)
+    .replace(/^[^\p{L}\p{N}]+|[-\p{Cs}]+$/gu, '');
   doc.save(`${safeName || 'auction'}-results.pdf`);
 }

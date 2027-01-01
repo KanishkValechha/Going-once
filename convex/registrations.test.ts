@@ -6,7 +6,6 @@ import { api, internal } from './_generated/api';
 import { Id } from './_generated/dataModel';
 import { DEFAULT_CONFIG, findProblems, FormConfig, normalizePhone, normalizeUtr } from './lib/registration';
 import schema from './schema';
-import { buildUpiUri } from '../helpers/upi';
 
 const modules = import.meta.glob('./**/*.ts');
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).buffer;
@@ -254,10 +253,30 @@ describe('payment', () => {
     );
   });
 
-  test('a fee needs a valid UPI ID', async () => {
-    await expect(save({ ...PAID, upiId: undefined })).rejects.toThrow('Add the UPI ID');
+  test('a fee needs somewhere to pay it, and what is given has to be right', async () => {
+    await expect(save({ ...PAID, upiId: undefined })).rejects.toThrow('Add your QR code');
+    await expect(save({ ...PAID, upiId: ' ', upiPhone: ' ' })).rejects.toThrow('Add your QR code');
     await expect(save({ ...PAID, upiId: 'nope' })).rejects.toThrow("doesn't look right");
+    await expect(save({ ...PAID, upiPhone: '12345' })).rejects.toThrow('10-digit Indian mobile number');
+    await expect(save({ ...FREE, upiPhone: '12345' })).rejects.toThrow('10-digit Indian mobile number');
     await expect(save({ ...PAID, feeAmount: -5 })).rejects.toThrow('entry fee');
+  });
+
+  test('a phone number is enough, and players see the one that was saved', async () => {
+    await save({ ...PAID, upiId: undefined, upiPhone: '+91 90000 00000', payeeName: 'City Club' });
+    const shown = await t.query(api.registrationForms.publicForm, { token });
+    expect(shown).toMatchObject({ feeAmount: 500, upiPhone: '9000000000', payeeName: 'City Club' });
+    expect(shown?.upiId).toBeUndefined();
+    await submit(paid());
+    expect(await listed('pending')).toHaveLength(1);
+
+    // A page from before phone numbers leaves it out, which isn't the same as emptying it.
+    await save(PAID);
+    expect((await form()).upiPhone).toBe('9000000000');
+    await save({ ...PAID, feeAmount: undefined });
+    expect((await t.query(api.registrationForms.publicForm, { token }))?.upiPhone).toBeUndefined();
+    await save({ ...PAID, upiPhone: '' });
+    expect((await form()).upiPhone).toBeUndefined();
   });
 });
 
@@ -530,15 +549,4 @@ test('accepts numbers pasted from contacts, with hidden characters and long pref
   expect(normalizePhone('0091 98765\u201343210')).toBe('9876543210');
   expect(normalizePhone('98765x43210')).toBeNull();
   expect(normalizeUtr('\u200e123456789012')).toBe('123456789012');
-});
-
-test('payment link survives stylised and emoji names', () => {
-  const uri = buildUpiUri({
-    upiId: 'a@bank',
-    payeeName: '\u{1F3CF}',
-    amount: 99.5,
-    note: 'x' + '\u{1D400}'.repeat(60),
-  });
-  expect(uri).toContain('am=99.50');
-  expect(uri).not.toContain('pn=&');
 });

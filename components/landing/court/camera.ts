@@ -65,7 +65,7 @@ export function createCamera() {
   const other = new THREE.Vector3();
 
   /** Points it at the stop, or part of the way to the next one. */
-  function aim({ at, u, leg, size, flight, flown }: Frame, room: Room) {
+  function aim({ at, u, leg, size, canvas, flight, flown }: Frame, room: Room) {
     const wide = size.w / size.h;
     const v = viewAt(at, u, size);
     place(from, v.from, at);
@@ -105,7 +105,7 @@ export function createCamera() {
       camera.zoom = 1;
       // The bid rushes past the heading on the way in, so the court moves over to give it room.
       const aside = at === 0 ? Math.sin(leg * Math.PI) * 0.05 : 0;
-      camera.setViewOffset(size.w, size.h, -size.w * (lerp(0.225, 0.2, hero) + aside), 0, size.w, size.h);
+      camera.setViewOffset(size.w, size.h, -size.w * (lerp(0.225, 0.2, hero) + aside), 0, canvas.w, canvas.h);
     } else {
       camera.zoom = clamp((room.bottom - room.top) / (tall * size.w), 0.18, 1);
       // The columns stand on the floor, so to look centered they sit a little above the middle.
@@ -113,7 +113,7 @@ export function createCamera() {
       if (at === 2) low = leg;
       if (at === 3) low = 1 - leg;
       const middle = lerp(room.top, room.bottom, 0.55 - low * 0.03);
-      camera.setViewOffset(size.w, size.h, 0, size.h / 2 - middle, size.w, size.h);
+      camera.setViewOffset(size.w, size.h, 0, size.h / 2 - middle, canvas.w, canvas.h);
     }
   }
 

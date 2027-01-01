@@ -42,7 +42,8 @@ export const create = mutation({
 });
 
 /**
- * Replace the form's settings. Fields left out are cleared. `replaces` is the
+ * Replace the form's settings. Fields left out are cleared, except `upiPhone`:
+ * pages from before it existed don't know it is there. `replaces` is the
  * revision the organizer was looking at, so a save can't undo one they never
  * saw. Returns the new revision.
  */
@@ -54,7 +55,8 @@ export const save = mutation({
     const current = form.revision ?? 0;
     if (args.replaces !== current) fail('Someone else just saved this form. Save again to replace their changes.');
     const revision = current + 1;
-    await ctx.db.patch('registrationForms', form._id, { ...cleanConfig(args.config), revision });
+    const config = { ...args.config, upiPhone: args.config.upiPhone ?? form.upiPhone };
+    await ctx.db.patch('registrationForms', form._id, { ...cleanConfig(config), revision });
     return revision;
   },
 });
@@ -103,6 +105,8 @@ export const publicForm = query({
       description: form.description,
       feeAmount: form.feeAmount,
       upiId: form.upiId,
+      // Somebody's own number, so only players who have to pay get it.
+      upiPhone: form.feeAmount === undefined ? undefined : form.upiPhone,
       payeeName: form.payeeName,
       utrMode: form.utrMode,
       screenshotMode: form.screenshotMode,
