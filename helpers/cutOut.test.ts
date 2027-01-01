@@ -43,8 +43,8 @@ test('keeps a square that is the logo itself, with letters cut out of it', () =>
     row('.'.repeat(50)),
   ];
   const pixels = draw([...edge, ...letter, ...edge]);
-  // Specks of dirt on it don't change that.
-  for (const x of [20, 30, 220]) pixels.data.set(COLORS.g, (40 * 250 + x) * 4);
+  // Specks of dirt don't change that, on the square or on the middle of the O.
+  for (const x of [20, 125, 220]) pixels.data.set(COLORS.g, (40 * 250 + x) * 4);
   const found = cutOut(pixels)!;
   expect(found.box).toEqual({ x: 0, y: 0, width: 250, height: 105 });
   expect(hueOf(found.color)).toBe(hueOf('#c8141e'));

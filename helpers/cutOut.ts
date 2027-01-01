@@ -77,16 +77,17 @@ function clearSpecks({ data, width, height }: Pixels) {
 }
 
 /**
- * Whether a picture is a square of one colour with see-through letters in it: without that colour, nothing is `left`. The
- * square is the logo then, not its background.
+ * Whether a picture is a square of one colour with see-through letters in it: without that colour, nothing but dirt is
+ * `left`. The square is the logo then, not its background.
  */
 function isStencil(original: Uint8ClampedArray, left: Uint8ClampedArray, color: Rgb) {
   let hasHoles = false;
+  let others = 0;
   for (let i = 0; i < original.length; i += 4) {
-    if (left[i + 3] >= SOLID && !isNear(left, i, color, FLOOD_NOISE)) return false;
+    if (left[i + 3] >= SOLID && !isNear(left, i, color, FLOOD_NOISE)) others++;
     hasHoles ||= isSeeThrough(original, i);
   }
-  return hasHoles;
+  return hasHoles && others < (original.length / 4) * SPECK;
 }
 
 /** The part of the picture with something in it, or null if it is empty. */
