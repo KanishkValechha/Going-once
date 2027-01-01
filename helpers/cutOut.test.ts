@@ -51,8 +51,8 @@ test('finds a second colour only when there is clearly one', () => {
 });
 
 test('finds the colour of a large logo with fine stripes', () => {
-  const upright = draw(Array<string>(700).fill('rrrrw'.repeat(140)));
-  const flat = draw([...'rrrrw'.repeat(140)].map((letter) => letter.repeat(700)));
+  const upright = draw(Array<string>(700).fill('wrrrr'.repeat(140)));
+  const flat = draw([...'wrrrr'.repeat(140)].map((letter) => letter.repeat(700)));
   for (const pixels of [upright, flat]) {
     const found = cutOut(pixels)!;
     expect(found.isWhite).toBe(false);
