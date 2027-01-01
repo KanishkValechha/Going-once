@@ -65,7 +65,8 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   function change(patch: Partial<Answers>) {
     // The answers are already on their way, or the page was closed while it was still reading a picture.
     if (busy || !form.current) return;
-    save({ ...answers, ...patch });
+    // Not from `answers`: they can be from before a logo was read, and what was answered since then has to stay.
+    save({ ...loadAnswers(userId), ...patch });
   }
 
   function save(next: Answers) {

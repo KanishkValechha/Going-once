@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { Crest } from '@/components/kit/Crest';
 import { useKit } from '@/components/kit/KitProvider';
@@ -16,6 +16,7 @@ export function LogoField({
   busy,
   setBusy,
 }: {
+  /** Called once the picture is cut out. By then other answers may have changed, or the field may be gone. */
   onPick: (logo: PreparedLogo) => void | Promise<void>;
   onRemove: () => void;
   /** The logo isn't in place yet. Whoever uses it has to wait. */
@@ -26,18 +27,12 @@ export function LogoField({
   const input = useRef<HTMLInputElement>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
-  // Cutting it out takes a moment, and the name may be typed meanwhile.
-  const latest = useRef(onPick);
-  useEffect(() => {
-    latest.current = onPick;
-  }, [onPick]);
-
   async function pick(file: File) {
     setBusy(true);
     setFailure(null);
     try {
       const prepared = await prepareCrest(file);
-      if (prepared) await latest.current(prepared);
+      if (prepared) await onPick(prepared);
       else setFailure('There is nothing in that picture. Try another one.');
     } catch (e) {
       setFailure(errorMessage(e, 'Could not use that picture. Try a JPG or PNG.'));

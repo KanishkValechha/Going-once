@@ -23,14 +23,26 @@ function edgeOf({ width, height }: Pixels) {
   return edge;
 }
 
-/** The flat colour around a logo. Null if there is none, as in a photo or a picture that is already see-through. */
+const isSeeThrough = (data: Uint8ClampedArray, i: number) => data[i + 3] < 32;
+
+/** The flat colour around a logo. Null if there is none, as in a photo or around a logo that is already cut out. */
 function backgroundOf(pixels: Pixels): Rgb | null {
   const { data } = pixels;
-  for (let i = 3; i < data.length; i += 4) if (data[i] < 32) return null;
   const edge = edgeOf(pixels);
+  if (edge.some((i) => isSeeThrough(data, i))) return null;
   const middle = [0, 1, 2].map((c) => edge.map((i) => data[i + c]).sort((a, b) => a - b)[edge.length >> 1]) as Rgb;
   const flat = edge.filter((i) => isNear(data, i, middle, EDGE_NOISE)).length;
-  return flat / edge.length > 0.9 ? middle : null;
+  return flat / edge.length > 0.9 && !isStencil(data, middle) ? middle : null;
+}
+
+/** A square of one colour with see-through letters in it. There the square is the logo, not its background. */
+function isStencil(data: Uint8ClampedArray, color: Rgb) {
+  let hasHoles = false;
+  for (let i = 0; i < data.length; i += 4) {
+    if (isSeeThrough(data, i)) hasHoles = true;
+    else if (data[i + 3] >= SOLID && !isNear(data, i, color, FLOOD_NOISE)) return false;
+  }
+  return hasHoles;
 }
 
 /** Makes the background see-through, coming in from the edges so that the same colour inside the logo stays. */

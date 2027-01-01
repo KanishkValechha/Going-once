@@ -28,6 +28,17 @@ test('clears the white around a logo and keeps the white inside it', () => {
   expect(hueOf(found.color)).toBe(hueOf('#c8141e'));
 });
 
+test('clears the white around a logo that has a hole in it', () => {
+  const pixels = draw(['wwwwwww', 'wrrrrrw', 'wrr.rrw', 'wrrrrrw', 'wwwwwww']);
+  expect(cutOut(pixels)).toMatchObject({ box: { x: 1, y: 1, width: 5, height: 3 } });
+});
+
+test('keeps a square that is the logo itself, with letters cut out of it', () => {
+  const found = cutOut(draw(['rrrrr', 'r.r.r', 'rrrrr']))!;
+  expect(found.box).toEqual({ x: 0, y: 0, width: 5, height: 3 });
+  expect(hueOf(found.color)).toBe(hueOf('#c8141e'));
+});
+
 test('ignores the noise a photo app leaves in the white', () => {
   const pixels = draw(['wwwwww', 'wwggww', 'wwggww', 'wwwwww']);
   pixels.data.set([244, 250, 241], 4);
