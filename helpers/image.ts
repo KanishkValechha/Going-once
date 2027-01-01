@@ -1,4 +1,4 @@
-import { LIMITS } from '@/convex/lib/registration';
+import { IMAGE_BYTES } from '@/convex/lib/images';
 
 /**
  * Shrink a photo or screenshot to a JPEG small enough to submit. Phone photos
@@ -26,7 +26,7 @@ export async function compressImage(file: File, maxSide: number): Promise<Blob> 
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
-      if (blob && blob.size <= LIMITS.imageBytes) return blob;
+      if (blob && blob.size <= IMAGE_BYTES) return blob;
     }
     throw new Error('Image is still too large');
   } finally {

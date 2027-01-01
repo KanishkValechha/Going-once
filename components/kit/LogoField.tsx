@@ -7,7 +7,7 @@ import { useKit } from '@/components/kit/KitProvider';
 import { Button } from '@/components/ui/button';
 import { FieldError, invalidProps } from '@/components/ui/field';
 import { errorMessage } from '@/helpers/errors';
-import { prepareLogo, type PreparedLogo } from '@/helpers/prepareLogo';
+import { prepareCrest, type PreparedLogo } from '@/helpers/prepareCrest';
 
 /** One button to add a logo. Cutting it out and finding its colours happens here, before anybody has to wait for a save. */
 export function LogoField({
@@ -36,7 +36,7 @@ export function LogoField({
     setBusy(true);
     setFailure(null);
     try {
-      const prepared = await prepareLogo(file);
+      const prepared = await prepareCrest(file);
       if (prepared) await latest.current(prepared);
       else setFailure('There is nothing in that picture. Try another one.');
     } catch (e) {

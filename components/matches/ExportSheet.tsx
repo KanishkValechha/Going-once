@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { ImageDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { Logo } from '@/components/brand/Logo';
+import { SponsorSheet } from '@/components/sponsors/SponsorSheet';
+import { useSponsorsLoaded } from '@/components/sponsors/SponsorsProvider';
 import { Button } from '@/components/ui/button';
 import { downloadNodeAsPng } from '@/helpers/exportImage';
 import { nameFit } from '@/helpers/fit';
@@ -29,12 +31,13 @@ type Sheet = {
  */
 export function SaveImageButton({ title, detail, filename, top, narrow, children }: Sheet) {
   const [busy, setBusy] = useState(false);
+  const isReady = useSponsorsLoaded();
   return (
     <>
       <Button variant="secondary" disabled={busy} onClick={() => setBusy(true)}>
         <ImageDown /> {busy ? 'Saving…' : 'Save as image'}
       </Button>
-      {busy && (
+      {busy && isReady && (
         <ExportSheet
           title={title}
           detail={detail}
@@ -92,7 +95,9 @@ function ExportSheet({ title, detail, filename, top, narrow, onDone, children }:
           </div>
           {top && <div className="mt-8">{top}</div>}
         </div>
+        <SponsorSheet only="title" className={cn('border-b border-border px-6 py-5', !narrow && 'text-xl')} />
         <div className={cn('flex flex-col gap-8 p-10', narrow === 'list' && 'px-7 py-8')}>{children}</div>
+        <SponsorSheet only="others" className={cn('border-t border-border px-6 py-7', !narrow && 'text-xl')} />
       </div>
     </div>,
     document.body,

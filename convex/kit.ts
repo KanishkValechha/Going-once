@@ -4,7 +4,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx } from './_generated/server';
 import { requireTournamentAccess } from './lib/auth';
 import { areLogoDetails, kitOf, logoDetails, logoType, patternValidator } from './lib/kit';
-import { LIMITS } from './lib/registration';
+import { IMAGE_BYTES } from './lib/images';
 import { resolveViewer } from './lib/viewer';
 
 export const get = query({
@@ -39,7 +39,7 @@ export const saveLogo = action({
   handler: async (ctx, { tournamentId, image, ...details }): Promise<null> => {
     const type = logoType(image);
     if (!type || !areLogoDetails(details)) throw new ConvexError('That logo couldn’t be read. Try another picture.');
-    if (image.byteLength > LIMITS.imageBytes) throw new ConvexError('That logo is too large. Try another picture.');
+    if (image.byteLength > IMAGE_BYTES) throw new ConvexError('That logo is too large. Try another picture.');
     // Before anything is stored, so nobody can fill the storage of a tournament that isn't theirs.
     await ctx.runQuery(internal.kit.precheck, { tournamentId });
     const storageId = await ctx.storage.store(new Blob([image], { type }));

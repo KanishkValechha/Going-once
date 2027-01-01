@@ -18,6 +18,8 @@ import { useScorePad } from '@/components/matches/ScorePad';
 import { isWideTable, Standings } from '@/components/matches/StandingsTable';
 import { ShareButton } from '@/components/share/ShareButton';
 import { GateScreen } from '@/components/shell/Gate';
+import { SponsorBoards } from '@/components/sponsors/SponsorBoards';
+import { SponsorsProvider, useSponsors } from '@/components/sponsors/SponsorsProvider';
 import { SportProvider } from '@/components/sport/SportProvider';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
 import { LiveBadge } from '@/components/ui/badge';
@@ -35,6 +37,7 @@ type First = {
   bracket?: FunctionReturnType<typeof api.live.bracket>;
   kit?: FunctionReturnType<typeof api.kit.live>;
   scorer?: FunctionReturnType<typeof api.live.scorerAccess>;
+  sponsors?: FunctionReturnType<typeof api.sponsors.live>;
 };
 
 /**
@@ -53,10 +56,11 @@ export function LiveScreen({ token, startOnTable, ...props }: { token: string; s
   const liveKit = useQuery(api.kit.live, { token });
   const kit = liveKit === undefined ? first.kit : liveKit;
   const scorer = useQuery(api.live.scorerAccess, { token });
+  const sponsors = useQuery(api.sponsors.live, { token }) ?? first.sponsors;
   // Null is an answer here: this person may not score.
   const canScore = !!(scorer === undefined ? first.scorer : scorer);
 
-  if (!board || !ticker || !bracket || kit === undefined) return <LiveFrame />;
+  if (!board || !ticker || !bracket || !sponsors || kit === undefined) return <LiveFrame />;
   if (!bracket.valid || !board.valid || !kit) {
     return (
       <GateScreen
@@ -72,31 +76,33 @@ export function LiveScreen({ token, startOnTable, ...props }: { token: string; s
   return (
     <SportProvider sport={bracket.sport}>
       <TeamsProvider teams={board.teams}>
-        <KitProvider
-          kit={kitFor(name, kit)}
-          // On a phone the name has a row of its own in the header, when it is up there.
-          className="flex min-h-dvh flex-col [--header:calc(4.5rem+env(safe-area-inset-top))] lg:[--header:6rem] max-lg:has-data-header-name:[--header:calc(6.5rem+env(safe-area-inset-top))]"
-        >
-          {!matches ? (
-            <>
-              {/* The player is the headline during an auction, so the tournament steps back. */}
-              <LiveHeader name={name} isAuction share={shareTournament({ name, token, closed })} />
-              <LiveAuction ticker={ticker} board={board} />
-            </>
-          ) : (
-            <MatchPhase
-              token={token}
-              name={name}
-              data={matches}
-              board={board}
-              canScore={canScore}
-              connected={liveBracket !== undefined}
-              final={bracket.phase === 'completed'}
-              closed={closed}
-              startOnTable={startOnTable}
-            />
-          )}
-        </KitProvider>
+        <SponsorsProvider sponsors={sponsors}>
+          <KitProvider
+            kit={kitFor(name, kit)}
+            // On a phone the name has a row of its own in the header, when it is up there.
+            className="flex min-h-dvh flex-col [--header:calc(4.5rem+env(safe-area-inset-top))] lg:[--header:6rem] max-lg:has-data-header-name:[--header:calc(6.5rem+env(safe-area-inset-top))]"
+          >
+            {!matches ? (
+              <>
+                {/* The player is the headline during an auction, so the tournament steps back. */}
+                <LiveHeader name={name} isAuction share={shareTournament({ name, token, closed })} />
+                <LiveAuction ticker={ticker} board={board} />
+              </>
+            ) : (
+              <MatchPhase
+                token={token}
+                name={name}
+                data={matches}
+                board={board}
+                canScore={canScore}
+                connected={liveBracket !== undefined}
+                final={bracket.phase === 'completed'}
+                closed={closed}
+                startOnTable={startOnTable}
+              />
+            )}
+          </KitProvider>
+        </SponsorsProvider>
       </TeamsProvider>
     </SportProvider>
   );
@@ -203,6 +209,8 @@ function MatchPhase({
   ];
 
   const live = data.matches.some((m) => m.isLive);
+  const sponsors = useSponsors();
+  const hasTitle = sponsors.some((s) => s.isTitle);
   return (
     <>
       <LiveHeader
@@ -229,10 +237,15 @@ function MatchPhase({
         detail={playedLine(final ? total : done, total)}
         matches={data.matches}
         onSelect={onSelect}
-        className="max-w-none pt-2! lg:px-10 lg:pt-4! tv:pb-11"
+        // The boards take that room, except for what the shirt's hem and the title sponsor's tab need.
+        className={cn(
+          'max-w-none pt-2! lg:px-10 lg:pt-4!',
+          sponsors.length === 0 || hasTitle || champion ? 'tv:pb-11' : 'tv:pb-7',
+        )}
       >
         {champion && <ChampionBanner {...champion} stage />}
       </MatchBand>
+      <SponsorBoards className="lg:[--sponsors:min(8.5rem,12.5dvh)]" />
       {/* On a projector everything below the score is a third bigger. */}
       <main className="w-full flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12 tv:[zoom:1.3] tv:px-[1.9rem] tv:pt-7">
         {tab === 'squads' ? (

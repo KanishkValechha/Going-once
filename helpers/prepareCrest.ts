@@ -1,6 +1,6 @@
 import type { ObjectType } from 'convex/values';
 import type { logoDetails } from '@/convex/lib/kit';
-import { LIMITS } from '@/convex/lib/registration';
+import { IMAGE_BYTES } from '@/convex/lib/images';
 import { cutOut, type Pixels } from '@/helpers/cutOut';
 
 /** Big enough to find the edges in, and quick on a cheap phone. */
@@ -17,7 +17,7 @@ export type PreparedLogo = { image: string } & ObjectType<typeof logoDetails>;
  * Turns whatever picture an organizer has into a sticker of the logo: cut out of its background, with a white edge, so
  * that it stands out on cloth of any colour. Null if the picture is empty.
  */
-export async function prepareLogo(file: File): Promise<PreparedLogo | null> {
+export async function prepareCrest(file: File): Promise<PreparedLogo | null> {
   const picture = await draw(file);
   const pixels = picture.getImageData(0, 0, picture.canvas.width, picture.canvas.height);
   const found = cutOut(pixels as Pixels);
@@ -87,7 +87,7 @@ function drawEdge(context: CanvasRenderingContext2D, edge: number, drawShape: ()
 function save(canvas: HTMLCanvasElement): string {
   const image = canvas.toDataURL('image/webp', 0.9);
   // Four letters for every three bytes.
-  if (image.length * 0.75 > LIMITS.imageBytes) throw new Error('The logo is too large');
+  if (image.length * 0.75 > IMAGE_BYTES) throw new Error('The logo is too large');
   return image;
 }
 

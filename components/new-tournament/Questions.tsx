@@ -13,7 +13,7 @@ import { readDraft } from '@/components/sport/RulesFields';
 import { NewTournamentFrame } from '@/components/shell/Frames';
 import { useConfirm } from '@/components/ui/confirm';
 import { attempt } from '@/helpers/errors';
-import { logoToSend } from '@/helpers/prepareLogo';
+import { logoToSend } from '@/helpers/prepareCrest';
 import { same } from '@/helpers/useEdits';
 import { BLANK, loadAnswers, problemWith, startSending, storeAnswers, usualAnswer, type Answers } from './answers';
 import { Picture } from './Picture';

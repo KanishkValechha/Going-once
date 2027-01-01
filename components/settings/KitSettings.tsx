@@ -12,7 +12,7 @@ import { useConfirm } from '@/components/ui/confirm';
 import { PATTERNS, type Pattern } from '@/convex/lib/kit';
 import { attempt } from '@/helpers/errors';
 import { kitFor } from '@/helpers/kit';
-import { logoToSend, type PreparedLogo } from '@/helpers/prepareLogo';
+import { logoToSend, type PreparedLogo } from '@/helpers/prepareCrest';
 import { cn } from '@/lib/utils';
 
 const PATTERN_LABEL: Record<Pattern, string> = {

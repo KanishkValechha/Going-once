@@ -3,7 +3,7 @@ import { convexTest } from 'convex-test';
 import { beforeEach, expect, test } from 'vitest';
 import { api } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import { LIMITS } from './lib/registration';
+import { IMAGE_BYTES } from './lib/images';
 import schema from './schema';
 
 const modules = import.meta.glob('./**/*.ts');
@@ -82,7 +82,7 @@ test.each([
 });
 
 test('refuses a picture that is too large', async () => {
-  const image = new Uint8Array(LIMITS.imageBytes + 1);
+  const image = new Uint8Array(IMAGE_BYTES + 1);
   image.set(new Uint8Array(PNG));
   await expect(save(organizer(), { image: image.buffer })).rejects.toThrow('too large');
   expect(await fileCount()).toBe(0);

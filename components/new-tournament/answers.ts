@@ -5,7 +5,7 @@ import { amountProblem } from '@/convex/lib/amounts';
 import { SPORTS, rulesProblem, type Sport } from '@/convex/lib/sports';
 import { formatAmount } from '@/helpers/format';
 import { kitFor } from '@/helpers/kit';
-import type { PreparedLogo } from '@/helpers/prepareLogo';
+import type { PreparedLogo } from '@/helpers/prepareCrest';
 
 /** What has been answered so far. Numbers stay as typed until the tournament is created. */
 export type Answers = {

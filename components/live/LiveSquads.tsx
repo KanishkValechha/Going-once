@@ -5,6 +5,7 @@ import type { FunctionReturnType } from 'convex/server';
 import { ChevronRight } from 'lucide-react';
 import type { api } from '@/convex/_generated/api';
 import { RosterSheet } from '@/components/auction/RosterSheet';
+import { useSponsors } from '@/components/sponsors/SponsorsProvider';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { formatAmount } from '@/helpers/format';
 import { cn } from '@/lib/utils';
@@ -20,12 +21,14 @@ export function LiveSquads({ board, stage = false }: { board: Board; stage?: boo
 
   // Seven squads or more get tighter rows, so a projector still shows every one of them.
   const roomy = stage && board.teams.length <= 6;
-  // More than that go down to one line each, sooner on a shorter window.
+  // More than that go down to one line each, sooner on a shorter window. The sponsors' boards take the room of two.
+  const hasBoards = useSponsors().length > 0;
+  const rows = board.teams.length + (hasBoards ? 2 : 0);
   const oneLine = !stage
     ? null
-    : board.teams.length > 10
+    : rows > 10
       ? { hide: 'tv:hidden', show: 'tv:inline' }
-      : board.teams.length > 8
+      : rows > 8
         ? { hide: 'tv:[@media(max-height:1000px)]:hidden', show: 'tv:[@media(max-height:1000px)]:inline' }
         : null;
   const open = board.teams.find((t) => t._id === openId) ?? null;
@@ -42,8 +45,8 @@ export function LiveSquads({ board, stage = false }: { board: Board; stage?: boo
                 'flex min-h-16 w-full items-center gap-3 ruled-row py-2.5 text-left transition-colors -outline-offset-3 hover:bg-court-tint',
                 roomy && '2xl:min-h-24 2xl:gap-4',
                 // The window without the header and the title, shared out. The list is zoomed 1.4 times there.
-                stage && 'tv:min-h-[min(6rem,calc((100dvh-14rem)/var(--squads)/1.4))] tv:py-1',
-                board.teams.length > 10 && stage && 'tv:py-0',
+                stage && 'tv:min-h-[min(6rem,calc((100dvh-14rem-var(--sponsors,0px))/var(--squads)/1.4))] tv:py-1',
+                stage && rows > 10 && 'tv:py-0',
               )}
             >
               <TeamBib
@@ -51,7 +54,7 @@ export function LiveSquads({ board, stage = false }: { board: Board; stage?: boo
                 name={t.name}
                 className={cn(
                   roomy && '2xl:size-14 2xl:rounded-lg 2xl:pt-1.5 2xl:text-lg',
-                  stage && board.teams.length > 10 && 'tv:size-7 tv:text-[0.625rem]',
+                  stage && rows > 10 && 'tv:size-7 tv:text-[0.625rem]',
                 )}
               />
               <span className="min-w-0 flex-1">
@@ -66,7 +69,13 @@ export function LiveSquads({ board, stage = false }: { board: Board; stage?: boo
                 </span>
               )}
               <span className="shrink-0 text-right">
-                <span className={cn('figure block text-xl lg:text-2xl', roomy && '2xl:text-4xl')}>
+                <span
+                  className={cn(
+                    'figure block text-xl lg:text-2xl',
+                    roomy && '2xl:text-4xl',
+                    stage && hasBoards && rows > 10 && 'tv:leading-none',
+                  )}
+                >
                   {formatAmount(t.remainingBudget)}
                 </span>
                 <span className={cn('block text-[0.8125rem] text-muted-foreground', oneLine?.hide)}>points left</span>

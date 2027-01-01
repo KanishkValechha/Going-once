@@ -5,6 +5,7 @@ import { requireTournamentAccess } from './lib/auth';
 import { kitOf } from './lib/kit';
 import { cleanConfig, DEFAULT_CONFIG, fail, formConfigValidator, isFull } from './lib/registration';
 import { getFormByTournament, insertForm, newFormToken } from './lib/registrationStore';
+import { listSponsors } from './lib/sponsors';
 
 async function requireForm(ctx: MutationCtx, tournamentId: Id<'tournaments'>) {
   return (await getFormByTournament(ctx, tournamentId)) ?? fail('Set up the registration form first.');
@@ -114,6 +115,7 @@ export const publicForm = query({
       roleField: form.roleField,
       customFields: form.customFields,
       kit: await kitOf(ctx, tournament),
+      sponsors: await listSponsors(ctx, tournament._id),
     };
   },
 });

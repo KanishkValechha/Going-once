@@ -6,6 +6,9 @@ import { CallTrack } from '@/components/auction/CallTrack';
 import { ResultStamp } from '@/components/auction/ResultStamp';
 import { Shirt } from '@/components/kit/Shirt';
 import { LiveSquads, type Board } from '@/components/live/LiveSquads';
+import { SponsorBoards } from '@/components/sponsors/SponsorBoards';
+import { useSponsors } from '@/components/sponsors/SponsorsProvider';
+import { SponsorSheet } from '@/components/sponsors/SponsorSheet';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { figureFit, nameFit, nameWidth } from '@/helpers/fit';
@@ -19,9 +22,25 @@ type Ticker = FunctionReturnType<typeof api.auction.liveTicker>;
  * squads alongside on a projector or TV.
  */
 export function LiveAuction({ ticker, board }: { ticker: Ticker; board: Board }) {
+  // Between players the sponsors get the stage itself.
+  const between = ticker.phase === 'idle' || ticker.phase === 'invalid';
+  const hasBoards = useSponsors().length > 0 && !between;
   return (
-    <main className="grid flex-1 lg:-mt-(--header) lg:bg-court max-lg:content-start lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem] tv:grid-cols-[minmax(0,1fr)_42rem]">
-      <Stage ticker={ticker} />
+    <main
+      className={cn(
+        'grid flex-1 -mt-(--header) lg:bg-court max-lg:content-start lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem] tv:grid-cols-[minmax(0,1fr)_42rem]',
+        // The title sponsor's tab stands on the boards, so the stage leaves room for it under the call.
+        hasBoards &&
+          '[--stage-bottom:2.5rem] lg:[--sponsors:min(9.5rem,14dvh)] lg:[--stage-top:min(1.5rem,5dvh-1.625rem)]',
+      )}
+    >
+      {/* From `lg` up it stays the height of the window, however long the list of squads beside it gets. */}
+      <div className="lg:sticky lg:top-0 lg:h-[calc(100dvh-var(--sponsors,0px))] lg:self-start lg:[container-type:size]">
+        <Stage ticker={ticker} />
+      </div>
+      <SponsorBoards
+        className={cn('lg:sticky lg:bottom-0 lg:z-10 lg:col-span-2 lg:row-start-2', between && 'lg:hidden')}
+      />
       <section className="bg-background px-4 py-6 sm:px-6 lg:mt-(--header) lg:px-8">
         <div className="tv:[zoom:1.4]">
           <h2 className="heading mb-3 text-2xl">Squads</h2>
@@ -48,9 +67,9 @@ function announce(t: Ticker): string {
   return `${t.leadingTeam.name} lead at ${formatAmount(t.currentBid)}.${call}`;
 }
 
-// From `lg` up it stays the height of the window, however long the list of squads beside it gets.
+// Sizes in `cqh` are shares of the stage, so all of it still fits when the sponsors' boards take some of the window.
 const STAGE =
-  'lg:sticky lg:top-0 lg:h-dvh lg:self-start court flex flex-col px-4 max-lg:-mt-(--header) pt-[calc(var(--header)+0.75rem)] pb-8 sm:px-6 sm:pb-10 lg:px-10 lg:pt-[calc(var(--header)+1.5rem)]';
+  'court lg:h-full flex flex-col px-4 pt-[calc(var(--header)+0.75rem)] pb-[var(--stage-bottom,2rem)] sm:px-6 sm:pb-[var(--stage-bottom,2.5rem)] lg:px-10 lg:pt-[calc(var(--header)+var(--stage-top,1.5rem))]';
 /** Between the name in the header and the squads. */
 const COLLAR = 'lg:left-[64%]';
 
@@ -63,6 +82,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
         <p className="max-w-md text-lg text-white/85 lg:max-w-2xl lg:text-2xl">
           Bids show up here the moment they’re called.
         </p>
+        <SponsorSheet className="mt-[2cqh] rounded-2xl px-[2em] py-[1.25em] text-[min(1.75rem,2.3cqh,2.4cqw)] max-lg:hidden" />
       </section>
     );
   }
@@ -74,7 +94,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
     const buyer = ticker.soldTeam?.name ?? '';
     return (
       <section
-        className={`${STAGE} items-center justify-center gap-7 text-center max-lg:pt-[calc(var(--header)+2.5rem)] max-lg:pb-10 lg:gap-[min(2rem,3.5dvh)]`}
+        className={`${STAGE} items-center justify-center gap-7 text-center max-lg:pt-[calc(var(--header)+2.5rem)] max-lg:pb-10 lg:gap-[min(2rem,3.5cqh)]`}
       >
         <Shirt collar={COLLAR} />
         <div className="@container flex w-full flex-col items-center gap-3 lg:gap-5 tv:flex-row tv:justify-center tv:gap-9">
@@ -90,7 +110,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
           <h2
             style={nameFit(player.name)}
             className={cn(
-              'display text-[min(2.25rem,var(--name-fit))] lg:text-[min(3.75rem,7dvh,var(--name-fit))] tv:text-left tv:text-[min(6rem,9dvh,calc(var(--name-fit)-1rem))]',
+              'display text-[min(2.25rem,var(--name-fit))] lg:text-[min(3.75rem,7cqh,var(--name-fit))] tv:text-left tv:text-[min(6rem,9cqh,calc(var(--name-fit)-1rem))]',
               // One word to a line, so a long first and last name still sit centred beside the photo.
               long && player.name.trim().split(/\s+/).length === 2 && 'tv:w-min',
             )}
@@ -103,15 +123,15 @@ function Stage({ ticker }: { ticker: Ticker }) {
           sold={ticker.sold}
           className={
             ticker.sold
-              ? 'text-7xl lg:text-[min(8rem,14dvh)] tv:text-[min(12rem,17.5dvh)]'
-              : 'text-[clamp(2.5rem,13.5vw,4.5rem)] lg:text-8xl 2xl:text-9xl tv:text-[min(11rem,17.5dvh)]'
+              ? 'text-7xl lg:text-[min(8rem,14cqh)] tv:text-[min(12rem,17.5cqh)]'
+              : 'text-[clamp(2.5rem,13.5vw,4.5rem)] lg:text-8xl 2xl:text-9xl tv:text-[min(11rem,17.5cqh)]'
           }
         />
         {ticker.sold && (
           <div className="@container flex w-full flex-col items-center gap-4 lg:gap-6">
             <p
               style={figureFit(formatAmount(ticker.soldPrice))}
-              className="figure text-[calc(6rem*var(--fit))] leading-[0.85]! font-black! lg:text-[calc(clamp(8rem,24dvh,16rem)*var(--fit))] tv:text-[calc(min(17rem,25dvh)*var(--fit))]"
+              className="figure text-[calc(6rem*var(--fit))] leading-[0.85]! font-black! lg:text-[calc(clamp(8rem,24cqh,16rem)*var(--fit))] tv:text-[calc(min(17rem,25cqh)*var(--fit))]"
             >
               {formatAmount(ticker.soldPrice)}
             </p>
@@ -119,12 +139,12 @@ function Stage({ ticker }: { ticker: Ticker }) {
               <TeamBib
                 name={ticker.soldTeam?.name}
                 size="lg"
-                className="lg:size-20 lg:rounded-xl lg:pt-2 lg:text-2xl tv:size-[min(6rem,10dvh)] tv:rounded-2xl tv:pt-3 tv:text-3xl"
+                className="lg:size-20 lg:rounded-xl lg:pt-2 lg:text-2xl tv:size-[min(6rem,10cqh)] tv:rounded-2xl tv:pt-3 tv:text-3xl"
               />
               {/* The bib takes about a seventh of the row. The name shrinks a little to stay on one line in the rest. */}
               <span
                 style={nameFit(buyer)}
-                className="heading text-left text-[min(1.5rem,calc(var(--name-fit)*0.8))] lg:text-[min(3rem,calc(var(--name-fit)*0.8),max(2rem,calc(var(--line-fit)*0.85)))] tv:text-[min(4.5rem,7.5dvh,calc(var(--name-fit)*0.85),max(2.75rem,calc(var(--line-fit)*0.85)))]"
+                className="heading text-left text-[min(1.5rem,calc(var(--name-fit)*0.8))] lg:text-[min(3rem,calc(var(--name-fit)*0.8),max(2rem,calc(var(--line-fit)*0.85)))] tv:text-[min(4.5rem,7.5cqh,calc(var(--name-fit)*0.85),max(2.75rem,calc(var(--line-fit)*0.85)))]"
               >
                 {buyer}
               </span>
@@ -144,12 +164,12 @@ function Stage({ ticker }: { ticker: Ticker }) {
         <AvatarImage
           src={player.imageUrl}
           name={player.name}
-          className="size-20 rounded-xl text-3xl lg:size-[min(10rem,16dvh)] lg:text-6xl"
+          className="size-20 rounded-xl text-3xl lg:size-[min(10rem,16cqh)] lg:text-6xl"
         />
         <div className="@container min-w-0 flex-1">
           <h2
             style={nameFit(player.name)}
-            className="display text-[min(1.875rem,var(--name-fit))] lg:text-[min(3.75rem,8dvh,var(--name-fit))] xl:text-[min(4.5rem,8dvh,var(--name-fit))]"
+            className="display text-[min(1.875rem,var(--name-fit))] lg:text-[min(3.75rem,8cqh,var(--name-fit))] xl:text-[min(4.5rem,8cqh,var(--name-fit))]"
           >
             {player.name}
           </h2>
@@ -157,7 +177,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col justify-center py-7 lg:py-[min(1.5rem,2dvh)]">
+      <div className="flex flex-1 flex-col justify-center py-7 lg:py-[min(1.5rem,2cqh)]">
         <p className="text-lg text-white/90 lg:text-2xl tv:text-4xl">
           {ticker.leadingTeam ? 'Current bid' : 'No bids yet, opens at'}
         </p>
@@ -165,19 +185,19 @@ function Stage({ ticker }: { ticker: Ticker }) {
           key={ticker.currentBid ?? 'none'}
           style={figureFit(amount)}
           className={cn(
-            'figure animate-bid-pop text-[calc(clamp(6rem,33vw,9rem)*var(--fit))] font-black! proportional-nums! lg:mt-2 lg:text-[calc(clamp(8rem,min(17vw,30dvh),20rem)*var(--fit))] lg:leading-[0.9]!',
+            'figure animate-bid-pop text-[calc(clamp(6rem,33vw,9rem)*var(--fit))] font-black! proportional-nums! lg:mt-2 lg:text-[calc(clamp(8rem,min(17vw,30cqh),20rem)*var(--fit))] lg:leading-[0.9]!',
             ticker.currentBid !== null && 'text-ball',
           )}
         >
           {amount}
         </p>
-        <div className="mt-4 flex min-h-14 items-center gap-3 lg:mt-[min(1.5rem,2dvh)] lg:min-h-[min(5rem,10dvh)] lg:gap-5">
+        <div className="mt-4 flex min-h-14 items-center gap-3 lg:mt-[min(1.5rem,2cqh)] lg:min-h-[min(5rem,10cqh)] lg:gap-5">
           {ticker.leadingTeam && (
             <>
               <TeamBib
                 name={ticker.leadingTeam.name}
                 size="lg"
-                className="lg:size-[min(5rem,10dvh)] lg:pt-2 lg:text-2xl tv:size-[min(6rem,10dvh)] tv:text-3xl"
+                className="lg:size-[min(5rem,10cqh)] lg:pt-2 lg:text-2xl tv:size-[min(6rem,10cqh)] tv:text-3xl"
               />
               <p className="heading min-w-0 text-2xl break-words lg:text-5xl tv:text-6xl">{ticker.leadingTeam.name}</p>
             </>

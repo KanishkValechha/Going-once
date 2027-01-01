@@ -10,6 +10,8 @@ import { KitProvider } from '@/components/kit/KitProvider';
 import { RegistrationForm, storeDraft, unconfirmedSubmission } from '@/components/registration/RegistrationForm';
 import { Band, PageBody } from '@/components/shell/Band';
 import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
+import { SponsorBoards } from '@/components/sponsors/SponsorBoards';
+import { SponsorsProvider } from '@/components/sponsors/SponsorsProvider';
 import { SportProvider } from '@/components/sport/SportProvider';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -136,6 +138,9 @@ function Page({ form, closes, children }: { form: PublicForm; closes?: string | 
             {fee} {closes}
           </p>
         </Band>
+        <SponsorsProvider sponsors={form.sponsors}>
+          <SponsorBoards className="lg:[--sponsors:7rem]" />
+        </SponsorsProvider>
         <main>
           <PageBody className="pb-12">{children}</PageBody>
         </main>
