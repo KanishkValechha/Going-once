@@ -11,9 +11,11 @@
 import type * as auction from "../auction.js";
 import type * as bracket from "../bracket.js";
 import type * as exports from "../exports.js";
+import type * as kit from "../kit.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_budget from "../lib/budget.js";
 import type * as lib_increment from "../lib/increment.js";
+import type * as lib_kit from "../lib/kit.js";
 import type * as lib_limits from "../lib/limits.js";
 import type * as lib_players from "../lib/players.js";
 import type * as lib_registration from "../lib/registration.js";
@@ -39,9 +41,11 @@ declare const fullApi: ApiFromModules<{
   auction: typeof auction;
   bracket: typeof bracket;
   exports: typeof exports;
+  kit: typeof kit;
   "lib/auth": typeof lib_auth;
   "lib/budget": typeof lib_budget;
   "lib/increment": typeof lib_increment;
+  "lib/kit": typeof lib_kit;
   "lib/limits": typeof lib_limits;
   "lib/players": typeof lib_players;
   "lib/registration": typeof lib_registration;

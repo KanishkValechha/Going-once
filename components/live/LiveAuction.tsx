@@ -4,8 +4,7 @@ import type { FunctionReturnType } from 'convex/server';
 import type { api } from '@/convex/_generated/api';
 import { CallTrack } from '@/components/auction/CallTrack';
 import { ResultStamp } from '@/components/auction/ResultStamp';
-import { CourtLines } from '@/components/brand/CourtLines';
-import { Watermark } from '@/components/brand/Logo';
+import { Shirt } from '@/components/kit/Shirt';
 import { LiveSquads, type Board } from '@/components/live/LiveSquads';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
@@ -51,13 +50,15 @@ function announce(t: Ticker): string {
 
 // From `lg` up it stays the height of the window, however long the list of squads beside it gets.
 const STAGE =
-  'lg:sticky lg:top-0 lg:h-dvh lg:self-start court flex flex-col px-4 pt-4 pb-6 sm:px-6 sm:pb-8 lg:px-10 lg:pt-[calc(var(--header)+1.5rem)] lg:pb-8';
+  'lg:sticky lg:top-0 lg:h-dvh lg:self-start court flex flex-col px-4 max-lg:-mt-(--header) pt-[calc(var(--header)+0.75rem)] pb-8 sm:px-6 sm:pb-10 lg:px-10 lg:pt-[calc(var(--header)+1.5rem)]';
+/** Between the name in the header and the squads. */
+const COLLAR = 'lg:left-[64%] tv:left-1/2';
 
 function Stage({ ticker }: { ticker: Ticker }) {
   if (ticker.phase === 'idle' || ticker.phase === 'invalid') {
     return (
       <section className={`${STAGE} min-h-80 items-center justify-center gap-5 text-center`}>
-        <Watermark />
+        <Shirt collar={COLLAR} />
         <h2 className="display text-4xl lg:text-7xl">Next player soon</h2>
         <p className="max-w-md text-lg text-white/85 lg:max-w-2xl lg:text-2xl">
           Bids show up here the moment they’re called.
@@ -73,9 +74,9 @@ function Stage({ ticker }: { ticker: Ticker }) {
     const buyer = ticker.soldTeam?.name ?? '';
     return (
       <section
-        className={`${STAGE} items-center justify-center gap-7 text-center max-lg:py-10 lg:gap-[min(2rem,3.5dvh)]`}
+        className={`${STAGE} items-center justify-center gap-7 text-center max-lg:pt-[calc(var(--header)+2.5rem)] max-lg:pb-10 lg:gap-[min(2rem,3.5dvh)]`}
       >
-        <CourtLines className="size-60 xl:size-60" />
+        <Shirt collar={COLLAR} />
         <div className="@container flex w-full flex-col items-center gap-3 lg:gap-5 tv:flex-row tv:justify-center tv:gap-9">
           <AvatarImage
             src={player.imageUrl}
@@ -138,7 +139,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
 
   return (
     <section className={STAGE}>
-      <CourtLines />
+      <Shirt collar={COLLAR} />
       <div className="flex items-center gap-4 lg:gap-7">
         <AvatarImage
           src={player.imageUrl}

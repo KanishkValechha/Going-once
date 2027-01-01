@@ -6,8 +6,10 @@ import { SportPicker } from '@/components/sport/SportPicker';
 import { FieldError, invalidProps } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { KitProvider } from '@/components/kit/KitProvider';
+import { LogoField } from '@/components/kit/LogoField';
 import { AuctionFields } from './AuctionFields';
-import { sportDefaults, type Answers, type Step } from './answers';
+import { kitOfAnswers, sportDefaults, type Answers, type Step } from './answers';
 
 type Ask = {
   step: Step;
@@ -89,6 +91,17 @@ function Answer({ step, answers, change, isReading, setIsReading, problem, title
           {...invalidProps('new-name', problem)}
         />
         {problem && <FieldError id="new-name">{problem}</FieldError>}
+        <p className="mt-5 mb-2 font-semibold short:mt-3">
+          Logo <span className="font-normal text-muted-foreground">(optional)</span>
+        </p>
+        <KitProvider kit={kitOfAnswers(answers)}>
+          <LogoField
+            onPick={(logo) => change({ logo })}
+            onRemove={() => change({ logo: null })}
+            busy={isReading}
+            setBusy={setIsReading}
+          />
+        </KitProvider>
       </>
     );
   }

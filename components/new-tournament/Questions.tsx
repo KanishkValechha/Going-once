@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMutation } from 'convex/react';
+import { useAction, useMutation } from 'convex/react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
@@ -13,6 +13,7 @@ import { readDraft } from '@/components/sport/RulesFields';
 import { NewTournamentFrame } from '@/components/shell/Frames';
 import { useConfirm } from '@/components/ui/confirm';
 import { attempt } from '@/helpers/errors';
+import { logoToSend } from '@/helpers/prepareLogo';
 import { same } from '@/helpers/useEdits';
 import { BLANK, loadAnswers, problemWith, startSending, storeAnswers, usualAnswer, type Answers } from './answers';
 import { Picture } from './Picture';
@@ -25,6 +26,7 @@ const NOT_TRIED = { step: '', times: 0 };
 /** Asks for a new tournament one question at a time, then creates it. */
 export function Questions({ userId }: { userId: Id<'users'> }) {
   const create = useMutation(api.tournaments.create);
+  const saveLogo = useAction(api.kit.saveLogo);
   const confirm = useConfirm();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -99,6 +101,14 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
         signupForm,
       });
       endSending(true);
+      const { logo } = answers;
+      if (logo) {
+        // The tournament is there by now, so a logo that gets lost must not stop anybody.
+        await attempt(
+          async () => saveLogo({ tournamentId: id, ...(await logoToSend(logo)) }),
+          'The logo couldn’t be saved. Add it again in Settings',
+        );
+      }
       toast.success(`${answers.name.trim()} is ready`);
       if (await rewind()) router.replace(`/admin/${id}`);
     }, 'Could not create the tournament');

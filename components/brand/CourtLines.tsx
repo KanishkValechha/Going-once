@@ -93,50 +93,6 @@ export function CourtLines({
   );
 }
 
-/** The middle of each court, in a 500 by 500 box as tall as the panel. */
-const CENTRE: Record<Sport, ReactNode> = {
-  // The net, with an attack line on each side.
-  volleyball: <path d="M250 0V500M20 0V500M480 0V500" />,
-  // The inner ring.
-  cricket: <circle cx="250" cy="250" r="310" strokeDasharray="22 16" />,
-  football: (
-    <>
-      <path d="M250 0V500" />
-      <circle cx="250" cy="250" r="225" />
-    </>
-  ),
-  basketball: (
-    <>
-      <path d="M250 0V500" />
-      <circle cx="250" cy="250" r="205" />
-      <circle cx="250" cy="250" r="235" />
-    </>
-  ),
-  // The mid line, with a baulk line and a bonus line on each side.
-  kabaddi: <path d="M250 0V500M20 0V500M-40 0V500M480 0V500M540 0V500" />,
-  other: <path d="M250 0V500" strokeDasharray="22 16" />,
-};
-
-/**
- * Centre court, behind a scoreboard that has a team on each side. Whatever sits
- * in the middle needs a <CentreGap> so the centre line stops around it.
- */
-export function CentreLines() {
-  const sport = useSport();
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 500 500"
-      fill="none"
-      stroke="var(--court-line)"
-      strokeWidth={6}
-      className="pointer-events-none absolute top-0 left-1/2 -z-10 aspect-square h-full -translate-x-1/2 overflow-visible max-lg:hidden"
-    >
-      {CENTRE[sport]}
-    </svg>
-  );
-}
-
 /** Each whole court from above, in a 300 by 400 box. */
 const TILE: Record<Sport, ReactNode> = {
   // The net across the middle, with an attack line on each side.
@@ -187,12 +143,5 @@ export function TileLines() {
     >
       {TILE[sport]}
     </svg>
-  );
-}
-
-/** Interrupts the centre line behind the text of its `relative` parent. */
-export function CentreGap() {
-  return (
-    <span aria-hidden className="absolute -inset-y-5 left-1/2 -z-10 w-8 -translate-x-1/2 bg-court max-lg:hidden" />
   );
 }

@@ -4,10 +4,13 @@ import type { Id } from '@/convex/_generated/dataModel';
 import { amountProblem } from '@/convex/lib/amounts';
 import { SPORTS, rulesProblem, type Sport } from '@/convex/lib/sports';
 import { formatAmount } from '@/helpers/format';
+import { kitFor } from '@/helpers/kit';
+import type { PreparedLogo } from '@/helpers/prepareLogo';
 
 /** What has been answered so far. Numbers stay as typed until the tournament is created. */
 export type Answers = {
   name: string;
+  logo: PreparedLogo | null;
   sport: Sport | null;
   rules: RulesDraft;
   purse: string;
@@ -23,6 +26,7 @@ export const OPENING_BID = 100;
 
 export const BLANK: Answers = {
   name: '',
+  logo: null,
   sport: null,
   rules: draftOf(SPORTS.other.rules),
   purse: '10000',
@@ -30,6 +34,11 @@ export const BLANK: Answers = {
   bidStep: '100',
   signup: NAME_AND_NUMBER,
 };
+
+/** What the public pages will wear, going by the answers so far. */
+export function kitOfAnswers({ name, logo }: Answers) {
+  return kitFor(name.trim() || 'Your tournament', { logo: logo && { ...logo, url: logo.image }, pattern: null });
+}
 
 /** The questions in order. Football and the like have no match rules to set, and most tournaments no entry fee. */
 export function stepsFor({ sport, signup }: Answers): Step[] {
