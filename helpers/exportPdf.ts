@@ -175,6 +175,6 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
   const safeName = summary.tournamentName
     .replace(/[^\p{L}\p{M}\p{N}\u200c\u200d_.-]+/gu, '-')
     .slice(0, 70)
-    .replace(/^[^\p{L}\p{N}]+|-+$/gu, '');
+    .replace(/^[^\p{L}\p{N}]+|[-\p{Cs}]+$/gu, '');
   doc.save(`${safeName || 'auction'}-results.pdf`);
 }
