@@ -148,7 +148,7 @@ function LiveHeader({
               'min-w-0 truncate text-[clamp(0.875rem,calc(var(--line-fit)*1.2),1.125rem)] font-semibold',
               'lg:line-clamp-2 lg:text-xl lg:leading-tight lg:text-balance lg:whitespace-normal xl:text-2xl tv:text-3xl',
               // Clear of the collar.
-              isAuction ? 'lg:max-w-40 xl:max-w-64 tv:max-w-80' : 'lg:max-w-60 xl:max-w-88 tv:max-w-[40rem]',
+              isAuction ? 'lg:max-w-40 xl:max-w-64 tv:max-w-80' : 'lg:max-w-60 xl:max-w-88 tv:max-w-[34rem]',
             )}
           >
             {name}

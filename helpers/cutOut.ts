@@ -92,13 +92,16 @@ function boxOf({ data, width, height }: Pixels): Box | null {
 /** Plenty to tell the colours of a logo by. Looking at every pixel would hold up a cheap phone. */
 const SAMPLES = 20_000;
 
-/** The colours of solid pixels spread evenly over the logo. */
+/** The colours of solid pixels spread over the logo. Each row and column of them is shifted, so no stripe hides in between. */
 function sampleColors({ data, width }: Pixels, box: Box) {
   const gap = Math.ceil(Math.sqrt((box.width * box.height) / SAMPLES));
   const colors: Lch[] = [];
-  for (let y = box.y; y < box.y + box.height; y += gap) {
-    for (let x = box.x; x < box.x + box.width; x += gap) {
-      const i = (y * width + x) * 4;
+  for (let row = 0; row * gap < box.height; row++) {
+    for (let column = 0; column * gap < box.width; column++) {
+      const x = column * gap + (row % gap);
+      const y = row * gap + (column % gap);
+      if (x >= box.width || y >= box.height) continue;
+      const i = ((box.y + y) * width + box.x + x) * 4;
       if (data[i + 3] >= SOLID) colors.push(toLch(rgbAt(data, i)));
     }
   }

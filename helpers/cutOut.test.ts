@@ -50,6 +50,16 @@ test('finds a second colour only when there is clearly one', () => {
   expect(cutOut(draw(['....', '.rr.', '....']))!.trim).toBeUndefined();
 });
 
+test('finds the colour of a large logo with fine stripes', () => {
+  const upright = draw(Array<string>(700).fill('rrrrw'.repeat(140)));
+  const flat = draw([...'rrrrw'.repeat(140)].map((letter) => letter.repeat(700)));
+  for (const pixels of [upright, flat]) {
+    const found = cutOut(pixels)!;
+    expect(found.isWhite).toBe(false);
+    expect(hueOf(found.color)).toBe(hueOf('#c8141e'));
+  }
+});
+
 test('black and white logos have no colour, and white ones say so', () => {
   const black = cutOut(draw(['wwww', 'wkkw', 'wwww']))!;
   expect(black).toMatchObject({ isWhite: false });
