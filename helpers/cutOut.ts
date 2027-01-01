@@ -52,14 +52,15 @@ function clearBackground(pixels: Pixels, color: Rgb) {
 /** Clears what stands alone and is too small to be part of the logo. */
 function clearSpecks({ data, width, height }: Pixels) {
   const isFound = new Uint8Array(width * height);
+  let piece: number[] = [];
+  const add = (at: number) => {
+    if (isFound[at] || data[at * 4 + 3] === 0) return;
+    isFound[at] = 1;
+    piece.push(at);
+  };
   for (let start = 0; start < isFound.length; start++) {
-    const piece: number[] = [];
-    const add = (at: number) => {
-      if (isFound[at] || data[at * 4 + 3] === 0) return;
-      isFound[at] = 1;
-      piece.push(at);
-    };
     add(start);
+    if (piece.length === 0) continue;
     // It grows while this goes through it, until nothing else touches it.
     for (const at of piece) {
       const x = at % width;
@@ -69,6 +70,7 @@ function clearSpecks({ data, width, height }: Pixels) {
       if (at < width * (height - 1)) add(at + width);
     }
     if (piece.length < isFound.length * SPECK) for (const at of piece) data[at * 4 + 3] = 0;
+    piece = [];
   }
 }
 
@@ -85,6 +87,22 @@ function boxOf({ data, width, height }: Pixels): Box | null {
     }
   }
   return right < 0 ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+/** Plenty to tell the colours of a logo by. Looking at every pixel would hold up a cheap phone. */
+const SAMPLES = 20_000;
+
+/** The colours of solid pixels spread evenly over the logo. */
+function sampleColors({ data, width }: Pixels, box: Box) {
+  const gap = Math.ceil(Math.sqrt((box.width * box.height) / SAMPLES));
+  const colors: Lch[] = [];
+  for (let y = box.y; y < box.y + box.height; y += gap) {
+    for (let x = box.x; x < box.x + box.width; x += gap) {
+      const i = (y * width + x) * 4;
+      if (data[i + 3] >= SOLID) colors.push(toLch(rgbAt(data, i)));
+    }
+  }
+  return colors;
 }
 
 const HUES = 24;
@@ -134,9 +152,7 @@ export function cutOut(pixels: Pixels): CutOut | null {
   const box = boxOf(pixels);
   if (!box) return null;
 
-  const { data } = pixels;
-  const all: Lch[] = [];
-  for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= SOLID) all.push(toLch(rgbAt(data, i)));
+  const all = sampleColors(pixels, box);
   const colors = colorsIn(all);
   // A logo on a coloured square is known by that square.
   const own = background && toLch(background);

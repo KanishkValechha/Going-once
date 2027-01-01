@@ -63,8 +63,8 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   });
 
   function change(patch: Partial<Answers>) {
-    // The answers are already on their way.
-    if (busy) return;
+    // The answers are already on their way, or the page was closed while it was still reading a picture.
+    if (busy || !form.current) return;
     save({ ...answers, ...patch });
   }
 
@@ -120,7 +120,7 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   async function close(event: MouseEvent) {
     if (same(answers, BLANK)) return;
     event.preventDefault();
-    if (busy) return;
+    if (busy || isReading) return;
     const discard = await confirm({
       title: 'Discard your changes?',
       body: 'The tournament hasn’t been created yet.',

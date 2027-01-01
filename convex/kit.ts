@@ -1,6 +1,6 @@
 import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
-import type { Id } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx } from './_generated/server';
 import { requireTournamentAccess } from './lib/auth';
 import { areLogoDetails, kitOf, logoDetails, logoType, patternValidator } from './lib/kit';
@@ -70,11 +70,7 @@ export const removeLogo = mutation({
 });
 
 /** Nothing else shows the old picture, so it goes too. */
-async function replaceLogo(
-  ctx: MutationCtx,
-  tournamentId: Id<'tournaments'>,
-  logo: { storageId: Id<'_storage'>; ratio: number; color?: string; trim?: string } | undefined,
-) {
+async function replaceLogo(ctx: MutationCtx, tournamentId: Id<'tournaments'>, logo: Doc<'tournaments'>['logo']) {
   await requireTournamentAccess(ctx, tournamentId);
   const tournament = await ctx.db.get('tournaments', tournamentId);
   if (!tournament) throw new ConvexError('Tournament not found');

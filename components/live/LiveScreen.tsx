@@ -133,7 +133,7 @@ function LiveHeader({
     <header className="relative z-10 grid grid-cols-[1fr_auto] items-center px-4 pt-[env(safe-area-inset-top)] text-white [--ring:#ffffff] sm:px-6 lg:flex lg:h-24 lg:gap-5 lg:px-10">
       <div className="flex h-18 items-center">
         <Crest size="3.75rem" most={1.35} className="lg:hidden" />
-        <Crest size="4.5rem" most={1.7} className="max-lg:hidden" />
+        <Crest size="4.5rem" most={1.35} className="max-lg:hidden" />
       </div>
       {name && (
         <div
@@ -146,9 +146,9 @@ function LiveHeader({
             className={cn(
               // One line on a phone. A long name gets smaller before it is cut off.
               'min-w-0 truncate text-[clamp(0.875rem,calc(var(--line-fit)*1.2),1.125rem)] font-semibold',
-              'lg:line-clamp-2 lg:text-xl lg:leading-tight lg:text-balance lg:whitespace-normal xl:text-2xl tv:max-w-[40rem] tv:text-3xl',
+              'lg:line-clamp-2 lg:text-xl lg:leading-tight lg:text-balance lg:whitespace-normal xl:text-2xl tv:text-3xl',
               // Clear of the collar.
-              isAuction ? 'lg:max-w-44 xl:max-w-64' : 'lg:max-w-60 xl:max-w-88',
+              isAuction ? 'lg:max-w-40 xl:max-w-64 tv:max-w-80' : 'lg:max-w-60 xl:max-w-88 tv:max-w-[40rem]',
             )}
           >
             {name}

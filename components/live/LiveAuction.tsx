@@ -52,7 +52,7 @@ function announce(t: Ticker): string {
 const STAGE =
   'lg:sticky lg:top-0 lg:h-dvh lg:self-start court flex flex-col px-4 max-lg:-mt-(--header) pt-[calc(var(--header)+0.75rem)] pb-8 sm:px-6 sm:pb-10 lg:px-10 lg:pt-[calc(var(--header)+1.5rem)]';
 /** Between the name in the header and the squads. */
-const COLLAR = 'lg:left-[64%] tv:left-1/2';
+const COLLAR = 'lg:left-[64%]';
 
 function Stage({ ticker }: { ticker: Ticker }) {
   if (ticker.phase === 'idle' || ticker.phase === 'invalid') {

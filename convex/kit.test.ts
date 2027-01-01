@@ -76,8 +76,14 @@ test.each([
   ['a file that isn’t a picture', { image: new TextEncoder().encode('<svg onload="alert(1)">').buffer }],
   ['a colour that is something else', { color: 'red;background:url(//example.com)' }],
   ['an impossible shape', { ratio: 0 }],
-  ['a file that is too large', { image: new Uint8Array(LIMITS.imageBytes + 1).fill(0).buffer }],
 ])('refuses %s', async (_, change) => {
-  await expect(save(organizer(), change)).rejects.toThrow('Try another picture');
+  await expect(save(organizer(), change)).rejects.toThrow('couldn’t be read');
+  expect(await fileCount()).toBe(0);
+});
+
+test('refuses a picture that is too large', async () => {
+  const image = new Uint8Array(LIMITS.imageBytes + 1);
+  image.set(new Uint8Array(PNG));
+  await expect(save(organizer(), { image: image.buffer })).rejects.toThrow('too large');
   expect(await fileCount()).toBe(0);
 });
