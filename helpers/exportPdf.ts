@@ -71,22 +71,6 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
   let cursorY = bandHeight + 36;
 
   for (const team of summary.teams) {
-    // Keep a team's heading with at least its first rows on the same page.
-    if (cursorY > doc.internal.pageSize.getHeight() - 120) {
-      doc.addPage();
-      cursorY = 56;
-    }
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
-    doc.setTextColor(INK);
-    const teamName: string[] = doc.splitTextToSize(team.name, textWidth);
-    doc.text(teamName, margin, cursorY);
-    cursorY += (teamName.length - 1) * doc.getLineHeight();
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.setTextColor(MUTED);
     const captain = team.captainName ? `Captain: ${team.captainName}` : 'No captain';
     const numbers = [
       `Players: ${team.playerCount}`,
@@ -94,10 +78,32 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
       `Left: ${formatAmount(team.remainingBudget)}`,
     ].join('     ');
     const oneLine = `${captain}     ${numbers}`;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
     const details: string[] =
       doc.getTextWidth(oneLine) <= textWidth ? [oneLine] : [...doc.splitTextToSize(captain, textWidth), numbers];
+    const extraDetailsHeight = (details.length - 1) * doc.getLineHeight();
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    const teamName: string[] = doc.splitTextToSize(team.name, textWidth);
+    const extraNameHeight = (teamName.length - 1) * doc.getLineHeight();
+
+    // Keep a team's heading with at least its first rows on the same page.
+    if (cursorY + extraNameHeight + extraDetailsHeight > doc.internal.pageSize.getHeight() - 120) {
+      doc.addPage();
+      cursorY = 56;
+    }
+
+    doc.setTextColor(INK);
+    doc.text(teamName, margin, cursorY);
+    cursorY += extraNameHeight;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(MUTED);
     doc.text(details, margin, cursorY + 16);
-    cursorY += (details.length - 1) * doc.getLineHeight();
+    cursorY += extraDetailsHeight;
 
     autoTable(doc, {
       startY: cursorY + 26,
