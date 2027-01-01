@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { G, LOGO_BOX, LOGO_RATIO, ONE, WORDS } from '@/components/brand/paths';
 import { formatAmount } from './format';
+import { supportEveryScript } from './pdfText';
 
 /** Shape returned by `api.exports.auctionSummary`. */
 type AuctionSummary = {
@@ -40,10 +41,11 @@ async function logoPng(): Promise<string> {
 /**
  * Build and download the auction-results PDF: a blue heading, then one block per
  * team (captain, spend, remaining budget, full roster table), then any unsold
- * players. Text is drawn natively so it stays crisp and selectable.
+ * players. English stays crisp and selectable. `supportEveryScript` draws the names Helvetica can't.
  */
 export async function downloadAuctionPdf(summary: AuctionSummary) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  supportEveryScript(doc);
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 40;
 
@@ -155,6 +157,11 @@ export async function downloadAuctionPdf(summary: AuctionSummary) {
     });
   }
 
-  const safeName = summary.tournamentName.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
+  // Keeps the two invisible joiners some Indian names need. Cut short, because most devices allow 255 bytes and an
+  // Indian letter takes three.
+  const safeName = summary.tournamentName
+    .replace(/[^\p{L}\p{M}\p{N}\u200c\u200d_.-]+/gu, '-')
+    .slice(0, 70)
+    .replace(/^-+|-+$/g, '');
   doc.save(`${safeName || 'auction'}-results.pdf`);
 }
