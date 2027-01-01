@@ -34,12 +34,19 @@ test('clears the white around a logo that has a hole in it', () => {
 });
 
 test('keeps a square that is the logo itself, with letters cut out of it', () => {
-  const row = (middle: string) => 'r'.repeat(100) + middle.repeat(50) + 'r'.repeat(100);
-  const pixels = draw([...Array<string>(50).fill(row('r')), ...Array<string>(50).fill(row('.')), row('r')]);
-  // A speck of dirt on it doesn't change that.
-  pixels.data.set(COLORS.g, (20 * 250 + 20) * 4);
+  const row = (middle: string) => 'r'.repeat(100) + middle + 'r'.repeat(100);
+  const edge = Array<string>(12).fill(row('r'.repeat(50)));
+  // An O, with the middle that it leaves standing.
+  const letter = [
+    ...Array<string>(20).fill(row('.'.repeat(50))),
+    ...Array<string>(60).fill(row('.'.repeat(20) + 'r'.repeat(10) + '.'.repeat(20))),
+    row('.'.repeat(50)),
+  ];
+  const pixels = draw([...edge, ...letter, ...edge]);
+  // Specks of dirt on it don't change that.
+  for (const x of [20, 30, 220]) pixels.data.set(COLORS.g, (40 * 250 + x) * 4);
   const found = cutOut(pixels)!;
-  expect(found.box).toEqual({ x: 0, y: 0, width: 250, height: 101 });
+  expect(found.box).toEqual({ x: 0, y: 0, width: 250, height: 105 });
   expect(hueOf(found.color)).toBe(hueOf('#c8141e'));
 });
 

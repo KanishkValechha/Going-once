@@ -32,18 +32,7 @@ function backgroundOf(pixels: Pixels): Rgb | null {
   if (edge.some((i) => isSeeThrough(data, i))) return null;
   const middle = [0, 1, 2].map((c) => edge.map((i) => data[i + c]).sort((a, b) => a - b)[edge.length >> 1]) as Rgb;
   const flat = edge.filter((i) => isNear(data, i, middle, EDGE_NOISE)).length;
-  return flat / edge.length > 0.9 && !isStencil(data, middle) ? middle : null;
-}
-
-/** A square of one colour with see-through letters in it. There the square is the logo, not its background. */
-function isStencil(data: Uint8ClampedArray, color: Rgb) {
-  let hasHoles = false;
-  let others = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    if (isSeeThrough(data, i)) hasHoles = true;
-    else if (data[i + 3] >= SOLID && !isNear(data, i, color, FLOOD_NOISE)) others++;
-  }
-  return hasHoles && others < (data.length / 4) * SPECK;
+  return flat / edge.length > 0.9 ? middle : null;
 }
 
 /** Makes the background see-through, coming in from the edges so that the same colour inside the logo stays. */
@@ -85,6 +74,19 @@ function clearSpecks({ data, width, height }: Pixels) {
     if (piece.length < isFound.length * SPECK) for (const at of piece) data[at * 4 + 3] = 0;
     piece = [];
   }
+}
+
+/**
+ * Whether a picture is a square of one colour with see-through letters in it: without that colour, nothing is `left`. The
+ * square is the logo then, not its background.
+ */
+function isStencil(original: Uint8ClampedArray, left: Uint8ClampedArray, color: Rgb) {
+  let hasHoles = false;
+  for (let i = 0; i < original.length; i += 4) {
+    if (left[i + 3] >= SOLID && !isNear(left, i, color, FLOOD_NOISE)) return false;
+    hasHoles ||= isSeeThrough(original, i);
+  }
+  return hasHoles;
 }
 
 /** The part of the picture with something in it, or null if it is empty. */
@@ -160,10 +162,15 @@ export type CutOut = {
 
 /** Clears the background of a logo in place. Null if there is nothing in the picture. */
 export function cutOut(pixels: Pixels): CutOut | null {
-  const background = backgroundOf(pixels);
+  let background = backgroundOf(pixels);
   if (background) {
+    const original = pixels.data.slice();
     clearBackground(pixels, background);
     clearSpecks(pixels);
+    if (isStencil(original, pixels.data, background)) {
+      pixels.data.set(original);
+      background = null;
+    }
   }
   const box = boxOf(pixels);
   if (!box) return null;
