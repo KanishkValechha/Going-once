@@ -19,8 +19,9 @@ function charWidth(c: string): number {
 /** Roughly how wide some text is on one line of `.display`, in ems. */
 export const nameWidth = (text: string) => [...text].reduce((sum, c) => sum + charWidth(c), 0);
 
-/** Urdu to Malayalam, Santali and Manipuri. Their marks reach past the top and bottom of a line made for English. */
-const hasTallLetters = (text: string) => /[\u0600-\u0dff\u1c50-\u1c7f\uaae0-\uaaff\uabc0-\uabff]/.test(text);
+/** Urdu to Malayalam, Santali, Manipuri and Chakma. Their marks reach past the top and bottom of a line made for English. */
+const hasTallLetters = (text: string) =>
+  /[\u0600-\u0dff\u1c50-\u1c7f\uaae0-\uaaff\uabc0-\uabff\u{11100}-\u{1114f}]/u.test(text);
 
 /** For a name that is cut off after a few lines. Gives Indian letters a taller line, or their marks are cut off too. */
 export const lineFit = (name: string): CSSProperties | undefined =>
