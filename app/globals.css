@@ -209,6 +209,11 @@
     }
   }
 
+  /* `overflow: hidden` lets a flex item get narrower than its text. The `clip` in our `truncate` doesn't. */
+  .truncate {
+    min-width: 0;
+  }
+
   /* A bib: square with a neck scoop, used for teams without a logo. */
   .bib {
     -webkit-mask-image: radial-gradient(ellipse 24% 17% at 50% 0, transparent 97%, #000 100%);
@@ -260,11 +265,11 @@
   line-height: 1.12;
 }
 
-/* Cuts a name off at the side only. Marks on Indian letters reach above and below the line. */
+/* Cuts a name off at the side only. Marks on Indian letters reach above and below the line. Tailwind puts its own
+   `truncate` after this one if anything but the overflow is set here. */
 @utility truncate {
   overflow-x: clip;
   overflow-y: visible;
-  min-width: 0;
 }
 
 @utility bg-instagram {

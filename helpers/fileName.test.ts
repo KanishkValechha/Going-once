@@ -8,6 +8,8 @@ test.each([
   // The joiner keeps the first letter in one piece.
   ['र्\u200dयाचा चषक', 'र्\u200dयाचा-चषक'],
   ['../Cup\\"1"|<2>*', 'Cup-1-2'],
+  // Windows keeps this name for itself, whatever follows the dot.
+  ['CON.Cup', 'CON-Cup'],
   ['⚽️', ''],
 ])('%s makes a safe file name', (name, expected) => {
   expect(safeFileName(name)).toBe(expected);
