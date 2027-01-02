@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { describe, type SelectMatch } from '@/components/matches/MatchCard';
 import { battingSide, setsWon, type SetScore } from '@/convex/lib/scoring';
 import { chaseLine, matchLabel, sideName, sideOnTop, sideScore, type Match, type Side } from '@/helpers/matches';
-import { nameFit } from '@/helpers/fit';
+import { lineFit, nameFit } from '@/helpers/fit';
 import { cn } from '@/lib/utils';
 
 /**
@@ -330,6 +330,7 @@ function LiveSide({ match, side, matches, size }: { match: Match; side: Side; ma
           )}
         />
         <span
+          style={lineFit(name)}
           className={cn(
             'line-clamp-2 min-w-0 text-[1.0625rem] leading-tight font-bold wrap-break-word sm:text-2xl',
             several && ['lg:text-lg', size === 'many' ? 'tv:text-2xl' : 'tv:text-[2rem]'],

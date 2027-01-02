@@ -8,7 +8,7 @@ import { SponsorSheet } from '@/components/sponsors/SponsorSheet';
 import { useSponsors } from '@/components/sponsors/SponsorsProvider';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
-import { nameFit } from '@/helpers/fit';
+import { lineFit, nameFit } from '@/helpers/fit';
 import type { Champion } from '@/helpers/matches';
 import type { Shareable } from '@/helpers/share';
 import { cn } from '@/lib/utils';
@@ -146,7 +146,9 @@ function Winner({ champion: { id, name, how }, isRoomy }: { champion: Champion; 
       >
         {name}
       </p>
-      <p className="mt-2 line-clamp-2 text-[1.375rem] leading-snug font-semibold">{how.full}</p>
+      <p style={lineFit(how.full)} className="mt-2 line-clamp-2 text-[1.375rem] leading-snug font-semibold">
+        {how.full}
+      </p>
     </div>
   );
 }

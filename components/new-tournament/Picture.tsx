@@ -5,7 +5,7 @@ import { FeePicture, FormPicture } from '@/components/registration/FormPicture';
 import { readDraft } from '@/components/sport/RulesFields';
 import { setTarget } from '@/convex/lib/scoring';
 import { SPORTS, describeRules, type Rules, type Sport } from '@/convex/lib/sports';
-import { nameFit } from '@/helpers/fit';
+import { lineFit, nameFit } from '@/helpers/fit';
 import { cn } from '@/lib/utils';
 import { AuctionPicture } from './AuctionPicture';
 import { BLANK, problemWith, sportDefaults, type Answers, type Step } from './answers';
@@ -49,6 +49,7 @@ function NamePicture({ name, asksSport, sport }: { name: string; asksSport: bool
     >
       {asksSport && sport ? <CourtLines sport={sport} /> : <Watermark />}
       <p
+        style={lineFit(name)}
         className={cn(
           'display line-clamp-3 text-[min(2rem,var(--name-fit))] leading-[1.2] lg:text-[min(4.5rem,var(--name-fit))]',
           !name && 'text-court-deep',

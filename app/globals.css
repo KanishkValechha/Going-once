@@ -260,6 +260,13 @@
   line-height: 1.12;
 }
 
+/* Cuts a name off at the side only. Marks on Indian letters reach above and below the line. */
+@utility truncate {
+  overflow-x: clip;
+  overflow-y: visible;
+  min-width: 0;
+}
+
 @utility bg-instagram {
   background-image: linear-gradient(45deg, #f58529, #dd2a7b 50%, #8134af 80%, #515bd4);
 }

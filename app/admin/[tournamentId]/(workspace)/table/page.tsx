@@ -133,7 +133,7 @@ function Downloads({ data }: { data: BracketView | null }) {
       {data && (
         <SaveImageButton
           title={tournament.name}
-          filename={`${tournament.name} table`}
+          kind="table"
           detail={champion ? undefined : tableDetail(data)}
           top={champion && <ChampionBanner {...champion} />}
           narrow={data.standings.length < 2 && !data.matches.some((m) => m.stage === 'knockout') ? 'table' : undefined}

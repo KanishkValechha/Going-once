@@ -8,7 +8,7 @@ import { QrCode } from '@/components/share/QrCode';
 import { useSport } from '@/components/sport/SportProvider';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
-import { nameFit } from '@/helpers/fit';
+import { lineFit, nameFit } from '@/helpers/fit';
 import {
   resultLine,
   sideName,
@@ -122,7 +122,9 @@ function Winner({ id, name, how, detail }: Champion) {
         >
           {name}
         </p>
-        <p className="mt-3 line-clamp-3 text-2xl leading-snug font-semibold">{how.full}</p>
+        <p style={lineFit(how.full)} className="mt-3 line-clamp-3 text-2xl leading-snug font-semibold">
+          {how.full}
+        </p>
         {detail && <p className="mt-1 text-xl text-white/90 tabular-nums">{detail}</p>}
       </div>
     </div>
@@ -184,6 +186,7 @@ export function Score({ match, all, big }: { match: Match; all: Match[]; big: bo
           <div key={side} className={cn('flex items-center gap-3.5', big ? 'h-18' : 'h-11')}>
             <TeamBib id={side === 'A' ? match.teamAId : match.teamBId} name={name} size={big ? 'md' : 'sm'} />
             <span
+              style={lineFit(name)}
               className={cn(
                 'min-w-0 flex-1 leading-tight font-bold wrap-break-word',
                 big ? 'line-clamp-2 text-2xl' : 'line-clamp-1 text-xl',
@@ -198,7 +201,11 @@ export function Score({ match, all, big }: { match: Match; all: Match[]; big: bo
           </div>
         );
       })}
-      {decider && <p className="line-clamp-1 pb-1 text-lg text-white/90">{decider}</p>}
+      {decider && (
+        <p style={lineFit(decider)} className="line-clamp-1 pb-1 text-lg text-white/90">
+          {decider}
+        </p>
+      )}
     </li>
   );
 }

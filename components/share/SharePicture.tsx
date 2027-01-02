@@ -106,7 +106,7 @@ function OffScreenPoster({ share, onDone }: { share: Shareable; onDone: (file: F
     // Closing the dialog doesn't stop the drawing, so what comes of it is dropped.
     let closed = false;
     const finish = (file: File | null) => !closed && done.current(file);
-    nodeToPng(ref.current!, `${share.title} story`, STORY).then(finish, (e) => {
+    nodeToPng(ref.current!, share.title, 'story', STORY).then(finish, (e) => {
       console.error(e);
       finish(null);
     });

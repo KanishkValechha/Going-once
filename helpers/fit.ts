@@ -19,15 +19,24 @@ function charWidth(c: string): number {
 /** Roughly how wide some text is on one line of `.display`, in ems. */
 export const nameWidth = (text: string) => [...text].reduce((sum, c) => sum + charWidth(c), 0);
 
+/** From Urdu to Malayalam. Their marks reach past the top and bottom of a line made for English. */
+const hasTallLetters = (text: string) => /[\u0600-\u0dff]/.test(text);
+
+/** For a name that is cut off after a few lines. Gives Indian letters a taller line, or their marks are cut off too. */
+export const lineFit = (name: string): CSSProperties | undefined =>
+  hasTallLetters(name) ? { lineHeight: 1.6 } : undefined;
+
 /**
  * Keeps a name in `.display` from ever breaking inside a word. Put the name in
  * an `@container` and cap its size: `text-[min(9rem,var(--name-fit))]`.
- * `--line-fit` is the size that puts the whole name on one line.
+ * `--line-fit` is the size that puts the whole name on one line. Indian names get
+ * a taller line, so their marks stay clear of the words above and below.
  */
 export function nameFit(name: string): CSSProperties {
   const longest = Math.max(1, ...name.split(/\s+/).map(nameWidth));
   return {
     '--name-fit': `calc(98cqi / ${longest.toFixed(2)})`,
     '--line-fit': `calc(98cqi / ${Math.max(1, nameWidth(name)).toFixed(2)})`,
+    ...(hasTallLetters(name) && { lineHeight: 1.4 }),
   } as CSSProperties;
 }

@@ -8,7 +8,7 @@ import { TeamBib } from '@/components/teams/TeamBib';
 import { AvatarImage } from '@/components/ui/avatar-image';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
-import { figureFit, nameFit } from '@/helpers/fit';
+import { figureFit, lineFit, nameFit } from '@/helpers/fit';
 import { formatAmount } from '@/helpers/format';
 import { cn } from '@/lib/utils';
 import { CallTrack } from './CallTrack';
@@ -241,7 +241,9 @@ function MobileLot({ player, currentBid, leader, call }: LotProps) {
       <div className="flex items-center gap-3">
         <AvatarImage src={player.imageUrl} name={player.name} className="size-14 text-xl" />
         <div className="min-w-0 flex-1">
-          <h2 className="heading line-clamp-2 text-xl">{player.name}</h2>
+          <h2 style={lineFit(player.name)} className="heading line-clamp-2 text-xl">
+            {player.name}
+          </h2>
           <p className="truncate text-[0.9375rem] text-white/80">
             {currentBid === null
               ? `Opens at ${formatAmount(player.minBid)}`
