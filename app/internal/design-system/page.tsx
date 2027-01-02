@@ -7,10 +7,14 @@ import { CallTrack, type CallStep } from '@/components/auction/CallTrack';
 import { ResultStamp } from '@/components/auction/ResultStamp';
 import { CourtLines } from '@/components/brand/CourtLines';
 import { Logo, LogoMark, Watermark } from '@/components/brand/Logo';
+import { Crest } from '@/components/kit/Crest';
+import { KitProvider } from '@/components/kit/KitProvider';
+import { Shirt as TournamentShirt } from '@/components/kit/Shirt';
 import { Place } from '@/components/matches/StandingsTable';
 import { Band, PageBody } from '@/components/shell/Band';
 import { ShareButton } from '@/components/share/ShareButton';
 import { SportIcon } from '@/components/sport/SportIcon';
+import { PATTERNS } from '@/convex/lib/kit';
 import { SPORTS, SPORT_ORDER } from '@/convex/lib/sports';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
@@ -22,6 +26,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field, invalidProps } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
+import { kitFor } from '@/helpers/kit';
 import { shareTournament } from '@/helpers/share';
 
 /** Living reference for the rules in DESIGN.md, built from the real components. */
@@ -41,6 +46,7 @@ export default function DesignSystemPage() {
         <TypeSection />
         <ButtonSection />
         <SportSection />
+        <ShirtSection />
         <TeamSection />
         <AuctionSection />
         <ControlSection />
@@ -204,6 +210,31 @@ function SportSection() {
             <CourtLines sport={s} />
             <SportIcon sport={s} className="size-9 text-ball" />
             <p className="heading text-2xl">{SPORTS[s].label}</p>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+const TOURNAMENTS = ['Monsoon Cup', 'Riverside League', 'Harbour Trophy', 'Office Smash', 'Hilltop Open'];
+
+function ShirtSection() {
+  return (
+    <Section
+      title="Shirts"
+      rule="What a tournament’s public pages wear, in the colours of its logo. Without a logo it is blue, like these."
+    >
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {PATTERNS.map((pattern, i) => (
+          <li key={pattern}>
+            <KitProvider kit={kitFor(TOURNAMENTS[i], { logo: null, pattern })}>
+              <div className="court flex h-60 flex-col items-center justify-end rounded-xl p-5 pb-8">
+                <TournamentShirt collar="w-32!" />
+                <Crest size="5rem" most={1.7} />
+                <p className="heading mt-3 text-2xl">{TOURNAMENTS[i]}</p>
+              </div>
+            </KitProvider>
           </li>
         ))}
       </ul>

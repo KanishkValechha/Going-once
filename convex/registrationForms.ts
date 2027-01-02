@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 import { mutation, query, MutationCtx } from './_generated/server';
 import { Id } from './_generated/dataModel';
 import { requireTournamentAccess } from './lib/auth';
+import { kitOf } from './lib/kit';
 import { cleanConfig, DEFAULT_CONFIG, fail, formConfigValidator, isFull } from './lib/registration';
 import { getFormByTournament, insertForm, newFormToken } from './lib/registrationStore';
 import { listSponsors } from './lib/sponsors';
@@ -113,6 +114,7 @@ export const publicForm = query({
       photoMode: form.photoMode,
       roleField: form.roleField,
       customFields: form.customFields,
+      kit: await kitOf(ctx, tournament),
       sponsors: await listSponsors(ctx, tournament._id),
     };
   },

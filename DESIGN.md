@@ -47,9 +47,26 @@ middle so scores from different matches never look like one. On a phone and on a
 matches show sets won only, so more fits on the first screen.
 
 When a tournament ends, `<ChampionBanner>` puts the logo's 1 on a yellow tile beside the winner, over
-the court of the sport they won, and
+the court of the sport they won or the tournament's shirt, and
 the knockout moves above the groups. Names in `.display` never break inside a word: put them in an
 `@container` and cap the size with `nameFit()` from `helpers/fit.ts`. Bids use `figureFit()`.
+
+## The shirt
+
+The pages that players and spectators open, the sign-up form and the live page, wear the tournament's own kit. The top is
+a shirt: cloth in the colour of the logo with a pattern in two shades of it, the logo as the crest, a collar with Going
+Once on the label in the neck, and a hem in the logo's second colour. What organizers work in never wears one.
+
+- The colour only ever comes from a logo. Without one, or with one in black, white or grey, the shirt is court blue.
+- Until there is a logo, the crest has the name's letters. The name also picks the pattern, until somebody else does. The
+  year isn't part of that, so next year's cup looks like this one.
+- `<KitProvider>` turns everything that is `court` inside it into the cloth's colour, so use the same classes as anywhere
+  else. `<Shirt>` is the art behind a panel, and `<Crest>` the logo or the letters. Dialogs open outside it and stay blue.
+- The server keeps the colours found in the logo. `helpers/kit.ts` makes cloth out of them each time, always dark enough
+  for small white words on a projector, and a test holds it to that. Yellow logos get black cloth with yellow edges.
+- Organizers add whatever picture they have. `helpers/prepareCrest.ts` cuts it out of its background and gives it a white
+  edge, so it stands out on any cloth. The five patterns are the only other choice. Don't add a colour picker.
+- Names, bids and scores sit on top of the pattern. Keep them clear of the collar.
 
 ## New tournament
 
@@ -59,6 +76,7 @@ question is on the white side, and the blue side shows what the answer means. On
 question. The files are in `components/new-tournament`: `answers.ts` has the answers and the order of the questions,
 `useQuestions.ts` which one is up.
 
+- The logo is asked for under the name, because both show in the same picture. It is optional and can wait for Settings.
 - Only the name and the sport need an answer. The rest starts with the usual one, so Enter goes past it. "Skip" does too,
   and drops whatever was changed. It passes one question, never the ones after it, so nobody creates a tournament before
   they are done with it.
@@ -143,7 +161,7 @@ phone with little height, such as a small one with the browser's bars showing. T
 button in reach without scrolling.
 
 The live page never goes blank. The server sends it with the tournament already in it, and if that takes too long the
-top of the page goes out alone, on blue. While it is open it follows the auction and the matches at the same time, so
+top of the page goes out alone, on blue, because whose shirt it is isn't known yet. While it is open it follows the auction and the matches at the same time, so
 the auction stays up until the matches can replace it in one step. When you add something to it, load it in
 `app/live/page.tsx` and in `LiveScreen` instead of further down, or the room gets a spinner.
 
@@ -153,7 +171,7 @@ A tournament has up to eight sponsors, and one of them can be the title sponsor.
 there. Without any, the pages for the public and the pictures leave no space for them.
 
 - The title sponsor is named above their logo and gets the most room. The others share one size.
-- On the live page and the sign-up page, `<SponsorBoards>` stand where the blue ends, like the boards along a pitch. The words
+- On the live page and the sign-up page, `<SponsorBoards>` stand where the shirt ends, like the boards along a pitch. The words
   "Title sponsor" are on a tab that stands on their board. The boards take their height from `--sponsors`, so the player, the
   bid and the score make room for them and never sit under them.
 - When the others don't fit in one row, the rows take turns every eight seconds. The title sponsor stays. With reduced motion
@@ -162,7 +180,7 @@ there. Without any, the pages for the public and the pictures leave no space for
   saved table or the squads PDF the title sponsor is at the top and the others at the end.
 - Never crop, stretch or recolour a logo. `prepareLogo()` cuts away the empty space around it and finds its background colour,
   which fills the rest of the board. A see-through logo with white words gets a dark one. `fitLogo()` gives wide and tall logos the same area.
-- Every logo is stored as a JPEG made in the browser, because an SVG can carry scripts.
+- Every sponsor's logo is stored as a JPEG made in the browser, because an SVG can carry scripts.
 
 ## Landing page
 
@@ -251,7 +269,8 @@ landing page and the page for a wrong link go without, since nothing on them is 
    white there. The crowd's screen keeps them yellow. When a player is
    sold the stamp is the yellow thing, so the price turns white.
 2. **Blue is the stage.** `court` is for what is happening now: the player up for bidding, the live
-   match, the next step. Everything else is white.
+   match, the next step. Everything else is white. On a tournament's public pages the colour of its logo takes the place of
+   blue.
 3. **Red means live or destructive.** `live` is for something happening right now. `destructive` is
    for deleting, a wicket or an error. Red isn't a brand colour, so it still means something when it
    turns up. It is hard to read on blue, so use `<LiveBadge onCourt />` there, which is white with
@@ -312,12 +331,11 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 
 - Never assume one game. Write "match", "score" and "End match", not "goal" or "full time". Words
   that belong to a sport come from its entry in `SPORTS`.
-- `<SportProvider>` wraps a tournament and its live page. Inside it, `<CourtLines />` draws the right
+- `<SportProvider>` wraps a tournament and its public pages. Inside it, `<CourtLines />` draws the right
   markings by itself. Outside it, you get sports-hall lines that belong to no single game.
 - `<CourtLines>` draws in the right-hand corner from `lg` up, and its long lines carry on to the far
-  edges. Keep text out of that corner. Anything that can't move, such as the settings icon or a team
-  name on the scoreboard, gets a solid blue background so the line stops around it.
-- `<CentreLines>` draws the middle of the court between two teams on a wide scoreboard.
+  edges. Keep text out of that corner. Anything that can't move, such as the settings icon, gets a solid blue background so
+  the line stops around it.
 - There are three ways to score: `points`, `sets` and `innings`. The maths for them is in
   `convex/lib/scoring.ts` and runs on both the server and the phone.
 
@@ -334,6 +352,8 @@ To add a sport, add it there, then give it an icon in `SportIcon` and markings i
 | Switch views on one screen        | `<Segmented>`                         |
 | Page title and one live fact      | `<TitleBand>`                         |
 | Match in play, on blue            | `<MatchBand>`                         |
+| The top of a public page          | `<Band art="shirt">`, `<Crest>`       |
+| Add or change the logo            | `<LogoField>`                         |
 | Closing call                      | `<CallTrack>`, `quiet` on the console |
 | Knockout                          | `<BracketTree>`, stacked on phones    |
 | Form row                          | `<Field>`                             |
@@ -397,6 +417,8 @@ Follow it when another form gets that long.
 - **Stages**: Setting up, Auction, Matches, Finished.
 - **Places**: Home, Squads, Auction, Matches, Table.
 - **Captain**: who leads a team. Each team has one, so there are never more captains than teams.
+- **Shirt**: what a tournament's public pages wear. On screen it is always "Logo" and "Shirt". In code the whole look is the
+  kit, because "shirt" is also the T-shirt size a player is asked for.
 - **Title sponsor**: the one sponsor who comes first. Everyone else is just a sponsor, with no other levels.
 - **Sign-ups**: people who filled in the registration form. They become players once approved.
 - Add a description or a hint only when somebody would get stuck without it. A clear label or button needs none.
