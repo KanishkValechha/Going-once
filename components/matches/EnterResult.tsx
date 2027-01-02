@@ -14,6 +14,7 @@ import {
   type SetScore,
 } from '@/convex/lib/scoring';
 import { SPORTS, type Rules, type Sport } from '@/convex/lib/sports';
+import { lineFit } from '@/helpers/fit';
 import { scoredFrom, type BracketView, type Match, type Result, type Side } from '@/helpers/matches';
 import { same } from '@/helpers/useEdits';
 import { cn } from '@/lib/utils';
@@ -229,7 +230,9 @@ function SetsForm({ match, names, onChange, rules }: FormProps & { rules: Extrac
         {(['A', 'B'] as const).map((side) => (
           <span key={side} className="flex flex-col items-center gap-1.5 text-center leading-tight font-semibold">
             <TeamBib id={side === 'A' ? match.teamAId : match.teamBId} name={names[side]} />
-            <span className="line-clamp-2 wrap-anywhere">{names[side]}</span>
+            <span style={lineFit(names[side])} className="line-clamp-2 wrap-anywhere">
+              {names[side]}
+            </span>
           </span>
         ))}
         {rows.map((r, i) => (

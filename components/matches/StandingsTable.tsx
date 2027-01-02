@@ -3,6 +3,7 @@
 import { LogoOne } from '@/components/brand/Logo';
 import { useSponsors } from '@/components/sponsors/SponsorsProvider';
 import { TeamBib } from '@/components/teams/TeamBib';
+import { lineFit } from '@/helpers/fit';
 import { type BracketView, type StandingGroup } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
@@ -164,7 +165,12 @@ function StandingsTable({
                 <th scope="row" className="pr-2 text-left font-semibold">
                   <span className="flex items-center gap-2.5">
                     <TeamBib id={r.teamId} name={r.name} size="sm" />
-                    <span className="line-clamp-2 min-w-0 leading-tight wrap-anywhere @xl:text-xl">{r.name}</span>
+                    <span
+                      style={lineFit(r.name)}
+                      className="line-clamp-2 min-w-0 leading-tight wrap-anywhere @xl:text-xl"
+                    >
+                      {r.name}
+                    </span>
                   </span>
                 </th>
                 <td className={NUM}>{r.played}</td>

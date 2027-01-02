@@ -5,7 +5,7 @@ import { FeePicture, FormPicture } from '@/components/registration/FormPicture';
 import { readDraft } from '@/components/sport/RulesFields';
 import { setTarget } from '@/convex/lib/scoring';
 import { SPORTS, describeRules, type Rules, type Sport } from '@/convex/lib/sports';
-import { nameFit } from '@/helpers/fit';
+import { lineFit, nameFit } from '@/helpers/fit';
 import { cn } from '@/lib/utils';
 import { AuctionPicture } from './AuctionPicture';
 import { KitPicture } from './KitPicture';
@@ -47,7 +47,10 @@ function SportPicture({ name, sport }: { name: string; sport: Sport | null }) {
   return (
     <div className="@container w-full self-center" style={nameFit(name)}>
       {sport ? <CourtLines sport={sport} /> : <Watermark />}
-      <p className="display line-clamp-3 text-[min(2rem,var(--name-fit))] leading-[1.2] lg:text-[min(4.5rem,var(--name-fit))]">
+      <p
+        style={lineFit(name)}
+        className="display line-clamp-3 text-[min(2rem,var(--name-fit))] leading-[1.2] lg:text-[min(4.5rem,var(--name-fit))]"
+      >
         {name}
       </p>
       <ComesWith sport={sport} />

@@ -1,6 +1,7 @@
 'use client';
 
 import { TeamBib } from '@/components/teams/TeamBib';
+import { lineFit } from '@/helpers/fit';
 import { formatAmount } from '@/helpers/format';
 import { cn } from '@/lib/utils';
 import { Kbd } from './Kbd';
@@ -69,7 +70,10 @@ export function TeamTile({
             blocked && !leading && 'grayscale',
           )}
         />
-        <span className="line-clamp-2 min-w-0 flex-1 leading-tight font-semibold wrap-break-word lg:@min-[14rem]:pt-1 lg:@min-[14rem]:text-xl lg:@min-[14rem]:leading-tight">
+        <span
+          style={lineFit(name)}
+          className="line-clamp-2 min-w-0 flex-1 leading-tight font-semibold wrap-break-word lg:@min-[14rem]:pt-1 lg:@min-[14rem]:text-xl lg:@min-[14rem]:leading-tight"
+        >
           {name}
         </span>
         {shortcut && <Kbd className={cn(leading && 'border-white/50 text-white')}>{shortcut}</Kbd>}

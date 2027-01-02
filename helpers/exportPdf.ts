@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { G, LOGO_BOX, LOGO_RATIO, ONE, WORDS } from '@/components/brand/paths';
 import type { Sponsor } from '@/components/sponsors/SponsorsProvider';
+import { safeFileName } from './fileName';
 import { formatAmount } from './format';
 import { drawSponsors } from './pdfSponsors';
 import { supportEveryScript } from './pdfText';
@@ -184,11 +185,5 @@ export async function downloadAuctionPdf(summary: AuctionSummary, sponsors: Spon
     });
   }
 
-  // Keeps the two invisible joiners some Indian names need. Cut short, because most devices allow 255 bytes and an
-  // Indian letter takes three.
-  const safeName = summary.tournamentName
-    .replace(/[^\p{L}\p{M}\p{N}\u200c\u200d_.-]+/gu, '-')
-    .slice(0, 70)
-    .replace(/^[^\p{L}\p{N}]+|[-\p{Cs}]+$/gu, '');
-  doc.save(`${safeName || 'auction'}-results.pdf`);
+  doc.save(`${safeFileName(summary.tournamentName) || 'auction'}-results.pdf`);
 }

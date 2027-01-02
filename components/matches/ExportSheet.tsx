@@ -14,10 +14,12 @@ import { attempt } from '@/helpers/errors';
 import { cn } from '@/lib/utils';
 
 type Sheet = {
+  /** The tournament's name. */
   title: string;
   /** One line under the title, such as how far through the matches are. */
   detail?: string;
-  filename: string;
+  /** What the picture shows. Ends the file name. */
+  kind: 'table' | 'matches';
   /** Goes in the blue heading, under the title. */
   top?: ReactNode;
   /** For a single table, or a short list of matches. People open these on a phone, so less width means bigger text. */
@@ -29,7 +31,7 @@ type Sheet = {
  * Saves `children` as a titled image. The sheet is laid out off screen at a
  * fixed width, so a phone produces the same picture as a laptop.
  */
-export function SaveImageButton({ title, detail, filename, top, narrow, children }: Sheet) {
+export function SaveImageButton({ title, detail, kind, top, narrow, children }: Sheet) {
   const [busy, setBusy] = useState(false);
   const isReady = useSponsorsLoaded();
   return (
@@ -38,14 +40,7 @@ export function SaveImageButton({ title, detail, filename, top, narrow, children
         <ImageDown /> {busy ? 'Saving…' : 'Save as image'}
       </Button>
       {busy && isReady && (
-        <ExportSheet
-          title={title}
-          detail={detail}
-          filename={filename}
-          top={top}
-          narrow={narrow}
-          onDone={() => setBusy(false)}
-        >
+        <ExportSheet title={title} detail={detail} kind={kind} top={top} narrow={narrow} onDone={() => setBusy(false)}>
           {children}
         </ExportSheet>
       )}
@@ -53,7 +48,7 @@ export function SaveImageButton({ title, detail, filename, top, narrow, children
   );
 }
 
-function ExportSheet({ title, detail, filename, top, narrow, onDone, children }: Sheet & { onDone: () => void }) {
+function ExportSheet({ title, detail, kind, top, narrow, onDone, children }: Sheet & { onDone: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
   const started = useRef(false);
@@ -63,13 +58,13 @@ function ExportSheet({ title, detail, filename, top, narrow, onDone, children }:
     started.current = true;
     const node = ref.current;
     void attempt(
-      () => downloadNodeAsPng(node, filename),
+      () => downloadNodeAsPng(node, title, kind),
       'Could not save the image. Reload the page and try again.',
     ).then((ok) => {
       if (ok) toast.success('Image saved');
       done.current();
     });
-  }, [filename]);
+  }, [title, kind]);
 
   return createPortal(
     <div aria-hidden inert className="pointer-events-none fixed top-0 left-[-9999px]">

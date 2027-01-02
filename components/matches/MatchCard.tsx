@@ -5,6 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
 import { useSport } from '@/components/sport/SportProvider';
+import { lineFit } from '@/helpers/fit';
 import { matchLabel, scoreNote, sideName, sideOnTop, sideScore, type Match, type Side } from '@/helpers/matches';
 import { cn } from '@/lib/utils';
 
@@ -105,6 +106,7 @@ function CardSide({ match, side, matches }: { match: Match; side: Side; matches:
         <span aria-hidden className="size-8 shrink-0 rounded-sm border-2 border-dashed border-border" />
       )}
       <span
+        style={lineFit(sideName(match, side, matches))}
         className={cn(
           'line-clamp-2 min-w-0 flex-1 leading-tight font-semibold wrap-break-word lg:text-lg',
           (lost || !id) && 'text-muted-foreground',

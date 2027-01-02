@@ -1,7 +1,7 @@
 import { Crest } from '@/components/kit/Crest';
 import { KitProvider } from '@/components/kit/KitProvider';
 import { Shirt } from '@/components/kit/Shirt';
-import { nameFit } from '@/helpers/fit';
+import { lineFit, nameFit } from '@/helpers/fit';
 import type { Kit } from '@/helpers/kit';
 
 /** The page players open, wearing what the name and the logo make of it. */
@@ -17,7 +17,7 @@ export function KitPicture({ kit }: { kit: Kit }) {
           <Crest size="4rem" most={1.9} className="mx-auto lg:scale-125" />
           <div className="@container mt-2.5 lg:mt-6">
             <p
-              style={nameFit(kit.name)}
+              style={{ ...nameFit(kit.name), ...lineFit(kit.name) }}
               className="display line-clamp-3 text-[min(1.25rem,var(--name-fit))] leading-[1.1] lg:text-[min(1.75rem,var(--name-fit))]"
             >
               {kit.name}

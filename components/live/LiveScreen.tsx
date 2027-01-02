@@ -24,7 +24,7 @@ import { SportProvider } from '@/components/sport/SportProvider';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
 import { LiveBadge } from '@/components/ui/badge';
 import { Segmented } from '@/components/ui/segmented';
-import { nameFit } from '@/helpers/fit';
+import { lineFit, nameFit } from '@/helpers/fit';
 import { kitFor } from '@/helpers/kit';
 import { findChampion, matchTally, playedLine, type BracketView } from '@/helpers/matches';
 import { shareTournament, type Shareable } from '@/helpers/share';
@@ -149,6 +149,7 @@ function LiveHeader({
         >
           {isAuction && <LiveBadge onCourt className="lg:hidden" />}
           <h1
+            style={lineFit(name)}
             className={cn(
               // One line on a phone. A long name gets smaller before it is cut off.
               'min-w-0 truncate text-[clamp(0.875rem,calc(var(--line-fit)*1.2),1.125rem)] font-semibold',

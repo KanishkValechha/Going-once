@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { ArrowLeft, Gavel, House, ListOrdered, Settings, Shirt, Swords } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useScrolled } from '@/lib/useScrolled';
+import { lineFit } from '@/helpers/fit';
 import { cn } from '@/lib/utils';
 
 type Where = { id: string; /** A match is being played. */ live?: boolean };
@@ -75,7 +76,10 @@ function TournamentHeader({ id, name, live, action }: HeaderProps) {
           {name && (
             <Link href={`/admin/${id}`} prefetch className="flex min-h-11 min-w-0 flex-1 items-center rounded-lg">
               {/* Two smaller lines on phones, so longer names still fit beside the buttons. */}
-              <span className="heading line-clamp-2 text-[0.9375rem] leading-[1.2] max-sm:font-bold max-sm:tracking-normal max-sm:[font-stretch:88%] sm:line-clamp-1 sm:text-xl">
+              <span
+                style={lineFit(name)}
+                className="heading line-clamp-2 text-[0.9375rem] leading-[1.2] max-sm:font-bold max-sm:tracking-normal max-sm:[font-stretch:88%] sm:line-clamp-1 sm:text-xl"
+              >
                 {name}
               </span>
             </Link>

@@ -123,7 +123,7 @@ function ManageMatches({ data }: { data: BracketView }) {
       <SaveImageButton
         title={tournament.name}
         detail={playedLine(done, total)}
-        filename={`${tournament.name} matches`}
+        kind="matches"
         narrow={narrow ? 'list' : undefined}
       >
         <FixtureSheet data={data} narrow={narrow} />

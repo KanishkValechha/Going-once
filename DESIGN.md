@@ -316,6 +316,9 @@ the entry fee and the closing time.
 | `.figure`  | Anybody, 78% condensed, tabular digits | Every score, price, budget and position            |
 | default    | Sofia Sans                             | Everything else, 16px base, 13px minimum           |
 
+Marks on Indian letters reach above and below a line made for English. Cut a name off with `truncate`, which only cuts
+the side, or give it `style={lineFit(name)}` with `line-clamp`. `nameFit()` does the same for names in `.display`.
+
 ## Shape
 
 Controls have a 10px radius, cards 16px and sheets 24px. There is one shadow, `shadow-float`, for
