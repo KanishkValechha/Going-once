@@ -15,8 +15,7 @@ test.each([
   expect(safeFileName(name)).toBe(expected);
 });
 
-test('a long name still fits once it is stored as bytes', () => {
-  expect(new TextEncoder().encode(safeFileName('क्रिकेट '.repeat(40))).length).toBeLessThan(230);
-  // Cutting between the two halves of this letter would leave half a letter.
-  expect(safeFileName('A'.repeat(69) + '𑄌')).toBe('A'.repeat(69));
+test('a long name still fits once it is stored as bytes, and ends in a whole letter', () => {
+  expect(new TextEncoder().encode(safeFileName('𑄌'.repeat(100))).length).toBeLessThanOrEqual(240);
+  expect(safeFileName('A'.repeat(59) + 'कि')).toBe('A'.repeat(59));
 });

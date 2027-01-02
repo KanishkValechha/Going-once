@@ -242,7 +242,8 @@ function ScorePanel({
 
   return (
     <section aria-label={name} className="flex min-w-0 flex-col items-center gap-2 rounded-xl bg-surface-2 p-2.5">
-      <div className="flex w-full flex-col items-center gap-2 short:flex-row">
+      {/* Grows when only the other team's name needs two lines, so both scores stay level. */}
+      <div className="flex w-full grow flex-col items-center gap-2 short:flex-row">
         <TeamBib id={teamId} name={name} />
         <h3 className="flex min-h-[2.6em] w-full min-w-0 items-center justify-center text-center leading-[1.3] font-semibold short:justify-start short:text-left">
           <span style={lineFit(name)} className="line-clamp-2 min-w-0 wrap-break-word">
