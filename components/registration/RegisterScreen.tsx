@@ -5,7 +5,8 @@ import { useAction, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
 import { api } from '@/convex/_generated/api';
-import { Logo } from '@/components/brand/Logo';
+import { Crest } from '@/components/kit/Crest';
+import { KitProvider } from '@/components/kit/KitProvider';
 import { RegistrationForm, storeDraft, unconfirmedSubmission } from '@/components/registration/RegistrationForm';
 import { Band, PageBody } from '@/components/shell/Band';
 import { FullScreenSpinner, GateScreen } from '@/components/shell/Gate';
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { nameFit } from '@/helpers/fit';
 import { formatDateTime, formatRupees } from '@/helpers/format';
+import { kitFor } from '@/helpers/kit';
 import { useNow } from '@/helpers/useNow';
 
 type PublicForm = NonNullable<FunctionReturnType<typeof api.registrationForms.publicForm>>;
@@ -116,31 +118,33 @@ function Page({ form, closes, children }: { form: PublicForm; closes?: string | 
   const fee = form.feeAmount !== undefined ? `Entry fee ${formatRupees(form.feeAmount)}.` : 'Free entry.';
   return (
     <SportProvider sport={form.sport}>
-      <header className="page-header relative z-10 pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-18 max-w-6xl items-center px-4 sm:px-6">
-          <Logo />
-        </div>
-      </header>
-      <Band>
-        <p className="text-lg font-semibold">Player registration</p>
-        <div className="@container mt-1 max-w-3xl sm:mt-2">
-          <h1
-            style={nameFit(form.tournamentName)}
-            className="display text-[min(2.25rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]"
-          >
-            {form.tournamentName}
-          </h1>
-        </div>
-        <p className="mt-3 text-lg text-white/90">
-          {fee} {closes}
-        </p>
-      </Band>
-      <SponsorsProvider sponsors={form.sponsors}>
-        <SponsorBoards className="lg:[--sponsors:7rem]" />
-      </SponsorsProvider>
-      <main>
-        <PageBody className="pb-12">{children}</PageBody>
-      </main>
+      <KitProvider kit={kitFor(form.tournamentName, form.kit)} className="[--header:0px]">
+        <Band
+          art="shirt"
+          collar="w-52!"
+          className="flex flex-col items-center pt-[calc(6rem+env(safe-area-inset-top))] pb-12 text-center sm:pt-28 sm:pb-14"
+        >
+          <Crest size="8.5rem" most={2.3} />
+          <p className="mt-6 text-lg font-semibold">Player registration</p>
+          <div className="@container mt-1 w-full max-w-3xl sm:mt-2">
+            <h1
+              style={nameFit(form.tournamentName)}
+              className="display text-[min(2.25rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]"
+            >
+              {form.tournamentName}
+            </h1>
+          </div>
+          <p className="mt-3 text-lg text-white/90">
+            {fee} {closes}
+          </p>
+        </Band>
+        <SponsorsProvider sponsors={form.sponsors}>
+          <SponsorBoards className="lg:[--sponsors:7rem]" />
+        </SponsorsProvider>
+        <main>
+          <PageBody className="pb-12">{children}</PageBody>
+        </main>
+      </KitProvider>
     </SportProvider>
   );
 }

@@ -4,8 +4,7 @@ import type { FunctionReturnType } from 'convex/server';
 import type { api } from '@/convex/_generated/api';
 import { CallTrack } from '@/components/auction/CallTrack';
 import { ResultStamp } from '@/components/auction/ResultStamp';
-import { CourtLines } from '@/components/brand/CourtLines';
-import { Watermark } from '@/components/brand/Logo';
+import { Shirt } from '@/components/kit/Shirt';
 import { LiveSquads, type Board } from '@/components/live/LiveSquads';
 import { SponsorBoards } from '@/components/sponsors/SponsorBoards';
 import { useSponsors } from '@/components/sponsors/SponsorsProvider';
@@ -29,7 +28,7 @@ export function LiveAuction({ ticker, board }: { ticker: Ticker; board: Board })
   return (
     <main
       className={cn(
-        'grid flex-1 lg:-mt-(--header) lg:bg-court max-lg:content-start lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem] tv:grid-cols-[minmax(0,1fr)_42rem]',
+        'grid flex-1 -mt-(--header) lg:bg-court max-lg:content-start lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_34rem] tv:grid-cols-[minmax(0,1fr)_42rem]',
         // The title sponsor's tab stands on the boards, so the stage leaves room for it under the call.
         hasBoards &&
           '[--stage-bottom:2.5rem] lg:[--sponsors:min(9.5rem,14dvh)] lg:[--stage-top:min(1.5rem,5dvh-1.625rem)]',
@@ -70,13 +69,15 @@ function announce(t: Ticker): string {
 
 // Sizes in `cqh` are shares of the stage, so all of it still fits when the sponsors' boards take some of the window.
 const STAGE =
-  'court lg:h-full flex flex-col px-4 pt-4 pb-[var(--stage-bottom,1.5rem)] sm:px-6 sm:pb-[var(--stage-bottom,2rem)] lg:px-10 lg:pt-[calc(var(--header)+var(--stage-top,1.5rem))]';
+  'court lg:h-full flex flex-col px-4 pt-[calc(var(--header)+0.75rem)] pb-[var(--stage-bottom,2rem)] sm:px-6 sm:pb-[var(--stage-bottom,2.5rem)] lg:px-10 lg:pt-[calc(var(--header)+var(--stage-top,1.5rem))]';
+/** Between the name in the header and the squads. */
+const COLLAR = 'lg:left-[64%]';
 
 function Stage({ ticker }: { ticker: Ticker }) {
   if (ticker.phase === 'idle' || ticker.phase === 'invalid') {
     return (
       <section className={`${STAGE} min-h-80 items-center justify-center gap-5 text-center`}>
-        <Watermark />
+        <Shirt collar={COLLAR} />
         <h2 className="display text-4xl lg:text-7xl">Next player soon</h2>
         <p className="max-w-md text-lg text-white/85 lg:max-w-2xl lg:text-2xl">
           Bids show up here the moment they’re called.
@@ -93,9 +94,9 @@ function Stage({ ticker }: { ticker: Ticker }) {
     const buyer = ticker.soldTeam?.name ?? '';
     return (
       <section
-        className={`${STAGE} items-center justify-center gap-7 text-center max-lg:py-10 lg:gap-[min(2rem,3.5cqh)]`}
+        className={`${STAGE} items-center justify-center gap-7 text-center max-lg:pt-[calc(var(--header)+2.5rem)] max-lg:pb-10 lg:gap-[min(2rem,3.5cqh)]`}
       >
-        <CourtLines className="size-60 xl:size-60" />
+        <Shirt collar={COLLAR} />
         <div className="@container flex w-full flex-col items-center gap-3 lg:gap-5 tv:flex-row tv:justify-center tv:gap-9">
           <AvatarImage
             src={player.imageUrl}
@@ -158,7 +159,7 @@ function Stage({ ticker }: { ticker: Ticker }) {
 
   return (
     <section className={STAGE}>
-      <CourtLines />
+      <Shirt collar={COLLAR} />
       <div className="flex items-center gap-4 lg:gap-7">
         <AvatarImage
           src={player.imageUrl}

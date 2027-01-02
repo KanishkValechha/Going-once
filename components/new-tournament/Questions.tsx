@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMutation } from 'convex/react';
+import { useAction, useMutation } from 'convex/react';
 import { toast } from 'sonner';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
@@ -13,6 +13,7 @@ import { readDraft } from '@/components/sport/RulesFields';
 import { NewTournamentFrame } from '@/components/shell/Frames';
 import { useConfirm } from '@/components/ui/confirm';
 import { attempt } from '@/helpers/errors';
+import { logoToSend } from '@/helpers/prepareCrest';
 import { same } from '@/helpers/useEdits';
 import { BLANK, loadAnswers, problemWith, startSending, storeAnswers, usualAnswer, type Answers } from './answers';
 import { Picture } from './Picture';
@@ -25,12 +26,18 @@ const NOT_TRIED = { step: '', times: 0 };
 /** Asks for a new tournament one question at a time, then creates it. */
 export function Questions({ userId }: { userId: Id<'users'> }) {
   const create = useMutation(api.tournaments.create);
+  const saveLogo = useAction(api.kit.saveLogo);
   const confirm = useConfirm();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [answers, setAnswers] = useState(() => loadAnswers(userId));
+  /** For a logo: `answers` can be from before it was read, and what was answered since then has to stay. */
+  const latest = useRef(answers);
   const [busy, setBusy] = useState(false);
-  const [isReading, setIsReading] = useState(false);
+  // Each on its own, because the browser's Forward can reach the QR code while the logo is still being read.
+  const [isReadingLogo, setIsReadingLogo] = useState(false);
+  const [isReadingQr, setIsReadingQr] = useState(false);
+  const isReading = isReadingLogo || isReadingQr;
   /** The question somebody tried to pass with a wrong answer, and how often. */
   const [tried, setTried] = useState(NOT_TRIED);
   const { steps, index, isTooSoon, goTo, rewind } = useQuestions(answers);
@@ -61,12 +68,13 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   });
 
   function change(patch: Partial<Answers>) {
-    // The answers are already on their way.
-    if (busy) return;
-    save({ ...answers, ...patch });
+    // The answers are already on their way, or the page was closed while it was still reading a picture.
+    if (busy || !form.current) return;
+    save({ ...latest.current, ...patch });
   }
 
   function save(next: Answers) {
+    latest.current = next;
     setAnswers(next);
     storeAnswers(userId, next);
   }
@@ -99,6 +107,14 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
         signupForm,
       });
       endSending(true);
+      const { logo } = answers;
+      if (logo) {
+        // The tournament is there by now, so a logo that gets lost must not stop anybody.
+        await attempt(
+          async () => saveLogo({ tournamentId: id, ...(await logoToSend(logo)) }),
+          'The logo couldn’t be saved. Add it again in Settings',
+        );
+      }
       toast.success(`${answers.name.trim()} is ready`);
       if (await rewind()) router.replace(`/admin/${id}`);
     }, 'Could not create the tournament');
@@ -110,7 +126,7 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
   async function close(event: MouseEvent) {
     if (same(answers, BLANK)) return;
     event.preventDefault();
-    if (busy) return;
+    if (busy || isReading) return;
     const discard = await confirm({
       title: 'Discard your changes?',
       body: 'The tournament hasn’t been created yet.',
@@ -142,8 +158,8 @@ export function Questions({ userId }: { userId: Id<'users'> }) {
           total={steps.length}
           answers={answers}
           change={change}
-          isReading={isReading}
-          setIsReading={setIsReading}
+          isReading={step === 'name' ? isReadingLogo : isReadingQr}
+          setIsReading={step === 'name' ? setIsReadingLogo : setIsReadingQr}
           problem={tries > 0 ? problemWith(step, answers) : null}
         />
         <QuestionButtons

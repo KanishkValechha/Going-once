@@ -2,6 +2,7 @@
 
 import { DetailsForm } from '@/components/settings/DetailsForm';
 import { FinishTournament } from '@/components/settings/FinishTournament';
+import { KitSettings } from '@/components/settings/KitSettings';
 import { Members } from '@/components/settings/Members';
 import { ResetLink } from '@/components/settings/ResetLink';
 import { Sponsors } from '@/components/settings/Sponsors';
@@ -20,6 +21,9 @@ export default function SettingsPage() {
         detail={tournament.sport ? `${SPORTS[tournament.sport].label}. ${rules}.` : `${rules}.`}
       />
       <PageBody className="divide-y divide-border *:first:pt-0">
+        <FormSection title="Logo">
+          <KitSettings />
+        </FormSection>
         <FormSection title="Tournament">
           <DetailsForm />
         </FormSection>

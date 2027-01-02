@@ -6,6 +6,8 @@ import type { FunctionReturnType } from 'convex/server';
 import { ListOrdered, Network, Shirt, Swords } from 'lucide-react';
 import { api } from '@/convex/_generated/api';
 import { Logo } from '@/components/brand/Logo';
+import { Crest } from '@/components/kit/Crest';
+import { KitProvider } from '@/components/kit/KitProvider';
 import { LiveAuction } from '@/components/live/LiveAuction';
 import { LiveSquads, type Board } from '@/components/live/LiveSquads';
 import { BracketTree } from '@/components/matches/BracketTree';
@@ -22,6 +24,8 @@ import { SportProvider } from '@/components/sport/SportProvider';
 import { TeamsProvider } from '@/components/teams/TeamsProvider';
 import { LiveBadge } from '@/components/ui/badge';
 import { Segmented } from '@/components/ui/segmented';
+import { lineFit, nameFit } from '@/helpers/fit';
+import { kitFor } from '@/helpers/kit';
 import { findChampion, matchTally, playedLine, type BracketView } from '@/helpers/matches';
 import { shareTournament, type Shareable } from '@/helpers/share';
 import { cn } from '@/lib/utils';
@@ -31,6 +35,7 @@ type First = {
   board?: FunctionReturnType<typeof api.auction.liveBoard>;
   ticker?: FunctionReturnType<typeof api.auction.liveTicker>;
   bracket?: FunctionReturnType<typeof api.live.bracket>;
+  kit?: FunctionReturnType<typeof api.kit.live>;
   scorer?: FunctionReturnType<typeof api.live.scorerAccess>;
   sponsors?: FunctionReturnType<typeof api.sponsors.live>;
 };
@@ -48,13 +53,15 @@ export function LiveScreen({ token, startOnTable, ...props }: { token: string; s
   const ticker = useQuery(api.auction.liveTicker, { token }) ?? first.ticker;
   const liveBracket = useQuery(api.live.bracket, { token });
   const bracket = liveBracket ?? first.bracket;
+  const liveKit = useQuery(api.kit.live, { token });
+  const kit = liveKit === undefined ? first.kit : liveKit;
   const scorer = useQuery(api.live.scorerAccess, { token });
   const sponsors = useQuery(api.sponsors.live, { token }) ?? first.sponsors;
   // Null is an answer here: this person may not score.
   const canScore = !!(scorer === undefined ? first.scorer : scorer);
 
-  if (!board || !ticker || !bracket || !sponsors) return <LiveFrame />;
-  if (!bracket.valid || !board.valid) {
+  if (!board || !ticker || !bracket || !sponsors || kit === undefined) return <LiveFrame />;
+  if (!bracket.valid || !board.valid || !kit) {
     return (
       <GateScreen
         title="Nothing on air here"
@@ -70,16 +77,15 @@ export function LiveScreen({ token, startOnTable, ...props }: { token: string; s
     <SportProvider sport={bracket.sport}>
       <TeamsProvider teams={board.teams}>
         <SponsorsProvider sponsors={sponsors}>
-          <div className="flex min-h-dvh flex-col [--header:calc(4.5rem+env(safe-area-inset-top))] lg:[--header:6rem]">
+          <KitProvider
+            kit={kitFor(name, kit)}
+            // On a phone the name has a row of its own in the header, when it is up there.
+            className="flex min-h-dvh flex-col [--header:calc(4.5rem+env(safe-area-inset-top))] lg:[--header:6rem] max-lg:has-data-header-name:[--header:calc(6.5rem+env(safe-area-inset-top))]"
+          >
             {!matches ? (
               <>
-                {/* Clear on a wide screen, where the stage and its lines carry on behind it. */}
-                <LiveHeader name={name} share={shareTournament({ name, token, closed })} className="lg:bg-transparent">
-                  {/* The player is the headline during an auction, so the tournament steps back. */}
-                  <h1 className="flex items-center gap-2.5 px-4 pb-1 text-lg font-semibold sm:px-6 lg:hidden">
-                    <LiveBadge onCourt /> {name}
-                  </h1>
-                </LiveHeader>
+                {/* The player is the headline during an auction, so the tournament steps back. */}
+                <LiveHeader name={name} isAuction share={shareTournament({ name, token, closed })} />
                 <LiveAuction ticker={ticker} board={board} />
               </>
             ) : (
@@ -95,7 +101,7 @@ export function LiveScreen({ token, startOnTable, ...props }: { token: string; s
                 startOnTable={startOnTable}
               />
             )}
-          </div>
+          </KitProvider>
         </SponsorsProvider>
       </TeamsProvider>
     </SportProvider>
@@ -106,7 +112,9 @@ export function LiveScreen({ token, startOnTable, ...props }: { token: string; s
 function LiveFrame() {
   return (
     <div className="court min-h-dvh">
-      <LiveHeader />
+      <header className="flex h-(--header) items-center px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:h-24 lg:px-10">
+        <Logo className="h-10 sm:h-12" />
+      </header>
       <p role="status" className="animate-late px-4 text-lg cut-off:invisible sm:px-6 lg:px-10 lg:text-2xl">
         Connecting…
       </p>
@@ -114,38 +122,50 @@ function LiveFrame() {
   );
 }
 
-/** Logo, name and share. The name only shows from `lg` up, where there is room on the row. */
+/** The crest, what there is to do, and the name if it isn't the headline below. Clear, because the shirt is behind it. */
 function LiveHeader({
   name,
+  isAuction = false,
   share,
-  nameClassName,
-  className,
   actions,
-  children,
 }: {
-  /** Left out, with `share`, until the tournament is known. */
   name?: string;
-  share?: Shareable;
-  nameClassName?: string;
-  className?: string;
+  /** The stage takes most of a wide screen and has the collar in its own middle. */
+  isAuction?: boolean;
+  share: Shareable;
   actions?: ReactNode;
-  children?: ReactNode;
 }) {
   return (
-    <header className={cn('page-header relative z-10 pt-[env(safe-area-inset-top)]', className)}>
-      <div className="flex h-18 items-center gap-6 px-4 sm:px-6 lg:h-24 lg:px-10">
-        <Logo className="h-10 sm:h-12" />
-        {name && (
-          <h1 className={cn('hidden min-w-0 truncate text-2xl font-semibold lg:block tv:text-3xl', nameClassName)}>
+    <header className="relative z-10 grid grid-cols-[1fr_auto] items-center px-4 pt-[env(safe-area-inset-top)] text-white [--ring:#ffffff] sm:px-6 lg:flex lg:h-24 lg:gap-5 lg:px-10">
+      <div className="flex h-18 items-center">
+        <Crest size="3.75rem" most={1.35} className="lg:hidden" />
+        <Crest size="4.5rem" most={1.35} className="max-lg:hidden" />
+      </div>
+      {name && (
+        <div
+          data-header-name
+          style={nameFit(name)}
+          className="@container order-last col-span-2 flex h-8 min-w-0 items-center gap-2.5 lg:order-none lg:contents"
+        >
+          {isAuction && <LiveBadge onCourt className="lg:hidden" />}
+          <h1
+            style={lineFit(name)}
+            className={cn(
+              // One line on a phone. A long name gets smaller before it is cut off.
+              'min-w-0 truncate text-[clamp(0.875rem,calc(var(--line-fit)*1.2),1.125rem)] font-semibold',
+              'lg:line-clamp-2 lg:text-xl lg:leading-tight lg:text-balance lg:whitespace-normal xl:text-2xl tv:text-3xl',
+              // Clear of the collar.
+              isAuction ? 'lg:max-w-40 xl:max-w-64 tv:max-w-80' : 'lg:max-w-60 xl:max-w-88 tv:max-w-[34rem]',
+            )}
+          >
             {name}
           </h1>
-        )}
-        <div className="ml-auto flex items-center gap-4">
-          {actions}
-          {share && <ShareButton share={share} label="Share" variant="on-court" />}
         </div>
+      )}
+      <div className="ml-auto flex items-center gap-4">
+        {actions}
+        <ShareButton share={share} label="Share" variant="on-court" />
       </div>
-      {children}
     </header>
   );
 }
@@ -195,10 +215,9 @@ function MatchPhase({
   return (
     <>
       <LiveHeader
-        name={name}
-        share={shareTournament({ name, token, data, closed, view: tab === 'table' ? 'table' : undefined })}
         // A score or a champion fills the band, so the name moves up here.
-        nameClassName={live || champion ? undefined : 'lg:hidden'}
+        name={live || champion ? name : undefined}
+        share={shareTournament({ name, token, data, closed, view: tab === 'table' ? 'table' : undefined })}
         actions={
           <Segmented
             onCourt
@@ -219,10 +238,10 @@ function MatchPhase({
         detail={playedLine(final ? total : done, total)}
         matches={data.matches}
         onSelect={onSelect}
-        // The boards take that room, except for what the title sponsor's tab needs.
+        // The boards take that room, except for what the shirt's hem and the title sponsor's tab need.
         className={cn(
           'max-w-none pt-2! lg:px-10 lg:pt-4!',
-          sponsors.length === 0 || hasTitle || champion ? 'tv:pb-11' : 'tv:pb-1',
+          sponsors.length === 0 || hasTitle || champion ? 'tv:pb-11' : 'tv:pb-7',
         )}
       >
         {champion && <ChampionBanner {...champion} stage />}

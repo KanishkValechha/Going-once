@@ -14,7 +14,7 @@ export function QuestionButtons({
   onAddPlayersMyself,
 }: {
   busy: boolean;
-  /** The answer isn't complete until its QR code has been read. */
+  /** The answers aren't complete until a logo or a QR code has been read. */
   isReading: boolean;
   isLast: boolean;
   /** Left out on the first question. */
@@ -55,7 +55,7 @@ export function QuestionButtons({
         <Button
           variant="secondary"
           size="lg"
-          disabled={busy}
+          disabled={busy || isReading}
           onClick={onAddPlayersMyself}
           className="max-lg:w-full short:h-11"
         >

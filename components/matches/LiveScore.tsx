@@ -1,7 +1,6 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { CentreGap } from '@/components/brand/CourtLines';
 import { TeamBib } from '@/components/teams/TeamBib';
 import { LiveBadge } from '@/components/ui/badge';
 import { Band } from '@/components/shell/Band';
@@ -29,9 +28,9 @@ const COLUMNS: Record<number, string> = {
 const MANY_COLUMNS = 'lg:grid-cols-2 tv:grid-cols-3';
 
 /**
- * The blue top of a match day: its title, and every match being played.
- * `stage` is for the public page, where the score takes over on a wide screen
- * and the title moves up into the header.
+ * The top of a match day: its title, and every match being played. `stage` is
+ * for the public page, which wears the tournament's shirt. There the title moves
+ * up into the header as soon as there is a score or a champion.
  */
 export function MatchBand({
   title,
@@ -55,37 +54,35 @@ export function MatchBand({
   const size: Size = live.length > 3 ? 'many' : live.length > 1 ? 'several' : stage ? 'board' : 'page';
   return (
     <Band
-      // Scores and champions run to both edges, so there is no clear corner for the court lines.
-      art={on ? (size === 'board' ? 'centre' : 'none') : stage && children ? 'none' : 'lines'}
+      // Scores run to both edges, so there is no clear corner for the court lines.
+      art={stage ? 'shirt' : on ? 'none' : 'lines'}
       className={cn('flex flex-col', on && isSeveral(size) ? 'gap-4' : 'gap-6', on && !stage && 'lg:gap-8', className)}
     >
-      {/* On the public page the header has the name whenever a score or a champion fills the band. */}
-      <div
-        className={cn(
-          stage && '@container',
-          stage && (on || children) && 'lg:hidden',
-          // The score takes the width, so the title and the count share a line above it.
-          !stage && on && 'lg:flex lg:items-baseline lg:justify-between lg:gap-10',
-        )}
-      >
-        <h1
+      {stage && (on || children) ? (
+        // More matches than a phone has room for, so it says how many.
+        size === 'many' && <p className="text-lg text-white/90 lg:hidden">{live.length} matches on now.</p>
+      ) : (
+        <div
           className={cn(
-            'display',
-            !stage
-              ? 'text-4xl sm:text-6xl'
-              : on
-                ? 'text-[min(1.625rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]'
-                : 'text-[min(2.125rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]',
+            stage && '@container',
+            // The score takes the width, so the title and the count share a line above it.
+            on && 'lg:flex lg:items-baseline lg:justify-between lg:gap-10',
           )}
-          style={stage ? nameFit(title) : undefined}
         >
-          {title}
-        </h1>
-        {/* Two or three scores need the line more than the count does. More than that run off a phone, so it says how many. */}
-        <p className={cn('mt-2 text-lg text-white/90 sm:mt-3', stage && size === 'several' && 'hidden')}>
-          {stage && size === 'many' ? `${live.length} matches on now.` : detail}
-        </p>
-      </div>
+          <h1
+            className={cn(
+              'display',
+              stage
+                ? 'text-[min(2.125rem,var(--name-fit))] sm:text-[min(3.75rem,var(--name-fit))]'
+                : 'text-4xl sm:text-6xl',
+            )}
+            style={stage ? nameFit(title) : undefined}
+          >
+            {title}
+          </h1>
+          <p className="mt-2 text-lg text-white/90 sm:mt-3">{detail}</p>
+        </div>
+      )}
       {on && (
         <section aria-label="On now">
           <div
@@ -180,7 +177,6 @@ function LiveScore({
             'lg:col-span-1 lg:col-start-2 lg:row-span-3 lg:row-start-2 lg:flex lg:flex-col lg:items-center lg:gap-5 lg:self-center lg:text-center',
         )}
       >
-        {board && <CentreGap />}
         {single && heading(cn('max-lg:hidden lg:text-xl', board && 'tv:text-3xl'))}
         {match.cricket && (
           <p
@@ -314,8 +310,7 @@ function LiveSide({ match, side, matches, size }: { match: Match; side: Side; ma
           'row-start-2 flex max-w-full min-w-0 items-center gap-2 self-center sm:gap-3',
           right && 'flex-row-reverse',
           several && 'lg:flex-col lg:gap-2 lg:self-start',
-          // Interrupts the court lines, however long the name is.
-          board && ['lg:bg-court lg:py-1 tv:gap-5', right ? 'lg:pl-6' : 'lg:pr-6'],
+          board && ['lg:py-1 tv:gap-5', right ? 'lg:pl-6' : 'lg:pr-6'],
           place,
         )}
       >

@@ -8,7 +8,8 @@ import { SPORTS, describeRules, type Rules, type Sport } from '@/convex/lib/spor
 import { lineFit, nameFit } from '@/helpers/fit';
 import { cn } from '@/lib/utils';
 import { AuctionPicture } from './AuctionPicture';
-import { BLANK, problemWith, sportDefaults, type Answers, type Step } from './answers';
+import { KitPicture } from './KitPicture';
+import { BLANK, kitOfAnswers, problemWith, sportDefaults, type Answers, type Step } from './answers';
 
 /** What the answer means, on the blue side of the page. */
 export function Picture({ step, answers }: { step: Step; answers: Answers }) {
@@ -23,7 +24,8 @@ export function Picture({ step, answers }: { step: Step; answers: Answers }) {
     return <FormPicture name={answers.name.trim()} choices={answers.signup} sport={answers.sport} />;
   }
   if (step === 'fee') return <FeePicture name={answers.name.trim()} choices={answers.signup} />;
-  return <NamePicture name={answers.name.trim()} asksSport={step === 'sport'} sport={answers.sport} />;
+  if (step === 'sport') return <SportPicture name={answers.name.trim()} sport={answers.sport} />;
+  return <KitPicture kit={kitOfAnswers(answers)} />;
 }
 
 /**
@@ -40,24 +42,18 @@ function useLastUsable(step: Step, answers: Answers): Answers {
   return answers;
 }
 
-/** The name as it is painted on the court, then the sport's own lines and what comes with it. */
-function NamePicture({ name, asksSport, sport }: { name: string; asksSport: boolean; sport: Sport | null }) {
+/** The name on the sport's own lines, and what comes with it. */
+function SportPicture({ name, sport }: { name: string; sport: Sport | null }) {
   return (
-    <div
-      className={cn('@container w-full self-center', !asksSport && 'max-lg:hidden')}
-      style={nameFit(name || 'Your tournament')}
-    >
-      {asksSport && sport ? <CourtLines sport={sport} /> : <Watermark />}
+    <div className="@container w-full self-center" style={nameFit(name)}>
+      {sport ? <CourtLines sport={sport} /> : <Watermark />}
       <p
         style={lineFit(name)}
-        className={cn(
-          'display line-clamp-3 text-[min(2rem,var(--name-fit))] leading-[1.2] lg:text-[min(4.5rem,var(--name-fit))]',
-          !name && 'text-court-deep',
-        )}
+        className="display line-clamp-3 text-[min(2rem,var(--name-fit))] leading-[1.2] lg:text-[min(4.5rem,var(--name-fit))]"
       >
-        {name || 'Your tournament'}
+        {name}
       </p>
-      {asksSport && <ComesWith sport={sport} />}
+      <ComesWith sport={sport} />
     </div>
   );
 }
