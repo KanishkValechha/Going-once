@@ -10,6 +10,8 @@ test.each([
   ['../Cup\\"1"|<2>*', 'Cup-1-2'],
   // Windows keeps this name for itself, whatever follows the dot.
   ['CON.Cup', 'CON-Cup'],
+  ['Cup ⚽️', 'Cup'],
+  ['👨\u200d👩\u200d👧 Cup', 'Cup'],
   ['⚽️', ''],
 ])('%s makes a safe file name', (name, expected) => {
   expect(safeFileName(name)).toBe(expected);

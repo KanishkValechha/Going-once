@@ -4,10 +4,11 @@
  * left, such as for a name of only emoji.
  */
 export function safeFileName(name: string) {
-  const safe = name.replace(/[^\p{L}\p{M}\p{N}\u200c\u200d_-]+/gu, '-').replace(/^[^\p{L}\p{N}]+/u, '');
+  // Marks and joiners count only after a letter, because emoji use them too.
+  const words = name.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200c\u200d_]*/gu) ?? [];
   // Most devices allow 255 bytes, and an Indian letter takes three. Cut only between letters, never between one and its marks.
   let short = '';
-  for (const { segment } of new Intl.Segmenter().segment(safe)) {
+  for (const { segment } of new Intl.Segmenter().segment(words.join('-'))) {
     if (short.length + segment.length > 70) break;
     short += segment;
   }
